@@ -91,7 +91,7 @@ class Detector:
         tegels = list(_tegels(beeld, gebieden))
         self.laatste_tegels = len(tegels)
         # Alleen de indeling per tegel blijft bewaard; de invoer wordt pas vlak voor gebruik gemaakt
-        indeling: list[tuple[float, float, float]] = []
+        indeling: list[tuple[float, int, int]] = []
         toezegging: Future[list[Persoon]] = Future()
         uitvoer: dict[int, np.ndarray] = {}
         slot = threading.Lock()
