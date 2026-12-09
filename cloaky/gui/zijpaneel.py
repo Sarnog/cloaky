@@ -45,6 +45,8 @@ class Zijpaneel(QWidget):
         self._modus.addItem(teksten.MODUS_PERSOON, Modus.PERSOON)
         self._voorvertoning = QCheckBox(teksten.VOORVERTONING)
         self._voorvertoning.setChecked(True)
+        self._kaders = QCheckBox(teksten.KADERS)
+        self._kaders.setChecked(True)
         self._personen = QListWidget()
         self._personen.setToolTip(teksten.TIP_PERSONEN)
         alles, niets = QPushButton(teksten.KNOP_ALLES), QPushButton(teksten.KNOP_NIETS)
@@ -62,6 +64,7 @@ class Zijpaneel(QWidget):
             QLabel(teksten.LABEL_BLUR),
             self._modus,
             self._voorvertoning,
+            self._kaders,
             QLabel(teksten.LABEL_PERSONEN),
         ):
             layout.addWidget(widget)
@@ -73,6 +76,7 @@ class Zijpaneel(QWidget):
         self._exporteer.clicked.connect(self.exporteer_gevraagd)
         self._modus.currentIndexChanged.connect(self.gewijzigd)
         self._voorvertoning.toggled.connect(self.gewijzigd)
+        self._kaders.toggled.connect(self.gewijzigd)
         self._personen.itemChanged.connect(self.gewijzigd)
         self._personen.itemDoubleClicked.connect(
             lambda item: self.spring_naar.emit(item.data(EERSTE_FRAME))
@@ -92,6 +96,10 @@ class Zijpaneel(QWidget):
     @property
     def voorvertoning(self) -> bool:
         return self._voorvertoning.isChecked()
+
+    @property
+    def kaders(self) -> bool:
+        return self._kaders.isChecked()
 
     def geselecteerd(self) -> set[int]:
         items = (self._personen.item(r) for r in range(self._personen.count()))

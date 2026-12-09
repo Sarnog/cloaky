@@ -41,10 +41,9 @@ class Videobron:
 
     def frames(self, start: int = 0) -> Iterator[tuple[int, Beeld]]:
         """Levert (nummer, beeld) vanaf frame `start`; springt eerst naar de keyframe ervoor."""
-        if start:
-            self._container.seek(
-                round(start / self.fps / self._stroom.time_base), stream=self._stroom
-            )
+        # Altijd zoeken, ook naar het begin: anders gaat het decoderen verder waar een eerdere
+        # aanroep gebleven was en "terug naar het begin" levert het verkeerde frame
+        self._container.seek(round(start / self.fps / self._stroom.time_base), stream=self._stroom)
         nummer: int | None = None
         for frame in self._container.decode(self._stroom):
             # Na een sprong bepaalt de tijdstempel waar we zijn; daarna tellen we gewoon door

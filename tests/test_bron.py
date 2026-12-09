@@ -36,3 +36,14 @@ def test_vooruit_stopt_direct_bij_verlaten(video: Path) -> None:
             next(frames)
         # Het blok is verlaten: de decodeerthread is gestopt en de bron mag gesloten worden
         assert threading.active_count() == voor
+
+
+def test_terug_naar_het_begin_begint_echt_bij_frame_0(video: Path) -> None:
+    with Videobron(video) as bron:
+        eerste = bron.frames()
+        for _ in range(10):
+            next(eerste)
+        # Een nieuwe aanroep na gedeeltelijk lezen moet opnieuw bij het begin starten
+        assert next(bron.frames())[0] == 0
+        assert next(bron.frames(12))[0] == 12
+        assert next(bron.frames(0))[0] == 0

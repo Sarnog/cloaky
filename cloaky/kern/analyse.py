@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
 
+from cloaky.kern.beweging import Beweging
 from cloaky.kern.bron import Videobron
 from cloaky.kern.detector import Detector
 from cloaky.kern.tracker import Tracker
@@ -20,6 +21,12 @@ TIJDSMARGE_S = 0.5
 MAX_INTERVAL = 6
 # Decoderen en volgen kosten ook tijd naast de gemeten rekentijd van het model
 OVERHEAD = 1.5
+# Aandeel van de laatste meting in het gemiddelde aantal tegels per detectie
+GLADDING = 0.3
+# Om de zoveel seconden gaat het model over het hele beeld, ook waar niets beweegt
+RONDE_S = 2.0
+# Marge rondom een bekende persoon waarin het model blijft kijken, als fractie van zijn afmetingen
+MARGE = 0.3
 
 # Meldt (gedaan, totaal) en geeft False terug als de gebruiker annuleert
 Voortgang = Callable[[int, int], bool]
@@ -55,15 +62,19 @@ def analyseer(
     """Detecteert om de `interval` frames en volgt daartussen; None bij annuleren.
 
     Decoderen, detecteren en volgen vormen een pijplijn: terwijl het model een paar beelden
-    tegelijk verwerkt, decodeert een andere thread alvast verder. Zonder interval kiest de
-    analyse zelf het kleinste interval waarbij de detectie het tempo van de video bijhoudt: een
-    snelle pc detecteert elk frame, een trage om de paar frames.
+    tegelijk verwerkt, decodeert een andere thread alvast verder. Op de fijne schalen kijkt het
+    model alleen waar iets beweegt of waar al een persoon is; af en toe gaat het over het hele
+    beeld, voor iemand die stilstaat. Zonder interval kiest de analyse zelf het kleinste interval
+    waarbij de detectie het tempo van de video bijhoudt.
     """
     tracker = Tracker()
+    beweging = Beweging()
     per_frame: PersonenPerFrame = {}
     # Frames in volgorde, met hun detectie die nog loopt (of None als er niet gedetecteerd wordt)
     wachtend: deque[tuple[int, Future[list[Persoon]] | None]] = deque()
     laatste: int | None = None
+    laatste_ronde: int | None = None
+    tegels = 1.0
 
     def rond_af() -> bool:
         """Verwerkt het oudste frame; False als de gebruiker annuleert."""
@@ -75,15 +86,26 @@ def analyseer(
         return voortgang(nummer + 1, bron.aantal)
 
     with Videobron(pad) as bron, bron.vooruit() as frames:
-        stap = interval or min(
-            max(ceil(OVERHEAD * detector.beeldduur(bron.breedte, bron.hoogte) * bron.fps), 1),
-            MAX_INTERVAL,
-        )
+        ronde = round(RONDE_S * bron.fps)
         for nummer, beeld in frames:
-            detecteer = laatste is None or nummer - laatste >= stap
-            if detecteer:
+            # Elk frame, ook zonder detectie: het achtergrondmodel leert van alles mee
+            bewegend = beweging.gebieden(beeld)
+            stap = interval or min(
+                max(ceil(OVERHEAD * detector.tegelduur * tegels * bron.fps), 1), MAX_INTERVAL
+            )
+            if laatste is None or nummer - laatste >= stap:
                 laatste = nummer
-            wachtend.append((nummer, detector.indienen(beeld) if detecteer else None))
+                alles = laatste_ronde is None or nummer - laatste_ronde >= ronde
+                if alles:
+                    laatste_ronde = nummer
+                # Beweging en bekende personen (die kunnen stilstaan) vormen de te bekijken gebieden
+                gebieden = bewegend + [
+                    p.box.vergroot(MARGE) for p in tracker.voorspel(nummer).values()
+                ]
+                wachtend.append((nummer, detector.indienen(beeld, None if alles else gebieden)))
+                tegels += GLADDING * (detector.laatste_tegels - tegels)
+            else:
+                wachtend.append((nummer, None))
             # Niet meer dan twee beelden per verzoek vooruit, anders loopt het geheugen vol
             while sum(d is not None for _, d in wachtend) > 2 * detector.parallel:
                 if not rond_af():
@@ -92,6 +114,9 @@ def analyseer(
             if not rond_af():
                 return None
         marge = round(TIJDSMARGE_S * bron.fps)
+    # Ruis (eenmalige twijfelgevallen) verdwijnt: alleen bevestigde personen blijven over
+    bevestigd = tracker.bevestigd()
+    per_frame = {f: {i: p for i, p in ps.items() if i in bevestigd} for f, ps in per_frame.items()}
     return Analyse(_verleng(per_frame, marge), detector.apparaat)
 
 

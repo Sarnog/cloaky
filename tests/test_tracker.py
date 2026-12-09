@@ -1,13 +1,14 @@
-"""Tracker: dezelfde persoon houdt hetzelfde id, ook als de detectie even ontbreekt."""
+"""Tracker: dezelfde persoon houdt hetzelfde id, ook als de detectie even ontbreekt of twijfelt."""
 
 import numpy as np
 
-from cloaky.kern.tracker import MAX_GEMIST, Tracker
+from cloaky.kern.tracker import HOOG, MAX_GEMIST, Tracker
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
 
-def persoon(x: float) -> Persoon:
-    return Persoon(Box(x, 100, x + 50, 200), np.zeros((AANTAL_PUNTEN, 3), np.float32), 1.0)
+def persoon(x: float, zekerheid: float = 0.9, hoogte: float = 100) -> Persoon:
+    punten = np.zeros((AANTAL_PUNTEN, 3), np.float32)
+    return Persoon(Box(x, 100, x + hoogte / 3, 100 + hoogte), punten, zekerheid)
 
 
 def test_zelfde_persoon_houdt_id_en_nieuwe_krijgt_ander_id() -> None:
@@ -26,9 +27,33 @@ def test_voorspelt_beweging_tussen_detecties() -> None:
     assert tracker.voorspel(4)[1].box.x1 == 30
 
 
+def test_snelle_kleine_persoon_blijft_dezelfde() -> None:
+    # Beweegt meer dan zijn eigen breedte per ronde: zonder overlap, maar wel dichtbij
+    tracker = Tracker()
+    tracker.bijwerken(0, [persoon(0)])
+    assert set(tracker.bijwerken(3, [persoon(45)])) == {1}
+
+
+def test_onzekere_detectie_houdt_bestaand_spoor_vast_maar_start_geen_nieuw() -> None:
+    tracker = Tracker()
+    tracker.bijwerken(0, [persoon(0)])
+    twijfel = persoon(5, zekerheid=HOOG - 0.1)
+    assert set(tracker.bijwerken(1, [twijfel])) == {1}
+    assert tracker.bijwerken(2, [persoon(500, zekerheid=HOOG - 0.1)]).keys() == {1}
+
+
 def test_spoor_vervalt_na_te_vaak_missen() -> None:
     tracker = Tracker()
     tracker.bijwerken(0, [persoon(0)])
     for frame in range(1, MAX_GEMIST + 2):
         uitkomst = tracker.bijwerken(frame, [])
     assert uitkomst == {}
+
+
+def test_bevestigd_alleen_bij_herhaling_of_hoge_zekerheid() -> None:
+    tracker = Tracker()
+    tracker.bijwerken(0, [persoon(0, HOOG + 0.05), persoon(500, 0.9)])
+    # Persoon 1 is één keer matig gezien (ruis), persoon 2 één keer heel zeker
+    assert tracker.bevestigd() == {2}
+    tracker.bijwerken(1, [persoon(2, HOOG + 0.05)])
+    assert tracker.bevestigd() == {1, 2}

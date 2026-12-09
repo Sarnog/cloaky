@@ -41,3 +41,8 @@ def test_balk_slepen_pauzeert_afspelen(qtbot: QtBot, video: Path, monkeypatch: M
     schuif.setValue(0)
     schuif.setValue(5)
     assert not venster._timer.isActive()
+    # Na de korte vertraging springt het beeld naar de laatst gekozen stand
+    qtbot.waitUntil(lambda: venster._nummer == 5)
+    schuif.setValue(0)
+    qtbot.waitUntil(lambda: venster._nummer == 0)
+    assert not venster._timer.isActive()

@@ -1,8 +1,10 @@
 """Detector: tegelverdeling en ontdubbelen (het model zelf wordt door de zelftest gedekt)."""
 
+from itertools import pairwise
+
 import numpy as np
 
-from cloaky.kern.detector import _afgesneden, _ontdubbel, _tegels
+from cloaky.kern.detector import _afgesneden, _ontdubbel, _posities, _tegels
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
 
@@ -11,18 +13,28 @@ def persoon(x1: float, zekerheid: float) -> Persoon:
 
 
 def test_klein_beeld_is_een_tegel() -> None:
-    assert [(x, y) for x, y, _ in _tegels(np.zeros((720, 1280, 3), np.uint8))] == [(0, 0)]
+    tegels = list(_tegels(np.zeros((480, 640, 3), np.uint8), None))
+    assert [(x, y) for x, y, _ in tegels] == [(0, 0)]
 
 
-def test_tegels_dekken_het_hele_beeld_met_overlap() -> None:
-    tegels = list(_tegels(np.zeros((1920, 2560, 3), np.uint8)))
-    assert len(tegels) == 4
-    # Linksboven begint op (0, 0), rechtsonder eindigt precies op de rand van het beeld
-    assert tegels[0][:2] == (0, 0)
-    x, y, laatste = tegels[-1]
-    assert (x + laatste.shape[1], y + laatste.shape[0]) == (2560, 1920)
-    # De tegels overlappen: de tweede begint vóór het einde van de eerste
-    assert tegels[1][0] < tegels[0][2].shape[1]
+def test_posities_dekken_de_hele_lengte_met_overlap() -> None:
+    posities = _posities(2560, 640)
+    assert posities[0] == 0
+    assert posities[-1] + 640 == 2560
+    # Opeenvolgende tegels overlappen
+    assert all(b - a < 640 for a, b in pairwise(posities))
+
+
+def test_zonder_gebieden_alle_schalen_met_gebieden_alleen_daar() -> None:
+    beeld = np.zeros((1920, 2560, 3), np.uint8)
+    alle = list(_tegels(beeld, None))
+    # Hele beeld + 1280-tegels + 640-tegels
+    assert len(alle) > 20
+    nergens = list(_tegels(beeld, []))
+    assert [(x, y, t.shape[:2]) for x, y, t in nergens] == [(0, 0, (1920, 2560))]
+    # Een klein bewegend gebied: het hele beeld plus alleen de tegels eromheen
+    daar = list(_tegels(beeld, [Box(1000, 1000, 1100, 1200)]))
+    assert 1 < len(daar) < 10
 
 
 def test_afgesneden_alleen_langs_binnenranden() -> None:
