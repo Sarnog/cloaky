@@ -8,7 +8,7 @@ Cloaky is een Windows 11-app die gezichten of complete personen in opgenomen cam
 
 Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com/Sarnog/cloaky/releases) en start hem. De setup bevat alles (Python, Qt, OpenVINO, FFmpeg) en werkt zonder internet; Python hoeft niet op de pc te staan. Standaard installeert Cloaky alleen voor de huidige gebruiker, zonder beheerdersrechten. Verwijderen gaat via *Instellingen > Apps*.
 
-*Help > Over Cloaky* toont de geladen onderdelen, de gevonden rekenapparaten (CPU en iGPU) en het apparaat en de snelheid (frames per seconde) van de laatste analyse. Cloaky kiest automatisch de iGPU en valt terug op de CPU; bij *Detectie > Automatisch* detecteert het alleen zo vaak als de pc bijhoudt en volgt het de personen daartussen, zodat ook een oudere laptop (bv. i5 8e generatie) het aankan.
+*Help > Over Cloaky* toont de geladen onderdelen, de gevonden rekenapparaten (CPU en iGPU) en het apparaat en de snelheid (frames per seconde) van de laatste analyse. Cloaky meet bij de start iGPU, CPU en beide samen (de tegels van een beeld worden dan over beide verdeeld) en kiest de snelste; bij *Detectie > Automatisch* detecteert het alleen zo vaak als de pc bijhoudt en volgt het de personen daartussen, zodat ook een oudere laptop (bv. i5 8e generatie) het aankan.
 
 ## Privacy (AVG)
 
