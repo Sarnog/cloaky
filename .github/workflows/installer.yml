@@ -1,0 +1,48 @@
+# Bouwt de offline Windows-installer (PyInstaller + Inno Setup) en test hem met een echte installatie
+name: Installer
+
+on:
+  pull_request:
+    paths-ignore: ["**.md"]
+  # Aangeroepen door release.yml bij een nieuwe versie
+  workflow_call:
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # Geen editable install: PyInstaller moet de echte pakketmetadata meebundelen
+      - run: pip install ".[bouw]"
+      - run: pyinstaller --noconfirm packaging/cloaky.spec
+      - name: Inno Setup installeren
+        run: choco install innosetup --no-progress -y
+      - name: Setup.exe bouwen
+        run: |
+          $versie = python -c "import cloaky; print(cloaky.__version__)"
+          # Pad hangt af van de Inno Setup-versie; zoek de compiler op
+          $iscc = (Get-ChildItem "C:\Program Files*\Inno Setup *\ISCC.exe" | Select-Object -First 1).FullName
+          & $iscc "/DVersie=$versie" packaging\cloaky.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Installeren, zelftest en verwijderen
+        timeout-minutes: 5
+        run: |
+          # Zoals een gebruiker zonder beheerdersrechten: stil installeren in de eigen profielmap
+          $setup = (Get-ChildItem dist\Cloaky-*-setup.exe).FullName
+          Start-Process $setup -ArgumentList "/VERYSILENT", "/CURRENTUSER" -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Cloaky"
+          # --zelftest laadt Qt, OpenVINO en FFmpeg uit de geïnstalleerde map en stopt dan
+          $test = Start-Process "$app\Cloaky.exe" -ArgumentList "--zelftest" -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Zelftest mislukt met code $($test.ExitCode)" }
+          Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT" -Wait
+          if (Test-Path "$app\Cloaky.exe") { throw "Verwijderen liet Cloaky.exe achter" }
+          "Installatie: $((Get-Item $setup).Length / 1MB) MB setup, zelftest en verwijderen geslaagd"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: dist/Cloaky-*-setup.exe
+          if-no-files-found: error
