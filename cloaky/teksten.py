@@ -26,6 +26,7 @@ FOUT_GEEN_CPU = (
     "OpenVINO vindt geen enkel rekenapparaat, ook de CPU niet. "
     "De installatie is onvolledig: installeer Cloaky opnieuw."
 )
+FOUT_EXPORT_ZELFDE = "Kies een andere naam: het origineel mag niet overschreven worden."
 FOUT_GEEN_ENCODER = "Er is geen videocodec beschikbaar om het resultaat mee op te slaan."
 
 # Hoofdvenster

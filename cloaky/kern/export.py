@@ -33,6 +33,9 @@ def exporteer(
 
     Bij annuleren wordt het onvolledige bestand verwijderd en is het resultaat None.
     """
+    # Schrijven naar het bronbestand zou het origineel wissen voordat het gelezen is
+    if pad_uit.resolve() == pad_in.resolve():
+        raise ValueError(teksten.FOUT_EXPORT_ZELFDE)
     with Videobron(pad_in) as bron:
         # Even afmetingen zijn voor yuv420p verplicht; een oneven laatste rij/kolom vervalt
         breedte, hoogte = bron.breedte // 2 * 2, bron.hoogte // 2 * 2

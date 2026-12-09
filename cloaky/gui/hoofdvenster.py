@@ -99,7 +99,9 @@ class Hoofdvenster(QMainWindow):
 
     def _bouw_menu(self) -> None:
         bestand = self.menuBar().addMenu(teksten.MENU_BESTAND)
-        bestand.addAction(teksten.MENU_OPENEN, QKeySequence.StandardKey.Open, self._open)
+        self._actie_openen = bestand.addAction(
+            teksten.MENU_OPENEN, QKeySequence.StandardKey.Open, self._open
+        )
         bestand.addAction(teksten.MENU_EXPORTEREN, QKeySequence("Ctrl+E"), self._exporteer)
         bestand.addSeparator()
         bestand.addAction(teksten.MENU_AFSLUITEN, self.close)
@@ -269,6 +271,8 @@ class Hoofdvenster(QMainWindow):
         self._zijpaneel.zet_status(
             video_open=self._bron is not None, bezig=bezig, analyse_klaar=self._analyse is not None
         )
+        # Een andere video openen tijdens een taak zou de uitkomst aan de verkeerde video koppelen
+        self._actie_openen.setEnabled(not bezig)
         self._voortgang.setVisible(bezig)
         self._annuleer.setVisible(bezig)
 
