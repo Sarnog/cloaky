@@ -30,19 +30,15 @@ class Box:
     def verschuif(self, dx: float, dy: float) -> "Box":
         return Box(self.x1 + dx, self.y1 + dy, self.x2 + dx, self.y2 + dy)
 
-    def snijdt(self, ander: "Box") -> bool:
-        """Overlappen de twee boxen elkaar (aanraken telt niet)?"""
-        return (
-            self.x1 < ander.x2 and ander.x1 < self.x2 and self.y1 < ander.y2 and ander.y1 < self.y2
-        )
+    def overlap(self, ander: "Box") -> float:
+        """Oppervlak dat de twee boxen gemeen hebben (0 bij geen overlap)."""
+        breedte = min(self.x2, ander.x2) - max(self.x1, ander.x1)
+        hoogte = min(self.y2, ander.y2) - max(self.y1, ander.y1)
+        return max(breedte, 0.0) * max(hoogte, 0.0)
 
     def iou(self, ander: "Box") -> float:
         """Overlap gedeeld door gezamenlijk oppervlak (0 = geen overlap, 1 = identiek)."""
-        breedte = min(self.x2, ander.x2) - max(self.x1, ander.x1)
-        hoogte = min(self.y2, ander.y2) - max(self.y1, ander.y1)
-        if breedte <= 0 or hoogte <= 0:
-            return 0.0
-        overlap = breedte * hoogte
+        overlap = self.overlap(ander)
         return overlap / (self.breedte * self.hoogte + ander.breedte * ander.hoogte - overlap)
 
     def vergroot(self, fractie: float) -> "Box":

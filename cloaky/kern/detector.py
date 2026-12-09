@@ -42,6 +42,8 @@ DUBBEL = 0.5
 APPARATEN = ("GPU", "CPU")
 # Een opstelling wordt gemeten met zoveel tegels per gelijktijdig verzoek (na een opwarmronde)
 TEGELS_METING = 6
+# Meer fijne tegels per beeld dan dit kost meer dan het oplevert; de rest wacht op de volgende ronde
+MAX_FIJN = 4
 
 
 class Detector:
@@ -215,17 +217,29 @@ def _meet(wachtrij: ov.AsyncInferQueue) -> float:
 
 
 def _tegels(beeld: Beeld, gebieden: Sequence[Box] | None) -> Iterator[tuple[int, int, Beeld]]:
-    """De tegels voor het model: het hele beeld, plus per schaal de tegels in `gebieden`."""
+    """De tegels voor het model: het hele beeld plus de fijne tegels die `gebieden` het meest raken.
+
+    Zonder `gebieden` volgen alle fijne tegels; met gebieden hooguit MAX_FIJN, de drukste eerst.
+    """
     hoogte, breedte = beeld.shape[:2]
     grootste = max(breedte, hoogte)
-    # Het hele beeld, dan de fijnere maten die echt kleiner zijn dan het beeld
-    for niveau, maat in enumerate([grootste, *(m for m in MATEN if m < grootste)]):
+    yield 0, 0, beeld
+    fijn: list[tuple[float, int, int, Beeld]] = []
+    for maat in (m for m in MATEN if m < grootste):
         tb, th = min(maat, breedte), min(maat, hoogte)
         for x in _posities(breedte, tb):
             for y in _posities(hoogte, th):
                 tegel = Box(x, y, x + tb, y + th)
-                if niveau == 0 or gebieden is None or any(g.snijdt(tegel) for g in gebieden):
-                    yield x, y, beeld[y : y + th, x : x + tb]
+                # Dekking: aandeel van de tegel dat in een gebied valt (kleine tegels scoren hoger)
+                score = (
+                    1.0 if gebieden is None else sum(g.overlap(tegel) for g in gebieden) / (tb * th)
+                )
+                if score > 0:
+                    fijn.append((score, x, y, beeld[y : y + th, x : x + tb]))
+    if gebieden is not None:
+        fijn = sorted(fijn, key=lambda t: -t[0])[:MAX_FIJN]
+    for _, x, y, uitsnede in fijn:
+        yield x, y, uitsnede
 
 
 def _posities(lengte: int, tegel: int) -> list[int]:
