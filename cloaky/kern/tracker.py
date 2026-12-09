@@ -1,15 +1,28 @@
-"""Volgt personen over frames heen: eenvoudige IoU-tracker met snelheidsvoorspelling."""
+"""Volgt personen over frames heen: koppelen op afstand en grootte, met snelheidsvoorspelling.
+
+Werkt in twee stappen (zoals ByteTrack): zekere detecties koppelen eerst en mogen een nieuwe
+persoon starten; onzekere detecties dienen alleen om een bestaande persoon vast te houden, bv. als
+die achter een auto langs loopt en het model even twijfelt.
+"""
 
 from dataclasses import dataclass
+from math import hypot
 
-from cloaky.kern.typen import Persoon
+from cloaky.kern.typen import Box, Persoon
 
-# Minimale overlap tussen voorspelde en gedetecteerde box om als dezelfde persoon te gelden
-MIN_OVERLAP = 0.3
+# Vanaf deze zekerheid mag een detectie een nieuwe persoon starten
+HOOG = 0.45
+# Een detectie hoort bij een persoon als hun middens minder dan dit uit elkaar liggen, als
+# aandeel van de grootste hoogte van de twee, en de hoogtes niet te veel verschillen
+MAX_AFSTAND = 0.6
+MAX_VERSCHIL = 2.0
 # Zoveel detectierondes mag een persoon gemist worden voor het spoor vervalt
 MAX_GEMIST = 4
 # Aandeel van de nieuwe snelheid in de gemiddelde snelheid (rest is de vorige schatting)
 GLADDING = 0.5
+# Een persoon telt pas echt mee als hij zo vaak gedetecteerd is, of één keer heel zeker
+MIN_TREFFERS = 2
+ZEKER = 0.6
 
 
 @dataclass(slots=True)
@@ -29,37 +42,46 @@ class Tracker:
     def __init__(self) -> None:
         self._sporen: dict[int, _Spoor] = {}
         self._volgend = 1
+        # Per persoon: aantal detecties en de hoogste zekerheid, ook van vervallen sporen
+        self._treffers: dict[int, int] = {}
+        self._beste: dict[int, float] = {}
+
+    def bevestigd(self) -> set[int]:
+        """Personen die vaak genoeg of zeker genoeg gedetecteerd zijn om echt te zijn."""
+        return {
+            i for i, n in self._treffers.items() if n >= MIN_TREFFERS or self._beste[i] >= ZEKER
+        }
 
     def voorspel(self, frame: int) -> dict[int, Persoon]:
         """Frame zonder detectie: elke persoon schuift door met zijn laatst bekende snelheid."""
         return {i: s.voorspel(frame) for i, s in self._sporen.items()}
 
     def bijwerken(self, frame: int, detecties: list[Persoon]) -> dict[int, Persoon]:
-        """Koppelt detecties aan bestaande sporen (grootste overlap eerst) en maakt nieuwe aan."""
+        """Koppelt detecties aan bestaande sporen en maakt voor de rest nieuwe aan."""
         voorspeld = self.voorspel(frame)
-        paren = sorted(
-            (
-                (voorspeld[i].box.iou(d.box), i, k)
-                for i in voorspeld
-                for k, d in enumerate(detecties)
-            ),
-            reverse=True,
-        )
-        gekoppeld: dict[int, int] = {}
-        for overlap, i, k in paren:
-            if overlap >= MIN_OVERLAP and i not in gekoppeld and k not in gekoppeld.values():
-                gekoppeld[i] = k
-        for i, k in gekoppeld.items():
-            self._verwerk(self._sporen[i], frame, detecties[k])
-        for k, detectie in enumerate(detecties):
-            if k not in gekoppeld.values():
+        zeker = [d for d in detecties if d.zekerheid >= HOOG]
+        gekoppeld = _koppel(voorspeld, zeker)
+        # Wie nog geen detectie heeft, krijgt een tweede kans met de onzekere detecties
+        over = {i: p for i, p in voorspeld.items() if i not in gekoppeld}
+        gekoppeld |= _koppel(over, [d for d in detecties if d.zekerheid < HOOG])
+        for i, detectie in gekoppeld.items():
+            self._verwerk(self._sporen[i], frame, detectie)
+            self._tel(i, detectie)
+        gebruikt = {id(d) for d in gekoppeld.values()}
+        for detectie in zeker:
+            if id(detectie) not in gebruikt:
                 self._sporen[self._volgend] = _Spoor(detectie, frame)
+                self._tel(self._volgend, detectie)
                 self._volgend += 1
         for i in [i for i in voorspeld if i not in gekoppeld]:
             self._sporen[i].gemist += 1
             if self._sporen[i].gemist > MAX_GEMIST:
                 del self._sporen[i]
         return {i: s.voorspel(frame) for i, s in self._sporen.items()}
+
+    def _tel(self, persoon_id: int, detectie: Persoon) -> None:
+        self._treffers[persoon_id] = self._treffers.get(persoon_id, 0) + 1
+        self._beste[persoon_id] = max(self._beste.get(persoon_id, 0.0), detectie.zekerheid)
 
     @staticmethod
     def _verwerk(spoor: _Spoor, frame: int, detectie: Persoon) -> None:
@@ -72,3 +94,30 @@ class Tracker:
             vy + GLADDING * ((y1 - y0) / n - vy),
         )
         spoor.persoon, spoor.laatst, spoor.gemist = detectie, frame, 0
+
+
+def _afstand(a: Box, b: Box) -> float | None:
+    """Genormeerde afstand tussen twee boxen, of None als ze niet bij elkaar kunnen horen."""
+    groot, klein = max(a.hoogte, b.hoogte), min(a.hoogte, b.hoogte)
+    if klein <= 0 or groot / klein > MAX_VERSCHIL:
+        return None
+    (xa, ya), (xb, yb) = a.midden, b.midden
+    afstand = hypot(xa - xb, ya - yb) / groot
+    return afstand if afstand <= MAX_AFSTAND else None
+
+
+def _koppel(voorspeld: dict[int, Persoon], detecties: list[Persoon]) -> dict[int, Persoon]:
+    """Koppelt per spoor de best passende detectie; elke detectie hoort bij hooguit één spoor."""
+    paren = []
+    for i, persoon in voorspeld.items():
+        for k, detectie in enumerate(detecties):
+            if (afstand := _afstand(persoon.box, detectie.box)) is not None:
+                # Dichtbij én overlappend is het beste; overlap weegt mee bij twee dichte buren
+                paren.append((afstand - 0.5 * persoon.box.iou(detectie.box), i, k))
+    gekoppeld: dict[int, Persoon] = {}
+    gebruikt: set[int] = set()
+    for _, i, k in sorted(paren):
+        if i not in gekoppeld and k not in gebruikt:
+            gekoppeld[i] = detecties[k]
+            gebruikt.add(k)
+    return gekoppeld

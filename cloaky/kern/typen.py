@@ -30,6 +30,12 @@ class Box:
     def verschuif(self, dx: float, dy: float) -> "Box":
         return Box(self.x1 + dx, self.y1 + dy, self.x2 + dx, self.y2 + dy)
 
+    def snijdt(self, ander: "Box") -> bool:
+        """Overlappen de twee boxen elkaar (aanraken telt niet)?"""
+        return (
+            self.x1 < ander.x2 and ander.x1 < self.x2 and self.y1 < ander.y2 and ander.y1 < self.y2
+        )
+
     def iou(self, ander: "Box") -> float:
         """Overlap gedeeld door gezamenlijk oppervlak (0 = geen overlap, 1 = identiek)."""
         breedte = min(self.x2, ander.x2) - max(self.x1, ander.x1)
@@ -72,7 +78,7 @@ class Persoon:
     box: Box
     # (17, 3) met per punt x, y en zekerheid
     punten: npt.NDArray[np.float32]
-    # Zekerheid van de detector (0-1)
+    # Zekerheid (0-1): boxscore van het model maal de gemiddelde zekerheid van de lichaamspunten
     zekerheid: float
 
     def verschuif(self, dx: float, dy: float) -> "Persoon":

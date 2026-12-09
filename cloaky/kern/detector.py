@@ -1,10 +1,13 @@
 """YOLO26n-pose via OpenVINO: per frame alle personen met lichaamspunten."""
 
+import os
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future
+from functools import cache
 from importlib.resources import files
 from math import ceil
+from pathlib import Path
 from time import perf_counter
 
 import cv2
@@ -19,15 +22,18 @@ MODEL = "yolo26n-pose.xml"
 # Het model is op 640x640 geëxporteerd; andere formaten krijgen grijze randen (letterbox)
 INVOER = 640
 GRIJS = 114
-# Een persoon telt pas mee met voldoende zekerheid én voldoende goed zichtbare lichaamspunten:
-# dat weert lampen, bomen en andere dingen die even op een persoon lijken
-MIN_ZEKERHEID = 0.35
+# Boxen onder deze score van het model worden niet eens bekeken; de tracker beslist verder op de
+# zekerheid (box maal lichaamspunten) wie een nieuwe persoon mag starten en wie alleen een
+# bestaande mag vasthouden
+MIN_BOX = 0.12
+# Een persoon heeft minstens zoveel goed zichtbare lichaamspunten: dat weert lampen en bomen
 MIN_PUNT = 0.5
 MIN_ZICHTBAAR = 7
-# Grote beelden gaan in tegels van ongeveer deze breedte door het model: in één keer op 640 pixels
-# verkleind zou een persoon op afstand te klein worden om te herkennen
-TEGEL = 2 * INVOER
-OVERLAP = 0.2
+# Het beeld gaat op meerdere schalen door het model, omdat een persoon op afstand pas op (bijna)
+# volle resolutie herkend wordt en een persoon vlakbij op een sterk verkleind beeld. Per schaal
+# een tegelmaat in pixels van het origineel; het hele beeld (op 640 verkleind) is altijd de eerste.
+MATEN = (1280, 640)
+OVERLAP = 0.25
 # Een box die zo dicht (pixels) langs een tegelrand ligt is afgesneden; de buurtegel ziet hem heel
 RAND = 10
 # Twee boxen met meer overlap dan dit zijn dezelfde persoon, in twee tegels gevonden
@@ -41,6 +47,9 @@ TEGELS_METING = 6
 class Detector:
     def __init__(self) -> None:
         core = ov.Core()
+        # Gecompileerde modellen (vooral voor de iGPU, dat is traag) blijven bewaard: de tweede
+        # keer starten gaat veel sneller. Het bevat alleen model-code, nooit beeld.
+        core.set_property({"CACHE_DIR": str(_cachemap())})
         model = core.read_model(str(files("cloaky.modellen").joinpath(MODEL)))
         # Elke opstelling (iGPU, CPU, en beide tegelijk) meten met meerdere tegels tegelijk; de
         # snelste wint. Zo werkt dit op elke pc zonder aannames en valt het terug op de CPU.
@@ -56,28 +65,31 @@ class Detector:
             raise RuntimeError(teksten.FOUT_GEEN_CPU)
         duur, apparaten, self._wachtrij = min(kandidaten, key=lambda k: k[0])
         self._wachtrij.set_callback(_klaar)
-        self._tegelduur = duur
+        # Doorvoer per tegel, voor het kiezen van een detectie-interval
+        self.tegelduur = duur
+        # Aantal tegels van het laatst ingediende beeld
+        self.laatste_tegels = 0
         # Zoveel tegels worden tegelijk verwerkt; de aanroeper houdt daar rekening mee
         self.parallel = len(self._wachtrij)
         namen = " + ".join(core.get_property(a, "FULL_DEVICE_NAME") for a in apparaten)
         self.apparaat = f"{' + '.join(apparaten)}: {namen}, {duur * 1000:.0f} ms per tegel"
 
-    def beeldduur(self, breedte: int, hoogte: int) -> float:
-        """Rekentijd (seconden) per beeld van dit formaat, bij volle benutting van de opstelling."""
-        return self._tegelduur * ceil(breedte / TEGEL) * ceil(hoogte / TEGEL)
-
     def detecteer(self, beeld: Beeld) -> list[Persoon]:
         """Alle personen in het beeld, in pixels van het originele frame."""
         return self.indienen(beeld).result()
 
-    def indienen(self, beeld: Beeld) -> Future[list[Persoon]]:
+    def indienen(
+        self, beeld: Beeld, gebieden: Sequence[Box] | None = None
+    ) -> Future[list[Persoon]]:
         """Zet de tegels van een beeld klaar voor het model en geeft direct een toezegging terug.
 
-        Meerdere beelden kunnen zo tegelijk lopen; wacht het model op dat moment op een vrij
-        verzoek, dan wacht deze aanroep mee (vanzelf een begrenzing van het werk in uitvoering).
+        Met `gebieden` kijkt het model alleen daar op de fijne schalen (het hele beeld op
+        grove schaal altijd); zonder gaat het over het hele beeld. Meerdere beelden kunnen zo
+        tegelijk lopen; wacht het model op een vrij verzoek, dan wacht deze aanroep mee.
         """
         hoogte, breedte = beeld.shape[:2]
-        tegels = list(_tegels(beeld))
+        tegels = list(_tegels(beeld, gebieden))
+        self.laatste_tegels = len(tegels)
         canvassen = [_canvas(tegel) for _, _, tegel in tegels]
         invoeren = [_invoer(canvas) for canvas, *_ in canvassen]
         toezegging: Future[list[Persoon]] = Future()
@@ -119,6 +131,16 @@ def _klaar(
 Opstelling = tuple[tuple[str, ...], str, dict[str, str]]
 
 
+@cache
+def gedeelde_detector() -> Detector:
+    """Eén detector voor de hele app: laden en meten kost seconden en hoeft maar één keer."""
+    return Detector()
+
+
+def _cachemap() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "Cloaky" / "modelcache"
+
+
 def _opstellingen(core: ov.Core) -> list[Opstelling]:
     """Te meten opstellingen: elk beschikbaar apparaat alleen, en iGPU + CPU samen."""
     beschikbaar = tuple(a for a in APPARATEN if a in core.available_devices)
@@ -153,13 +175,17 @@ def _personen(uit: np.ndarray, schaal: float, dx: int, dy: int, b: int, h: int) 
     Per rij: x1 y1 x2 y2 zekerheid klasse + 17 punten van (x, y, zekerheid).
     """
     personen = []
-    for rij in uit[uit[:, 4] >= MIN_ZEKERHEID]:
+    for rij in uit[uit[:, 4] >= MIN_BOX]:
         punten = rij[6:].reshape(AANTAL_PUNTEN, 3).copy()
-        if (punten[:, 2] >= MIN_PUNT).sum() < MIN_ZICHTBAAR:
+        zichtbaar = punten[:, 2] >= MIN_PUNT
+        if zichtbaar.sum() < MIN_ZICHTBAAR:
             continue
+        # Zekerheid van het model maal de gemiddelde zekerheid van de lichaamspunten: een lamp of
+        # boom krijgt soms een hoge boxscore, maar zelden punten die op een lichaam lijken
+        zekerheid = float(rij[4]) * float(punten[zichtbaar, 2].mean())
         punten[:, :2] = (punten[:, :2] - (dx, dy)) / schaal
         x1, y1, x2, y2 = (rij[:4] - (dx, dy, dx, dy)) / schaal
-        personen.append(Persoon(Box(x1, y1, x2, y2).begrens(b, h), punten, float(rij[4])))
+        personen.append(Persoon(Box(x1, y1, x2, y2).begrens(b, h), punten, zekerheid))
     return personen
 
 
@@ -185,18 +211,25 @@ def _meet(wachtrij: ov.AsyncInferQueue) -> float:
     return ronde() / aantal
 
 
-def _tegels(beeld: Beeld) -> Iterator[tuple[int, int, Beeld]]:
-    """Verdeelt het beeld in overlappende tegels; een klein beeld blijft één tegel."""
+def _tegels(beeld: Beeld, gebieden: Sequence[Box] | None) -> Iterator[tuple[int, int, Beeld]]:
+    """De tegels voor het model: het hele beeld, plus per schaal de tegels in `gebieden`."""
     hoogte, breedte = beeld.shape[:2]
-    kolommen, rijen = ceil(breedte / TEGEL), ceil(hoogte / TEGEL)
-    # Tegelafmeting zo dat `kolommen` tegels met OVERLAP precies de hele breedte beslaan
-    tb = ceil(breedte / (kolommen - (kolommen - 1) * OVERLAP))
-    th = ceil(hoogte / (rijen - (rijen - 1) * OVERLAP))
-    for rij in range(rijen):
-        for kolom in range(kolommen):
-            x = round(kolom * (breedte - tb) / max(kolommen - 1, 1))
-            y = round(rij * (hoogte - th) / max(rijen - 1, 1))
-            yield x, y, beeld[y : y + th, x : x + tb]
+    grootste = max(breedte, hoogte)
+    # Het hele beeld, dan de fijnere maten die echt kleiner zijn dan het beeld
+    for niveau, maat in enumerate([grootste, *(m for m in MATEN if m < grootste)]):
+        tb, th = min(maat, breedte), min(maat, hoogte)
+        for x in _posities(breedte, tb):
+            for y in _posities(hoogte, th):
+                tegel = Box(x, y, x + tb, y + th)
+                if niveau == 0 or gebieden is None or any(g.snijdt(tegel) for g in gebieden):
+                    yield x, y, beeld[y : y + th, x : x + tb]
+
+
+def _posities(lengte: int, tegel: int) -> list[int]:
+    """Beginposities van tegels met OVERLAP die samen de hele lengte beslaan."""
+    stap = tegel * (1 - OVERLAP)
+    aantal = max(ceil((lengte - tegel) / stap), 0) + 1
+    return [round(i * (lengte - tegel) / max(aantal - 1, 1)) for i in range(aantal)]
 
 
 def _afgesneden(box: Box, x: int, y: int, tb: int, th: int, breedte: int, hoogte: int) -> bool:

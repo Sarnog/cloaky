@@ -28,12 +28,16 @@ from cloaky.gui.zijpaneel import Zijpaneel
 from cloaky.kern.analyse import Analyse, Voortgang, analyseer
 from cloaky.kern.blur import blur_frame
 from cloaky.kern.bron import Beeld, Videobron
-from cloaky.kern.detector import Detector
+from cloaky.kern.detector import gedeelde_detector
 from cloaky.kern.export import exporteer
 
 
 def _tijd(seconden: float) -> str:
     return f"{int(seconden) // 60}:{int(seconden) % 60:02d}"
+
+
+# Wachttijd (ms) na de laatste beweging van de voortgangsbalk voor er gezocht wordt
+ZOEK_VERTRAGING_MS = 40
 
 
 class Hoofdvenster(QMainWindow):
@@ -64,12 +68,16 @@ class Hoofdvenster(QMainWindow):
         self._annuleer = QPushButton(teksten.ANNULEREN)
         self._meting = QLabel(self._prestatie)
         self._timer = QTimer(self)
+        # Tijdens slepen van de balk wordt pas gezocht als de muis even stilstaat, anders
+        # decodeert elke tussenstap een heel stuk video en loopt de balk achter de muis aan
+        self._zoektimer = QTimer(self, singleShot=True, interval=ZOEK_VERTRAGING_MS)
         self._bouw_indeling()
         self._bouw_menu()
 
         self._timer.timeout.connect(self._volgend)
         self._speel.clicked.connect(self._wissel_afspelen)
-        self._schuif.valueChanged.connect(self._zoek)
+        self._schuif.valueChanged.connect(self._balk_verplaatst)
+        self._zoektimer.timeout.connect(lambda: self._zoek(self._schuif.value()))
         self._annuleer.clicked.connect(lambda: self._werker and self._werker.requestInterruption())
         self._weergave.geklikt.connect(self._klik)
         self._zijpaneel.gewijzigd.connect(self._teken)
@@ -136,6 +144,10 @@ class Hoofdvenster(QMainWindow):
         self._zoek(0)
         self._zet_status()
 
+    def _balk_verplaatst(self) -> None:
+        self._pauzeer()
+        self._zoektimer.start()
+
     def _zoek(self, nummer: int) -> None:
         """Springt naar een frame en toont dat; sleep je de balk, dan pauzeert het afspelen."""
         if self._bron is None:
@@ -180,7 +192,10 @@ class Hoofdvenster(QMainWindow):
             beeld = blur_frame(
                 beeld, [p for i, p in personen.items() if i in gekozen], self._zijpaneel.modus
             )
-        self._weergave.toon(beeld, [(p.box, i in gekozen) for i, p in personen.items()])
+        kaders = (
+            [(p.box, i in gekozen) for i, p in personen.items()] if self._zijpaneel.kaders else []
+        )
+        self._weergave.toon(beeld, kaders)
         self._tijd.setText(
             teksten.TIJD.format(
                 nu=_tijd(self._nummer / self._bron.fps),
@@ -199,7 +214,7 @@ class Hoofdvenster(QMainWindow):
             return
         pad, interval = self._pad, self._zijpaneel.interval
         self._taak(
-            lambda voortgang: analyseer(pad, Detector(), interval, voortgang),
+            lambda voortgang: analyseer(pad, gedeelde_detector(), interval, voortgang),
             teksten.VOORTGANG_ANALYSE,
             self._analyse_klaar,
         )
@@ -254,7 +269,11 @@ class Hoofdvenster(QMainWindow):
         werker.start()
 
     def _meld(self, melding: str, gedaan: int, totaal: int) -> None:
-        self._snelheid = gedaan / (perf_counter() - self._start)
+        if self._voortgang.maximum() == 0:
+            # Eerste melding: het model is geladen. De snelheid telt vanaf nu, niet de laadtijd.
+            self._start = perf_counter()
+        elapsed = perf_counter() - self._start
+        self._snelheid = gedaan / elapsed if elapsed > 0 else 0.0
         self._voortgang.setRange(0, totaal)
         self._voortgang.setValue(gedaan)
         self.statusBar().showMessage(
