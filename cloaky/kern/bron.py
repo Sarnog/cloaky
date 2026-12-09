@@ -74,6 +74,9 @@ class Videobron:
         def vul() -> None:
             try:
                 for item in self.frames(start):
+                    # Bij annuleren niet de rest van de video nog decoderen
+                    if stop.is_set():
+                        return
                     plaats(item)
                 plaats(None)
             except BaseException as fout:

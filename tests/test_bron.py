@@ -1,5 +1,6 @@
 """Videobron: opeenvolgend lezen en springen naar een frame."""
 
+import threading
 from pathlib import Path
 
 from cloaky.kern.bron import Videobron
@@ -26,3 +27,12 @@ def test_springt_naar_frame(video: Path) -> None:
 def test_vooruit_levert_dezelfde_frames_als_frames(video: Path) -> None:
     with Videobron(video) as bron, bron.vooruit() as frames:
         assert [n for n, _ in frames] == list(range(AANTAL))
+
+
+def test_vooruit_stopt_direct_bij_verlaten(video: Path) -> None:
+    voor = threading.active_count()
+    with Videobron(video) as bron:
+        with bron.vooruit() as frames:
+            next(frames)
+        # Het blok is verlaten: de decodeerthread is gestopt en de bron mag gesloten worden
+        assert threading.active_count() == voor
