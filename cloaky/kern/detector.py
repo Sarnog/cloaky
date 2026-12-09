@@ -90,8 +90,8 @@ class Detector:
         hoogte, breedte = beeld.shape[:2]
         tegels = list(_tegels(beeld, gebieden))
         self.laatste_tegels = len(tegels)
-        canvassen = [_canvas(tegel) for _, _, tegel in tegels]
-        invoeren = [_invoer(canvas) for canvas, *_ in canvassen]
+        # Alleen de indeling per tegel blijft bewaard; de invoer wordt pas vlak voor gebruik gemaakt
+        indeling: list[tuple[float, float, float]] = []
         toezegging: Future[list[Persoon]] = Future()
         uitvoer: dict[int, np.ndarray] = {}
         slot = threading.Lock()
@@ -105,7 +105,7 @@ class Detector:
             try:
                 personen = []
                 for index, (x, y, tegel) in enumerate(tegels):
-                    _, schaal, dx, dy = canvassen[index]
+                    schaal, dx, dy = indeling[index]
                     tb, th = tegel.shape[1], tegel.shape[0]
                     for persoon in _personen(uitvoer[index], schaal, dx, dy, tb, th):
                         persoon = persoon.verschuif(x, y)
@@ -115,8 +115,11 @@ class Detector:
             except Exception as fout:
                 toezegging.set_exception(fout)
 
-        for index, invoer in enumerate(invoeren):
-            self._wachtrij.start_async({0: invoer}, userdata=(index, ontvang))
+        for index, (_, _, tegel) in enumerate(tegels):
+            # Eén tegel tegelijk omzetten houdt het geheugen laag, ook bij 4K/8K
+            canvas, schaal, dx, dy = _canvas(tegel)
+            indeling.append((schaal, dx, dy))
+            self._wachtrij.start_async({0: _invoer(canvas)}, userdata=(index, ontvang))
         return toezegging
 
 
