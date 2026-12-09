@@ -72,11 +72,13 @@ class Persoon:
     box: Box
     # (17, 3) met per punt x, y en zekerheid
     punten: npt.NDArray[np.float32]
+    # Zekerheid van de detector (0-1)
+    zekerheid: float
 
     def verschuif(self, dx: float, dy: float) -> "Persoon":
         punten = self.punten.copy()
         punten[:, :2] += (dx, dy)
-        return Persoon(self.box.verschuif(dx, dy), punten)
+        return Persoon(self.box.verschuif(dx, dy), punten, self.zekerheid)
 
 
 # Per frame de personen in beeld, op track-id: de uitkomst van de analyse

@@ -17,7 +17,7 @@ HOOFD_SPREIDING = 1.6
 # Het hoofd is minstens zo groot als dit aandeel van de persoonshoogte
 MIN_HOOFD = 0.12
 # Het geblurde gebied bestaat uit zoveel grove blokken over zijn langste zijde
-BLOKKEN = 8
+BLOKKEN = 6
 
 
 class Modus(Enum):
