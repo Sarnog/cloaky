@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cloaky"
+version = "0.1.0"
+description = "Maakt gezichten en personen in opgenomen camerabeelden onherkenbaar, volledig offline."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Sarnog" }]
+# Alleen wat de code nu importeert; de rest van de stack komt erbij zodra hij gebruikt wordt
+dependencies = ["PySide6>=6.8"]
+
+[project.optional-dependencies]
+dev = [
+    "mypy>=1.15",
+    "pre-commit>=4.0",
+    "pytest>=8.3",
+    "pytest-qt>=4.4",
+    "ruff>=0.9",
+    "vulture>=2.14",
+]
+
+[project.urls]
+Broncode = "https://github.com/Sarnog/cloaky"
+
+[project.gui-scripts]
+cloaky = "cloaky.__main__:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# Pyflakes, pycodestyle, isort, pyupgrade, bugbear, vereenvoudigingen en ruff-eigen regels
+select = ["F", "E", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+packages = ["cloaky", "tests"]
+
+[tool.vulture]
+# Tests tellen mee als gebruik; alles wat daarbuiten nergens gebruikt wordt is dode code
+paths = ["cloaky", "tests"]
+min_confidence = 60
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"
