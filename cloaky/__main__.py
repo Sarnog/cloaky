@@ -1,14 +1,19 @@
 """Startpunt: `python -m cloaky` of het commando `cloaky`."""
 
 import sys
+import tempfile
+import traceback
 from importlib.resources import files
+from pathlib import Path
 
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from cloaky import teksten
 from cloaky.gui.hoofdvenster import Hoofdvenster
-from cloaky.kern.systeem import systeeminfo
+from cloaky.kern.systeem import zelftest
+
+ZELFTEST_LOG = "cloaky-zelftest.log"
 
 
 def main() -> int:
@@ -21,8 +26,13 @@ def main() -> int:
     app.setWindowIcon(QIcon(str(gui.joinpath("cloaky.ico"))))
     venster = Hoofdvenster()
     if "--zelftest" in app.arguments():
-        # Voor de installer-build: laadt alle onderdelen zonder venster te tonen en stopt dan
-        systeeminfo()
+        # Voor de installer-build: laadt alle onderdelen zonder venster te tonen en stopt dan.
+        # De app heeft geen console, dus een fout gaat naar een logbestand dat CI uitleest.
+        try:
+            zelftest()
+        except Exception:
+            Path(tempfile.gettempdir(), ZELFTEST_LOG).write_text(traceback.format_exc())
+            return 1
         return 0
     venster.show()
     return app.exec()

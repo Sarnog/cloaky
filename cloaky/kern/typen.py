@@ -2,6 +2,9 @@
 
 from dataclasses import dataclass
 
+import numpy as np
+import numpy.typing as npt
+
 
 @dataclass(frozen=True, slots=True)
 class Box:
@@ -19,6 +22,22 @@ class Box:
     @property
     def hoogte(self) -> float:
         return self.y2 - self.y1
+
+    @property
+    def midden(self) -> tuple[float, float]:
+        return (self.x1 + self.x2) / 2, (self.y1 + self.y2) / 2
+
+    def verschuif(self, dx: float, dy: float) -> "Box":
+        return Box(self.x1 + dx, self.y1 + dy, self.x2 + dx, self.y2 + dy)
+
+    def iou(self, ander: "Box") -> float:
+        """Overlap gedeeld door gezamenlijk oppervlak (0 = geen overlap, 1 = identiek)."""
+        breedte = min(self.x2, ander.x2) - max(self.x1, ander.x1)
+        hoogte = min(self.y2, ander.y2) - max(self.y1, ander.y1)
+        if breedte <= 0 or hoogte <= 0:
+            return 0.0
+        overlap = breedte * hoogte
+        return overlap / (self.breedte * self.hoogte + ander.breedte * ander.hoogte - overlap)
 
     def vergroot(self, fractie: float) -> "Box":
         """Vergroot de box rondom met een fractie van breedte en hoogte (0.15 = 15% marge)."""
@@ -39,3 +58,26 @@ class Box:
             klem(self.x2, breedte),
             klem(self.y2, hoogte),
         )
+
+
+# Aantal lichaamspunten van het pose-model (COCO); punt 0-4 vormen het hoofd
+AANTAL_PUNTEN = 17
+HOOFDPUNTEN = slice(0, 5)
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class Persoon:
+    """Eén gedetecteerde of voorspelde persoon in één frame."""
+
+    box: Box
+    # (17, 3) met per punt x, y en zekerheid
+    punten: npt.NDArray[np.float32]
+
+    def verschuif(self, dx: float, dy: float) -> "Persoon":
+        punten = self.punten.copy()
+        punten[:, :2] += (dx, dy)
+        return Persoon(self.box.verschuif(dx, dy), punten)
+
+
+# Per frame de personen in beeld, op track-id: de uitkomst van de analyse
+PersonenPerFrame = dict[int, dict[int, Persoon]]

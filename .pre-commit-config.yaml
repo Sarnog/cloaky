@@ -10,6 +10,8 @@ repos:
       # Vangnet voor per ongeluk toegevoegde video's en modelbestanden
       - id: check-added-large-files
         args: ["--maxkb=1024"]
+        # Het meegeleverde model (zie gereedschap/exporteer_model.py) is bewust groter
+        exclude: ^cloaky/modellen/
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6

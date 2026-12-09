@@ -2,19 +2,26 @@
 
 Cloaky is een Windows 11-app die gezichten of complete personen in opgenomen camerabeelden onherkenbaar maakt. Je kiest wie geblurd wordt; Cloaky volgt die personen over alle frames en exporteert een nieuwe video. Het origineel blijft onaangeroerd.
 
-> **Status:** in ontwikkeling. Er is nog geen bruikbare versie.
+> **Status:** eerste werkende versie (0.3.0): video openen, personen automatisch vinden en volgen, kiezen wie geblurd wordt, voorvertoning en export naar een geblurde MP4. Het geluid wordt (nog) niet meegenomen in de export.
 
 ## Installeren
 
 Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com/Sarnog/cloaky/releases) en start hem. De setup bevat alles (Python, Qt, OpenVINO, FFmpeg) en werkt zonder internet; Python hoeft niet op de pc te staan. Standaard installeert Cloaky alleen voor de huidige gebruiker, zonder beheerdersrechten. Verwijderen gaat via *Instellingen > Apps*.
 
-*Help > Over Cloaky* toont de geladen onderdelen en de gevonden rekenapparaten (CPU en iGPU).
+*Help > Over Cloaky* toont de geladen onderdelen, de gevonden rekenapparaten (CPU en iGPU) en het apparaat en de snelheid (frames per seconde) van de laatste analyse. Cloaky kiest automatisch de iGPU en valt terug op de CPU; bij *Detectie > Automatisch* detecteert het alleen zo vaak als de pc bijhoudt en volgt het de personen daartussen, zodat ook een oudere laptop (bv. i5 8e generatie) het aankan.
 
 ## Privacy (AVG)
 
 - **Volledig offline.** Geen netwerkverkeer, geen telemetrie, geen updates of modeldownloads tijdens gebruik.
 - **Geen beeld de deur uit.** Alles draait op de eigen pc; modellen gaan met de installer mee.
 - **Geen camerabeelden in deze repo.** `.gitignore` en een pre-commit-controle weren video's, Sense-exports en projectdata.
+
+## Gebruik
+
+1. *Bestand > Video openen* (MP4, M4V, MKV, AVI, MOV).
+2. *Video analyseren*: Cloaky vindt de personen en volgt ze.
+3. Vink aan wie geblurd wordt (of klik de persoon in het beeld) en kies *Gezichten* of *Hele personen*. Alles staat standaard aan.
+4. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
 
 ## Geplande functies
 
