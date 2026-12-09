@@ -3,7 +3,11 @@
 from dataclasses import dataclass
 
 import av
+import numpy as np
 import openvino as ov
+
+from cloaky import teksten
+from cloaky.kern.detector import Detector
 
 
 @dataclass(frozen=True)
@@ -14,11 +18,23 @@ class Systeeminfo:
 
 
 def systeeminfo() -> Systeeminfo:
-    """Laadt OpenVINO en FFmpeg echt in, zodat een onvolledige installatie hier meteen opvalt."""
+    """Laadt OpenVINO en FFmpeg echt in, zodat een onvolledige installatie hier meteen opvalt.
+
+    Geeft een RuntimeError als OpenVINO de CPU niet vindt: zonder CPU-plugin kan Cloaky niets
+    analyseren, en een lege lijst zou dat verbergen.
+    """
     core = ov.Core()
     # Volledige naam per apparaat, bv. "GPU: Intel(R) Iris(R) Xe Graphics (iGPU)"
     apparaten = tuple(
         f"{a}: {core.get_property(a, 'FULL_DEVICE_NAME')}" for a in core.available_devices
     )
+    if not any(a.startswith("CPU") for a in apparaten):
+        raise RuntimeError(teksten.FOUT_GEEN_CPU)
     # get_version() geeft "2026.5.0-23836-…"; alleen het versienummer is relevant
     return Systeeminfo(str(ov.get_version()).split("-")[0], apparaten, av.ffmpeg_version_info)
+
+
+def zelftest() -> None:
+    """Voor de installer-build: laadt alle onderdelen en draait het model op een leeg beeld."""
+    systeeminfo()
+    Detector().detecteer(np.zeros((480, 640, 3), np.uint8))

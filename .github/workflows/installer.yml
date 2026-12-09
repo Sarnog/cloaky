@@ -35,9 +35,13 @@ jobs:
           $setup = (Get-ChildItem dist\Cloaky-*-setup.exe).FullName
           Start-Process $setup -ArgumentList "/VERYSILENT", "/CURRENTUSER" -Wait
           $app = "$env:LOCALAPPDATA\Programs\Cloaky"
-          # --zelftest laadt Qt, OpenVINO en FFmpeg uit de geïnstalleerde map en stopt dan
+          # --zelftest laadt Qt, OpenVINO en FFmpeg uit de geïnstalleerde map, draait het model
+          # op een leeg beeld en stopt dan; bij een fout staat de oorzaak in het logbestand
           $test = Start-Process "$app\Cloaky.exe" -ArgumentList "--zelftest" -Wait -PassThru
-          if ($test.ExitCode -ne 0) { throw "Zelftest mislukt met code $($test.ExitCode)" }
+          if ($test.ExitCode -ne 0) {
+            Get-Content "$env:TEMP\cloaky-zelftest.log" -ErrorAction SilentlyContinue
+            throw "Zelftest mislukt met code $($test.ExitCode)"
+          }
           Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT" -Wait
           if (Test-Path "$app\Cloaky.exe") { throw "Verwijderen liet Cloaky.exe achter" }
           "Installatie: $((Get-Item $setup).Length / 1MB) MB setup, zelftest en verwijderen geslaagd"

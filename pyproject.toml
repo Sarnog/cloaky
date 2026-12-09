@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cloaky"
-version = "0.2.0"
+version = "0.3.0"
 description = "Maakt gezichten en personen in opgenomen camerabeelden onherkenbaar, volledig offline."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -12,7 +12,13 @@ license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 authors = [{ name = "Sarnog" }]
 # Alleen wat de code nu importeert; de rest van de stack komt erbij zodra hij gebruikt wordt
-dependencies = ["av>=16.0", "openvino>=2026.0", "PySide6>=6.8"]
+dependencies = [
+    "av>=16.0",
+    "numpy>=2.0",
+    "opencv-python-headless>=4.10",
+    "openvino>=2026.0",
+    "PySide6>=6.8",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -47,13 +53,15 @@ packages = ["cloaky", "tests"]
 
 [[tool.mypy.overrides]]
 # OpenVINO levert geen typehints mee
-module = ["openvino"]
+module = ["openvino", "cv2"]
 ignore_missing_imports = true
 
 [tool.vulture]
 # Tests tellen mee als gebruik; alles wat daarbuiten nergens gebruikt wordt is dode code
 paths = ["cloaky", "tests"]
 min_confidence = 60
+# Qt roept deze methoden zelf aan; PyAV leest deze attributen
+ignore_names = ["paintEvent", "mousePressEvent", "closeEvent", "run", "thread_type", "pix_fmt", "pts"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

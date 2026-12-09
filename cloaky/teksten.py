@@ -4,7 +4,6 @@ from cloaky import BRONCODE_URL, __version__
 
 APP_NAAM = "Cloaky"
 VENSTERTITEL = f"{APP_NAAM} {__version__}"
-LEGE_STAAT = "Open een video om te beginnen."
 
 MENU_HELP = "&Help"
 MENU_OVER = f"&Over {APP_NAAM}"
@@ -20,3 +19,57 @@ Broncode: <a href="{BRONCODE_URL}">{BRONCODE_URL}</a></p>
 """
 OVER_ONDERDELEN = "<p><b>Onderdelen</b><br>OpenVINO {openvino}<br>FFmpeg {ffmpeg}<br>Qt {qt}</p>"
 OVER_APPARATEN = "<p><b>Rekenapparaten</b><br>{apparaten}</p>"
+OVER_PRESTATIE = "<p><b>Laatste analyse</b><br>{prestatie}</p>"
+
+# Foutmeldingen uit de kern
+FOUT_GEEN_CPU = (
+    "OpenVINO vindt geen enkel rekenapparaat, ook de CPU niet. "
+    "De installatie is onvolledig: installeer Cloaky opnieuw."
+)
+FOUT_GEEN_ENCODER = "Er is geen videocodec beschikbaar om het resultaat mee op te slaan."
+
+# Hoofdvenster
+LEGE_STAAT = "Open een video om te beginnen\n(Bestand > Video openen, Ctrl+O)"
+MENU_BESTAND = "&Bestand"
+MENU_OPENEN = "Video &openen…"
+MENU_EXPORTEREN = "Geblurde video &exporteren…"
+MENU_AFSLUITEN = "&Afsluiten"
+KIES_VIDEO = "Kies een video"
+FILTER_VIDEO = "Video's (*.mp4 *.m4v *.mkv *.avi *.mov);;Alle bestanden (*)"
+FILTER_EXPORT = "MP4-video (*.mp4)"
+KIES_EXPORT = "Geblurde video opslaan"
+EXPORT_SUFFIX = "_geblurd"
+FOUT_OPENEN = "Deze video kan niet geopend worden:\n{reden}"
+FOUT_TITEL = "Er ging iets mis"
+KLAAR_EXPORT = "Opgeslagen als {pad} ({encoder}, {fps:.1f} fps)."
+SPEEL = "▶"
+PAUZE = "⏸"
+TIJD = "{nu} / {totaal}"
+MODEL_LADEN = "Model laden…"
+VOORTGANG_ANALYSE = "Analyseren: frame {gedaan} van {totaal} · {fps:.1f} fps"
+VOORTGANG_EXPORT = "Exporteren: frame {gedaan} van {totaal} · {fps:.1f} fps"
+ANNULEREN = "Annuleren"
+GEANNULEERD = "Geannuleerd."
+KLAAR_ANALYSE = "Analyse klaar. Gevonden personen: {aantal}."
+PRESTATIE = "{apparaat} · {fps:.1f} fps"
+GEEN_PRESTATIE = "Nog geen analyse"
+
+# Zijpaneel
+KNOP_ANALYSEREN = "Video analyseren"
+KNOP_EXPORTEREN = "Geblurde video exporteren"
+LABEL_DETECTIE = "Detectie"
+DETECTIE_KEUZES = (
+    ("Automatisch (aanbevolen)", None),
+    ("Nauwkeurig: elk frame", 1),
+    ("Gebalanceerd: om de 2 frames", 2),
+    ("Snel: om de 4 frames", 4),
+)
+LABEL_BLUR = "Blurren"
+MODUS_GEZICHT = "Gezichten"
+MODUS_PERSOON = "Hele personen"
+VOORVERTONING = "Blur tonen in beeld"
+LABEL_PERSONEN = "Personen (aangevinkt = geblurd)"
+PERSOON_REGEL = "Persoon {nr}  ·  {van} tot {tot}"
+KNOP_ALLES = "Alles"
+KNOP_NIETS = "Niets"
+TIP_PERSONEN = "Klik een persoon in het beeld of vink hem aan. Dubbelklik om naar hem te springen."

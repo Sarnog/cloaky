@@ -1,13 +1,23 @@
 # PyInstaller-spec: bundelt Cloaky met Python, Qt, OpenVINO en FFmpeg in één map (onedir)
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
 
 bron = Path(SPECPATH).parent / "cloaky"
 
+# De apparaat-plugins van OpenVINO (CPU, GPU, AUTO) worden pas tijdens het draaien op bestandsnaam
+# gezocht en zijn dus onzichtbaar voor de analyse van PyInstaller: zonder deze regel start de app
+# wel, maar ziet OpenVINO geen enkel rekenapparaat. Frontends voor andere formaten en de NPU
+# hebben we niet nodig (alleen het eigen IR-formaat) en blijven buiten de bundel.
+ongebruikt = ("npu", "paddle", "tensorflow", "pytorch", "jax", "onnx", "gguf")
+openvino_libs = [
+    lib for lib in collect_dynamic_libs("openvino") if not any(n in lib[0].lower() for n in ongebruikt)
+]
+
 a = Analysis(
     [str(bron / "__main__.py")],
-    # thema.qss en het icoon; de metadata levert versie en bronlink aan importlib.metadata
+    binaries=openvino_libs,
+    # thema.qss, icoon en het model; de metadata levert versie en bronlink aan importlib.metadata
     datas=collect_data_files("cloaky") + copy_metadata("cloaky"),
     # Conversietools en telemetrie van OpenVINO zijn niet nodig en gaan bewust niet mee (AVG)
     excludes=["openvino.tools", "openvino_telemetry", "tkinter"],

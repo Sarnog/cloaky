@@ -1,10 +1,39 @@
-"""Hoofdvenster: de vaste zones (video, tracklijst, tijdlijn, werkbalk) komen hier samen."""
+"""Hoofdvenster: video met voorvertoning, zijpaneel met personen, afspeelbalk en statusbalk."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QMainWindow
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from time import perf_counter
+
+import av
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QCloseEvent, QKeySequence
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
 
 from cloaky import teksten
 from cloaky.gui.over import over_venster
+from cloaky.gui.videoweergave import Videoweergave
+from cloaky.gui.werker import Werker
+from cloaky.gui.zijpaneel import Zijpaneel
+from cloaky.kern.analyse import Analyse, Voortgang, analyseer
+from cloaky.kern.blur import blur_frame
+from cloaky.kern.bron import Beeld, Videobron
+from cloaky.kern.detector import Detector
+from cloaky.kern.export import exporteer
+
+
+def _tijd(seconden: float) -> str:
+    return f"{int(seconden) // 60}:{int(seconden) % 60:02d}"
 
 
 class Hoofdvenster(QMainWindow):
@@ -12,9 +41,240 @@ class Hoofdvenster(QMainWindow):
         super().__init__()
         self.setWindowTitle(teksten.VENSTERTITEL)
         self.resize(1280, 800)
-        # Lege staat tot er een video geopend is; objectName koppelt de stijl uit thema.qss
-        lege_staat = QLabel(teksten.LEGE_STAAT, alignment=Qt.AlignmentFlag.AlignCenter)
-        lege_staat.setObjectName("legeStaat")
-        self.setCentralWidget(lege_staat)
+        self._pad: Path | None = None
+        self._bron: Videobron | None = None
+        self._analyse: Analyse | None = None
+        # Lopende frames-generator van de afspeler en het getoonde (ongeblurde) frame
+        self._stroom: Iterator[tuple[int, Beeld]] | None = None
+        self._nummer = 0
+        self._beeld: Beeld | None = None
+        self._werker: Werker | None = None
+        self._start = 0.0
+        # Laatst gemeten verwerkingssnelheid van de lopende of laatste taak (frames per seconde)
+        self._snelheid = 0.0
+        self._prestatie = teksten.GEEN_PRESTATIE
+
+        self._weergave = Videoweergave()
+        self._zijpaneel = Zijpaneel()
+        self._speel = QPushButton(teksten.SPEEL)
+        self._speel.setShortcut(QKeySequence(Qt.Key.Key_Space))
+        self._schuif = QSlider(Qt.Orientation.Horizontal)
+        self._tijd = QLabel()
+        self._voortgang = QProgressBar()
+        self._annuleer = QPushButton(teksten.ANNULEREN)
+        self._meting = QLabel(self._prestatie)
+        self._timer = QTimer(self)
+        self._bouw_indeling()
+        self._bouw_menu()
+
+        self._timer.timeout.connect(self._volgend)
+        self._speel.clicked.connect(self._wissel_afspelen)
+        self._schuif.valueChanged.connect(self._zoek)
+        self._annuleer.clicked.connect(lambda: self._werker and self._werker.requestInterruption())
+        self._weergave.geklikt.connect(self._klik)
+        self._zijpaneel.gewijzigd.connect(self._teken)
+        self._zijpaneel.spring_naar.connect(self._zoek)
+        self._zijpaneel.analyseer_gevraagd.connect(self._analyseer)
+        self._zijpaneel.exporteer_gevraagd.connect(self._exporteer)
+        self._zet_status()
+
+    def _bouw_indeling(self) -> None:
+        balk = QHBoxLayout()
+        balk.addWidget(self._speel)
+        balk.addWidget(self._schuif, stretch=1)
+        balk.addWidget(self._tijd)
+        links = QVBoxLayout()
+        links.addWidget(self._weergave, stretch=1)
+        links.addLayout(balk)
+        centraal = QHBoxLayout()
+        centraal.addLayout(links, stretch=1)
+        centraal.addWidget(self._zijpaneel)
+        hoofd = QWidget()
+        hoofd.setLayout(centraal)
+        self.setCentralWidget(hoofd)
+        status = self.statusBar()
+        status.addWidget(self._voortgang, stretch=1)
+        status.addWidget(self._annuleer)
+        status.addPermanentWidget(self._meting)
+
+    def _bouw_menu(self) -> None:
+        bestand = self.menuBar().addMenu(teksten.MENU_BESTAND)
+        bestand.addAction(teksten.MENU_OPENEN, QKeySequence.StandardKey.Open, self._open)
+        bestand.addAction(teksten.MENU_EXPORTEREN, QKeySequence("Ctrl+E"), self._exporteer)
+        bestand.addSeparator()
+        bestand.addAction(teksten.MENU_AFSLUITEN, self.close)
         help_menu = self.menuBar().addMenu(teksten.MENU_HELP)
-        help_menu.addAction(teksten.MENU_OVER, lambda: over_venster(self).exec())
+        help_menu.addAction(teksten.MENU_OVER, lambda: over_venster(self, self._prestatie).exec())
+
+    # --- video openen en afspelen -------------------------------------------------------
+
+    def _open(self) -> None:
+        pad, _ = QFileDialog.getOpenFileName(
+            self,
+            teksten.KIES_VIDEO,
+            str(self._pad.parent if self._pad else ""),
+            teksten.FILTER_VIDEO,
+        )
+        if not pad:
+            return
+        try:
+            bron = Videobron(Path(pad))
+        except (av.error.FFmpegError, IndexError) as fout:
+            QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_OPENEN.format(reden=fout))
+            return
+        self._timer.stop()
+        if self._bron:
+            self._bron.sluit()
+        self._pad, self._bron, self._analyse = Path(pad), bron, None
+        self.setWindowTitle(f"{self._pad.name} - {teksten.VENSTERTITEL}")
+        self._zijpaneel.leeg()
+        self._schuif.blockSignals(True)
+        self._schuif.setRange(0, max(bron.aantal - 1, 0))
+        self._schuif.setValue(0)
+        self._schuif.blockSignals(False)
+        self._zoek(0)
+        self._zet_status()
+
+    def _zoek(self, nummer: int) -> None:
+        """Springt naar een frame en laat de afspeler daar verdergaan."""
+        if self._bron is None:
+            return
+        self._stroom = self._bron.frames(nummer)
+        self._volgend()
+
+    def _volgend(self) -> None:
+        volgend = next(self._stroom, None) if self._stroom else None
+        if volgend is None:
+            self._timer.stop()
+            self._speel.setText(teksten.SPEEL)
+            return
+        self._nummer, self._beeld = volgend
+        self._schuif.blockSignals(True)
+        self._schuif.setValue(self._nummer)
+        self._schuif.blockSignals(False)
+        self._teken()
+
+    def _wissel_afspelen(self) -> None:
+        if self._bron is None:
+            return
+        if self._timer.isActive():
+            self._timer.stop()
+        else:
+            self._timer.start(round(1000 / self._bron.fps))
+        self._speel.setText(teksten.PAUZE if self._timer.isActive() else teksten.SPEEL)
+
+    def _teken(self) -> None:
+        """Toont het huidige frame met kaders en (optioneel) de blur van aangevinkte personen."""
+        if self._beeld is None or self._bron is None:
+            self._weergave.leeg()
+            return
+        personen = self._analyse.per_frame.get(self._nummer, {}) if self._analyse else {}
+        gekozen = self._zijpaneel.geselecteerd()
+        beeld = self._beeld
+        if self._zijpaneel.voorvertoning:
+            beeld = blur_frame(
+                beeld, [p for i, p in personen.items() if i in gekozen], self._zijpaneel.modus
+            )
+        self._weergave.toon(beeld, [(p.box, i in gekozen) for i, p in personen.items()])
+        self._tijd.setText(
+            teksten.TIJD.format(
+                nu=_tijd(self._nummer / self._bron.fps),
+                totaal=_tijd(self._bron.aantal / self._bron.fps),
+            )
+        )
+
+    def _klik(self, x: float, y: float) -> None:
+        if self._analyse and (persoon := self._analyse.id_op(self._nummer, x, y)) is not None:
+            self._zijpaneel.wissel(persoon)
+
+    # --- analyse en export op een aparte thread -----------------------------------------
+
+    def _analyseer(self) -> None:
+        if self._pad is None:
+            return
+        pad, interval = self._pad, self._zijpaneel.interval
+        self._taak(
+            lambda voortgang: analyseer(pad, Detector(), interval, voortgang),
+            teksten.VOORTGANG_ANALYSE,
+            self._analyse_klaar,
+        )
+
+    def _analyse_klaar(self, analyse: Analyse) -> None:
+        self._analyse = analyse
+        assert self._bron is not None
+        self._zijpaneel.vul(analyse.bereiken(), self._bron.fps)
+        self._prestatie = teksten.PRESTATIE.format(apparaat=analyse.apparaat, fps=self._snelheid)
+        self._meting.setText(self._prestatie)
+        self.statusBar().showMessage(
+            teksten.KLAAR_ANALYSE.format(aantal=len(analyse.bereiken())), 10000
+        )
+
+    def _exporteer(self) -> None:
+        if self._pad is None or self._analyse is None:
+            return
+        standaard = self._pad.with_name(self._pad.stem + teksten.EXPORT_SUFFIX + ".mp4")
+        doel, _ = QFileDialog.getSaveFileName(
+            self, teksten.KIES_EXPORT, str(standaard), teksten.FILTER_EXPORT
+        )
+        if not doel:
+            return
+        pad, analyse = self._pad, self._analyse
+        gekozen, modus = self._zijpaneel.geselecteerd(), self._zijpaneel.modus
+        self._taak(
+            lambda voortgang: exporteer(pad, Path(doel), analyse, gekozen, modus, voortgang),
+            teksten.VOORTGANG_EXPORT,
+            lambda encoder: self.statusBar().showMessage(
+                teksten.KLAAR_EXPORT.format(pad=doel, encoder=encoder, fps=self._snelheid), 15000
+            ),
+        )
+
+    def _taak(
+        self,
+        taak: Callable[[Voortgang], object],
+        melding: str,
+        klaar: Callable[..., None],
+    ) -> None:
+        """Start een zware taak; annuleren geeft None terug en wordt netjes afgehandeld."""
+        self._timer.stop()
+        self._speel.setText(teksten.SPEEL)
+        self._start = perf_counter()
+        self._voortgang.setRange(0, 0)
+        self._voortgang.setFormat(teksten.MODEL_LADEN)
+        werker = Werker(taak)
+        werker.voortgang.connect(lambda g, t: self._meld(melding, g, t))
+        werker.klaar.connect(lambda uitkomst: klaar(uitkomst) if uitkomst else self._geannuleerd())
+        werker.mislukt.connect(lambda fout: QMessageBox.critical(self, teksten.FOUT_TITEL, fout))
+        werker.finished.connect(self._werker_klaar)
+        self._werker = werker
+        self._zet_status()
+        werker.start()
+
+    def _meld(self, melding: str, gedaan: int, totaal: int) -> None:
+        self._snelheid = gedaan / (perf_counter() - self._start)
+        self._voortgang.setRange(0, totaal)
+        self._voortgang.setValue(gedaan)
+        self.statusBar().showMessage(
+            melding.format(gedaan=gedaan, totaal=totaal, fps=self._snelheid)
+        )
+
+    def _geannuleerd(self) -> None:
+        self.statusBar().showMessage(teksten.GEANNULEERD, 5000)
+
+    def _werker_klaar(self) -> None:
+        self._werker = None
+        self._zet_status()
+
+    def _zet_status(self) -> None:
+        bezig = self._werker is not None
+        self._zijpaneel.zet_status(
+            video_open=self._bron is not None, bezig=bezig, analyse_klaar=self._analyse is not None
+        )
+        self._voortgang.setVisible(bezig)
+        self._annuleer.setVisible(bezig)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        # Een lopende taak eerst netjes stoppen, anders blijft de thread achter
+        if self._werker:
+            self._werker.requestInterruption()
+            self._werker.wait()
+        super().closeEvent(event)
