@@ -27,10 +27,15 @@ class Box:
         return Box(self.x1 - dx, self.y1 - dy, self.x2 + dx, self.y2 + dy)
 
     def begrens(self, breedte: int, hoogte: int) -> "Box":
-        """Knipt de box af op de framegrenzen, zodat blur nooit buiten het beeld valt."""
+        """Knipt de box af op het frame; een box buiten beeld krijgt breedte of hoogte 0."""
+
+        # Elke coördinaat apart binnen [0, grens], zodat x2 >= x1 en y2 >= y1 blijft gelden
+        def klem(waarde: float, grens: int) -> float:
+            return min(max(waarde, 0.0), float(grens))
+
         return Box(
-            max(0.0, self.x1),
-            max(0.0, self.y1),
-            min(float(breedte), self.x2),
-            min(float(hoogte), self.y2),
+            klem(self.x1, breedte),
+            klem(self.y1, hoogte),
+            klem(self.x2, breedte),
+            klem(self.y2, hoogte),
         )
