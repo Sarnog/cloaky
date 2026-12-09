@@ -1,5 +1,6 @@
 """Analyse: de pijplijn verwerkt alle frames in volgorde en kan annuleren."""
 
+from concurrent.futures import Future
 from pathlib import Path
 from typing import cast
 
@@ -18,9 +19,14 @@ class NepDetector:
     parallel = 2
     apparaat = "Nep"
 
-    def detecteer(self, beeld: Beeld) -> list[Persoon]:
+    def beeldduur(self, breedte: int, hoogte: int) -> float:
+        return 0.0
+
+    def indienen(self, beeld: Beeld) -> Future[list[Persoon]]:
         punten = np.zeros((AANTAL_PUNTEN, 3), np.float32)
-        return [Persoon(Box(10, 10, 60, 120), punten, 0.9)]
+        klaar: Future[list[Persoon]] = Future()
+        klaar.set_result([Persoon(Box(10, 10, 60, 120), punten, 0.9)])
+        return klaar
 
 
 DETECTOR = cast(Detector, NepDetector())

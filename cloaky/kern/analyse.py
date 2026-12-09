@@ -2,13 +2,12 @@
 
 from collections import defaultdict, deque
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future
 from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
-from time import perf_counter
 
-from cloaky.kern.bron import Beeld, Videobron
+from cloaky.kern.bron import Videobron
 from cloaky.kern.detector import Detector
 from cloaky.kern.tracker import Tracker
 from cloaky.kern.typen import PersonenPerFrame, Persoon
@@ -19,8 +18,8 @@ TIJDSMARGE_S = 0.5
 
 # Bij automatische keuze wordt er minstens om de zoveel frames gedetecteerd
 MAX_INTERVAL = 6
-# Aandeel van de laatste meting in de gemiddelde detectietijd
-GLADDING = 0.3
+# Decoderen en volgen kosten ook tijd naast de gemeten rekentijd van het model
+OVERHEAD = 1.5
 
 # Meldt (gedaan, totaal) en geeft False terug als de gebruiker annuleert
 Voortgang = Callable[[int, int], bool]
@@ -63,54 +62,37 @@ def analyseer(
     tracker = Tracker()
     per_frame: PersonenPerFrame = {}
     # Frames in volgorde, met hun detectie die nog loopt (of None als er niet gedetecteerd wordt)
-    wachtend: deque[tuple[int, Future[tuple[list[Persoon], float]] | None]] = deque()
-    stap = interval or 1
-    duur = 0.0
+    wachtend: deque[tuple[int, Future[list[Persoon]] | None]] = deque()
     laatste: int | None = None
 
     def rond_af() -> bool:
         """Verwerkt het oudste frame; False als de gebruiker annuleert."""
-        nonlocal stap, duur
         nummer, detectie = wachtend.popleft()
         if detectie is None:
             per_frame[nummer] = tracker.voorspel(nummer)
         else:
-            personen, meting = detectie.result()
-            per_frame[nummer] = tracker.bijwerken(nummer, personen)
-            # Parallelle verzoeken delen de rekentijd: de doorvoer per detectie is korter
-            meting /= detector.parallel
-            duur = meting if duur == 0 else duur + GLADDING * (meting - duur)
-            if interval is None:
-                stap = min(max(ceil(duur * bron.fps), 1), MAX_INTERVAL)
+            per_frame[nummer] = tracker.bijwerken(nummer, detectie.result())
         return voortgang(nummer + 1, bron.aantal)
 
-    with (
-        Videobron(pad) as bron,
-        bron.vooruit() as frames,
-        ThreadPoolExecutor(detector.parallel) as pool,
-    ):
+    with Videobron(pad) as bron, bron.vooruit() as frames:
+        stap = interval or min(
+            max(ceil(OVERHEAD * detector.beeldduur(bron.breedte, bron.hoogte) * bron.fps), 1),
+            MAX_INTERVAL,
+        )
         for nummer, beeld in frames:
             detecteer = laatste is None or nummer - laatste >= stap
             if detecteer:
                 laatste = nummer
-            wachtend.append((nummer, pool.submit(_getimed, detector, beeld) if detecteer else None))
+            wachtend.append((nummer, detector.indienen(beeld) if detecteer else None))
             # Niet meer dan twee beelden per verzoek vooruit, anders loopt het geheugen vol
             while sum(d is not None for _, d in wachtend) > 2 * detector.parallel:
                 if not rond_af():
-                    pool.shutdown(cancel_futures=True)
                     return None
         while wachtend:
             if not rond_af():
-                pool.shutdown(cancel_futures=True)
                 return None
         marge = round(TIJDSMARGE_S * bron.fps)
     return Analyse(_verleng(per_frame, marge), detector.apparaat)
-
-
-def _getimed(detector: Detector, beeld: Beeld) -> tuple[list[Persoon], float]:
-    """Detecteert en meet hoe lang dat duurde, voor het automatische interval."""
-    start = perf_counter()
-    return detector.detecteer(beeld), perf_counter() - start
 
 
 def _verleng(per_frame: PersonenPerFrame, marge: int) -> PersonenPerFrame:
