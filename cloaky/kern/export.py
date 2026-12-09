@@ -36,14 +36,14 @@ def exporteer(
     # Schrijven naar het bronbestand (ook via een hardlink) wist het origineel voor het gelezen is
     if pad_uit.exists() and pad_uit.samefile(pad_in):
         raise ValueError(teksten.FOUT_EXPORT_ZELFDE)
-    with Videobron(pad_in) as bron:
+    with Videobron(pad_in) as bron, bron.vooruit() as frames:
         # Even afmetingen zijn voor yuv420p verplicht; een oneven laatste rij/kolom vervalt
         breedte, hoogte = bron.breedte // 2 * 2, bron.hoogte // 2 * 2
         rate = Fraction(bron.fps).limit_denominator(1000)
         uit, stroom, encoder = _open_uitvoer(pad_uit, breedte, hoogte, rate)
         afgebroken = False
         try:
-            for teller, (nummer, beeld) in enumerate(bron.frames()):
+            for teller, (nummer, beeld) in enumerate(frames):
                 personen = [
                     p for i, p in analyse.per_frame.get(nummer, {}).items() if i in geselecteerd
                 ]

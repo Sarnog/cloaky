@@ -1,16 +1,16 @@
 """Analyse van een hele video: personen detecteren en over frames volgen."""
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Callable
+from concurrent.futures import Future
 from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
-from time import perf_counter
 
 from cloaky.kern.bron import Videobron
 from cloaky.kern.detector import Detector
 from cloaky.kern.tracker import Tracker
-from cloaky.kern.typen import PersonenPerFrame
+from cloaky.kern.typen import PersonenPerFrame, Persoon
 
 # Een persoon wordt zoveel seconden vóór en na zijn eerste en laatste detectie al geblurd,
 # zodat een gemiste detectie aan de rand van een track niet tot herkenbaar beeld leidt
@@ -18,8 +18,8 @@ TIJDSMARGE_S = 0.5
 
 # Bij automatische keuze wordt er minstens om de zoveel frames gedetecteerd
 MAX_INTERVAL = 6
-# Aandeel van de laatste meting in de gemiddelde detectietijd
-GLADDING = 0.3
+# Decoderen en volgen kosten ook tijd naast de gemeten rekentijd van het model
+OVERHEAD = 1.5
 
 # Meldt (gedaan, totaal) en geeft False terug als de gebruiker annuleert
 Voortgang = Callable[[int, int], bool]
@@ -54,27 +54,42 @@ def analyseer(
 ) -> Analyse | None:
     """Detecteert om de `interval` frames en volgt daartussen; None bij annuleren.
 
-    Zonder interval kiest de analyse zelf het kleinste interval waarbij de detectie het tempo
-    van de video bijhoudt: een snelle pc detecteert elk frame, een trage om de paar frames.
+    Decoderen, detecteren en volgen vormen een pijplijn: terwijl het model een paar beelden
+    tegelijk verwerkt, decodeert een andere thread alvast verder. Zonder interval kiest de
+    analyse zelf het kleinste interval waarbij de detectie het tempo van de video bijhoudt: een
+    snelle pc detecteert elk frame, een trage om de paar frames.
     """
     tracker = Tracker()
     per_frame: PersonenPerFrame = {}
+    # Frames in volgorde, met hun detectie die nog loopt (of None als er niet gedetecteerd wordt)
+    wachtend: deque[tuple[int, Future[list[Persoon]] | None]] = deque()
     laatste: int | None = None
-    duur = 0.0
-    stap = interval or 1
-    with Videobron(pad) as bron:
-        for nummer, beeld in bron.frames():
-            if laatste is None or nummer - laatste >= stap:
-                start = perf_counter()
-                per_frame[nummer] = tracker.bijwerken(nummer, detector.detecteer(beeld))
+
+    def rond_af() -> bool:
+        """Verwerkt het oudste frame; False als de gebruiker annuleert."""
+        nummer, detectie = wachtend.popleft()
+        if detectie is None:
+            per_frame[nummer] = tracker.voorspel(nummer)
+        else:
+            per_frame[nummer] = tracker.bijwerken(nummer, detectie.result())
+        return voortgang(nummer + 1, bron.aantal)
+
+    with Videobron(pad) as bron, bron.vooruit() as frames:
+        stap = interval or min(
+            max(ceil(OVERHEAD * detector.beeldduur(bron.breedte, bron.hoogte) * bron.fps), 1),
+            MAX_INTERVAL,
+        )
+        for nummer, beeld in frames:
+            detecteer = laatste is None or nummer - laatste >= stap
+            if detecteer:
                 laatste = nummer
-                meting = perf_counter() - start
-                duur = meting if duur == 0 else duur + GLADDING * (meting - duur)
-                if interval is None:
-                    stap = min(max(ceil(duur * bron.fps), 1), MAX_INTERVAL)
-            else:
-                per_frame[nummer] = tracker.voorspel(nummer)
-            if not voortgang(nummer + 1, bron.aantal):
+            wachtend.append((nummer, detector.indienen(beeld) if detecteer else None))
+            # Niet meer dan twee beelden per verzoek vooruit, anders loopt het geheugen vol
+            while sum(d is not None for _, d in wachtend) > 2 * detector.parallel:
+                if not rond_af():
+                    return None
+        while wachtend:
+            if not rond_af():
                 return None
         marge = round(TIJDSMARGE_S * bron.fps)
     return Analyse(_verleng(per_frame, marge), detector.apparaat)

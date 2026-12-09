@@ -1,6 +1,9 @@
 """Video lezen via FFmpeg (PyAV): opeenvolgend (analyse, export) en springend (voorvertoning)."""
 
+import queue
+import threading
 from collections.abc import Iterator
+from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
 
@@ -9,6 +12,8 @@ import numpy as np
 import numpy.typing as npt
 
 Beeld = npt.NDArray[np.uint8]
+# Zoveel frames leest de decodeerthread vooruit
+VOORUIT = 6
 
 
 class Videobron:
@@ -46,6 +51,50 @@ class Videobron:
             nummer = round((frame.time or 0) * self.fps) if nummer is None else nummer + 1
             if nummer >= start:
                 yield nummer, np.asarray(frame.to_ndarray(format="bgr24"), np.uint8)
+
+    @contextmanager
+    def vooruit(self, start: int = 0) -> Iterator[Iterator[tuple[int, Beeld]]]:
+        """Zoals `frames`, maar decodeert op een eigen thread vooruit.
+
+        Decoderen en verwerken overlappen zo, in plaats van op elkaar te wachten. Bij verlaten van
+        het blok stopt de thread eerst, zodat de video veilig gesloten kan worden.
+        """
+        wachtrij: queue.Queue[tuple[int, Beeld] | BaseException | None] = queue.Queue(VOORUIT)
+        stop = threading.Event()
+
+        def plaats(item: tuple[int, Beeld] | BaseException | None) -> None:
+            # Met time-out, zodat de thread niet blijft hangen als niemand meer meeleest
+            while not stop.is_set():
+                try:
+                    wachtrij.put(item, timeout=0.1)
+                    return
+                except queue.Full:
+                    continue
+
+        def vul() -> None:
+            try:
+                for item in self.frames(start):
+                    # Bij annuleren niet de rest van de video nog decoderen
+                    if stop.is_set():
+                        return
+                    plaats(item)
+                plaats(None)
+            except BaseException as fout:
+                plaats(fout)
+
+        def lees() -> Iterator[tuple[int, Beeld]]:
+            while (item := wachtrij.get()) is not None:
+                if isinstance(item, BaseException):
+                    raise item
+                yield item
+
+        draad = threading.Thread(target=vul, daemon=True)
+        draad.start()
+        try:
+            yield lees()
+        finally:
+            stop.set()
+            draad.join()
 
     def frame(self, nummer: int) -> Beeld | None:
         """Eén los frame, of None als het buiten de video valt."""
