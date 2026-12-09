@@ -124,7 +124,6 @@ class Hoofdvenster(QMainWindow):
         except (av.error.FFmpegError, IndexError) as fout:
             QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_OPENEN.format(reden=fout))
             return
-        self._timer.stop()
         if self._bron:
             self._bron.sluit()
         self._pad, self._bron, self._analyse = Path(pad), bron, None
@@ -138,17 +137,17 @@ class Hoofdvenster(QMainWindow):
         self._zet_status()
 
     def _zoek(self, nummer: int) -> None:
-        """Springt naar een frame en laat de afspeler daar verdergaan."""
+        """Springt naar een frame en toont dat; sleep je de balk, dan pauzeert het afspelen."""
         if self._bron is None:
             return
+        self._pauzeer()
         self._stroom = self._bron.frames(nummer)
         self._volgend()
 
     def _volgend(self) -> None:
         volgend = next(self._stroom, None) if self._stroom else None
         if volgend is None:
-            self._timer.stop()
-            self._speel.setText(teksten.SPEEL)
+            self._pauzeer()
             return
         self._nummer, self._beeld = volgend
         self._schuif.blockSignals(True)
@@ -160,10 +159,14 @@ class Hoofdvenster(QMainWindow):
         if self._bron is None:
             return
         if self._timer.isActive():
-            self._timer.stop()
+            self._pauzeer()
         else:
             self._timer.start(round(1000 / self._bron.fps))
-        self._speel.setText(teksten.PAUZE if self._timer.isActive() else teksten.SPEEL)
+            self._speel.setText(teksten.PAUZE)
+
+    def _pauzeer(self) -> None:
+        self._timer.stop()
+        self._speel.setText(teksten.SPEEL)
 
     def _teken(self) -> None:
         """Toont het huidige frame met kaders en (optioneel) de blur van aangevinkte personen."""
@@ -237,8 +240,7 @@ class Hoofdvenster(QMainWindow):
         klaar: Callable[..., None],
     ) -> None:
         """Start een zware taak; annuleren geeft None terug en wordt netjes afgehandeld."""
-        self._timer.stop()
-        self._speel.setText(teksten.SPEEL)
+        self._pauzeer()
         self._start = perf_counter()
         self._voortgang.setRange(0, 0)
         self._voortgang.setFormat(teksten.MODEL_LADEN)

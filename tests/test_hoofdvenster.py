@@ -26,3 +26,18 @@ def test_video_openen_vult_afspeelbalk(qtbot: QtBot, video: Path, monkeypatch: M
     assert schuif is not None
     assert schuif.maximum() == AANTAL - 1
     assert venster.windowTitle().startswith(video.name)
+
+
+def test_balk_slepen_pauzeert_afspelen(qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    venster._wissel_afspelen()
+    assert venster._timer.isActive()
+    # Terugslepen naar het begin mag niet automatisch verder afspelen
+    schuif = venster.findChild(QSlider)
+    assert schuif is not None
+    schuif.setValue(0)
+    schuif.setValue(5)
+    assert not venster._timer.isActive()
