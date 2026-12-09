@@ -7,7 +7,7 @@ from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
 
 def persoon(x: float) -> Persoon:
-    return Persoon(Box(x, 100, x + 50, 200), np.zeros((AANTAL_PUNTEN, 3), np.float32))
+    return Persoon(Box(x, 100, x + 50, 200), np.zeros((AANTAL_PUNTEN, 3), np.float32), 1.0)
 
 
 def test_zelfde_persoon_houdt_id_en_nieuwe_krijgt_ander_id() -> None:
