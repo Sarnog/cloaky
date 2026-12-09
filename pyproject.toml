@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cloaky"
-version = "0.1.0"
+version = "0.2.0"
 description = "Maakt gezichten en personen in opgenomen camerabeelden onherkenbaar, volledig offline."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -12,7 +12,7 @@ license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 authors = [{ name = "Sarnog" }]
 # Alleen wat de code nu importeert; de rest van de stack komt erbij zodra hij gebruikt wordt
-dependencies = ["PySide6>=6.8"]
+dependencies = ["av>=16.0", "openvino>=2026.0", "PySide6>=6.8"]
 
 [project.optional-dependencies]
 dev = [
@@ -23,6 +23,9 @@ dev = [
     "ruff>=0.9",
     "vulture>=2.14",
 ]
+
+# Alleen voor het bouwen van de Windows-installer
+bouw = ["pyinstaller>=6.22"]
 
 [project.urls]
 Broncode = "https://github.com/Sarnog/cloaky"
@@ -41,6 +44,11 @@ select = ["F", "E", "W", "I", "UP", "B", "SIM", "RUF"]
 [tool.mypy]
 strict = true
 packages = ["cloaky", "tests"]
+
+[[tool.mypy.overrides]]
+# OpenVINO levert geen typehints mee
+module = ["openvino"]
+ignore_missing_imports = true
 
 [tool.vulture]
 # Tests tellen mee als gebruik; alles wat daarbuiten nergens gebruikt wordt is dode code

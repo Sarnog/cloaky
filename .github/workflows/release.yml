@@ -1,30 +1,54 @@
-# Publiceert automatisch een GitHub-release zodra main een nieuw versienummer in pyproject.toml krijgt
+# Publiceert automatisch een GitHub-release met Cloaky-setup.exe zodra main een nieuw versienummer krijgt
 name: Release
 
 on:
   push:
     branches: [main]
-    paths: [pyproject.toml, .github/workflows/release.yml]
+    paths: [pyproject.toml, .github/workflows/release.yml, .github/workflows/installer.yml]
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  versie:
     runs-on: ubuntu-latest
+    outputs:
+      versie: ${{ steps.versie.outputs.versie }}
+      nieuw: ${{ steps.versie.outputs.nieuw }}
     steps:
       - uses: actions/checkout@v7
-      - name: Release maken als deze versie nog geen release heeft
+      - id: versie
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Versie uit pyproject.toml, de enige bron van het versienummer
           versie=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          echo "versie=$versie" >> "$GITHUB_OUTPUT"
           if gh release view "v$versie" >/dev/null 2>&1; then
             echo "v$versie bestaat al, niets te doen"
-            exit 0
+            echo "nieuw=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "nieuw=true" >> "$GITHUB_OUTPUT"
           fi
+
+  installer:
+    needs: versie
+    if: needs.versie.outputs.nieuw == 'true'
+    uses: ./.github/workflows/installer.yml
+
+  release:
+    needs: [versie, installer]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIE: ${{ needs.versie.outputs.versie }}
+        run: |
           # 0.x-versies zijn nog niet bruikbaar: markeer als pre-release
           extra=""
-          [[ "$versie" == 0.* ]] && extra="--prerelease"
-          gh release create "v$versie" --target "$GITHUB_SHA" --title "Cloaky $versie" --generate-notes $extra
+          [[ "$VERSIE" == 0.* ]] && extra="--prerelease"
+          gh release create "v$VERSIE" Cloaky-*-setup.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Cloaky $VERSIE" --generate-notes $extra
