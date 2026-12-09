@@ -1,0 +1,32 @@
+# Python en tooling
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# AVG: camerabeelden, Sense-exports en projectdata blijven lokaal
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.h264
+*.h265
+*.hevc
+*.jpg
+*.jpeg
+*.bmp
+*.sqlite
+*.Video.data
+*.Video.index
+*.cloaky/
+SenseExport_*/
+
+# Geëxporteerde modellen worden apart gebouwd, niet meegecommit
+modellen/
+*.onnx
+*.pt

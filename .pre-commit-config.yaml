@@ -1,0 +1,46 @@
+# Controles bij elke commit; CI draait exact dezelfde set
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      # Vangnet voor per ongeluk toegevoegde video's en modelbestanden
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: ["--fix"]
+      - id: ruff-format
+
+  # Lokale hooks draaien in de eigen virtualenv, zodat ze dezelfde versies gebruiken als de code
+  - repo: local
+    hooks:
+      - id: geen-camerabeelden
+        name: geen camerabeelden of projectdata (AVG)
+        language: fail
+        entry: "Camerabeelden, Sense-exports en projectdata horen niet in de repo."
+        files: '(?i)\.(mp4|mkv|avi|mov|h264|h265|hevc|jpe?g|bmp|sqlite)$|\.(video|audio)\.(data|index)$|\.cloaky/'
+      - id: mypy
+        name: mypy
+        language: system
+        entry: mypy
+        pass_filenames: false
+        types: [python]
+      - id: vulture
+        name: vulture (dode code)
+        language: system
+        entry: vulture
+        pass_filenames: false
+        types: [python]
+      - id: pytest
+        name: pytest
+        language: system
+        entry: pytest -q
+        pass_filenames: false
+        types: [python]

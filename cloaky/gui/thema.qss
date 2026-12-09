@@ -1,0 +1,6 @@
+/* Eén stylesheet voor heel Cloaky. Kleuren via palette(), zodat licht/donker van Windows gevolgd wordt. */
+
+QLabel#legeStaat {
+    color: palette(placeholder-text);
+    font-size: 16pt;
+}

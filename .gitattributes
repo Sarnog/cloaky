@@ -1,0 +1,2 @@
+# Altijd LF in de repo en op schijf, ook op Windows: voorkomt valse diffs en lintmeldingen
+* text=auto eol=lf
