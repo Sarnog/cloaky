@@ -1,6 +1,8 @@
 """YOLO26n-pose via OpenVINO: per frame alle personen met lichaamspunten."""
 
+import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from importlib.resources import files
 from math import ceil
 from time import perf_counter
@@ -32,47 +34,60 @@ RAND = 10
 DUBBEL = 0.5
 # Rekenapparaten in volgorde van voorkeur: eerst de iGPU, dan de CPU
 APPARATEN = ("GPU", "CPU")
-# Metingen om de snelste opstelling te kiezen: zoveel ladingen van TEGELS_METING tegels tegelijk
-# (de allereerste lading is opwarmen en telt niet mee)
-METINGEN = 3
-TEGELS_METING = 4
+# Een opstelling wordt gemeten met zoveel tegels per gelijktijdig verzoek (na een opwarmronde)
+TEGELS_METING = 6
 
 
 class Detector:
     def __init__(self) -> None:
         core = ov.Core()
         model = core.read_model(str(files("cloaky.modellen").joinpath(MODEL)))
-        # Elke opstelling (iGPU, CPU, en beide tegelijk) meten met een lading tegels; de snelste
-        # wint. Zo werkt dit op elke pc zonder aannames en valt het vanzelf terug op de CPU.
+        # Elke opstelling (iGPU, CPU, en beide tegelijk) meten met meerdere beelden tegelijk; de
+        # snelste wint. Zo werkt dit op elke pc zonder aannames en valt het terug op de CPU.
         kandidaten = []
         for apparaten, naam, opties in _opstellingen(core):
             try:
-                wachtrij = ov.AsyncInferQueue(core.compile_model(model, naam, opties))
-                kandidaten.append((_meet(wachtrij), apparaten, wachtrij))
+                rekenaar = _Rekenaar(core.compile_model(model, naam, opties))
+                kandidaten.append((_meet(rekenaar), apparaten, rekenaar))
             except RuntimeError:
                 # Defecte of ontbrekende driver: deze opstelling valt af
                 continue
         if not kandidaten:
             raise RuntimeError(teksten.FOUT_GEEN_CPU)
-        duur, apparaten, self._wachtrij = min(kandidaten, key=lambda k: k[0])
+        duur, apparaten, self._rekenaar = min(kandidaten, key=lambda k: k[0])
+        # Zoveel beelden kunnen gelijktijdig door `detecteer` (vanuit aparte threads)
+        self.parallel = self._rekenaar.parallel
         namen = " + ".join(core.get_property(a, "FULL_DEVICE_NAME") for a in apparaten)
         self.apparaat = f"{' + '.join(apparaten)}: {namen}, {duur * 1000:.0f} ms per tegel"
 
     def detecteer(self, beeld: Beeld) -> list[Persoon]:
-        """Alle personen in het beeld, in pixels van het originele frame."""
+        """Alle personen in het beeld, in pixels van het originele frame. Thread-veilig."""
         hoogte, breedte = beeld.shape[:2]
-        tegels = list(_tegels(beeld))
-        canvassen = [_canvas(tegel) for _, _, tegel in tegels]
-        # Alle tegels tegelijk: bij iGPU + CPU verdelen die zich over beide apparaten
-        uitvoer = _infer(self._wachtrij, [_invoer(canvas) for canvas, *_ in canvassen])
         personen = []
-        for (x, y, tegel), (_, schaal, dx, dy), uit in zip(tegels, canvassen, uitvoer, strict=True):
+        for x, y, tegel in _tegels(beeld):
+            canvas, schaal, dx, dy = _canvas(tegel)
             tb, th = tegel.shape[1], tegel.shape[0]
-            for persoon in _personen(uit, schaal, dx, dy, tb, th):
+            for persoon in _personen(self._rekenaar(_invoer(canvas)), schaal, dx, dy, tb, th):
                 persoon = persoon.verschuif(x, y)
                 if not _afgesneden(persoon.box, x, y, tb, th, breedte, hoogte):
                     personen.append(persoon)
         return _ontdubbel(personen)
+
+
+class _Rekenaar:
+    """Gecompileerd model dat vanuit meerdere threads tegelijk gebruikt kan worden."""
+
+    def __init__(self, model: ov.CompiledModel) -> None:
+        self._model = model
+        # Elke thread krijgt zijn eigen verzoek: één verzoek is niet voor gelijktijdig gebruik
+        self._lokaal = threading.local()
+        self.parallel = int(model.get_property("OPTIMAL_NUMBER_OF_INFER_REQUESTS"))
+
+    def __call__(self, invoer: np.ndarray) -> np.ndarray:
+        if not hasattr(self._lokaal, "verzoek"):
+            self._lokaal.verzoek = self._model.create_infer_request()
+        self._lokaal.verzoek.infer({0: invoer})
+        return np.asarray(self._lokaal.verzoek.get_output_tensor(0).data[0]).copy()
 
 
 Opstelling = tuple[tuple[str, ...], str, dict[str, str]]
@@ -127,28 +142,15 @@ def _invoer(canvas: Beeld) -> np.ndarray:
     return canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
 
 
-def _infer(wachtrij: ov.AsyncInferQueue, invoeren: list[np.ndarray]) -> list[np.ndarray]:
-    """Draait alle invoeren parallel door het model; uitvoer in dezelfde volgorde."""
-    uitvoer: dict[int, np.ndarray] = {}
-
-    def klaar(verzoek: ov.InferRequest, index: int) -> None:
-        uitvoer[index] = verzoek.get_output_tensor(0).data[0].copy()
-
-    wachtrij.set_callback(klaar)
-    for index, invoer in enumerate(invoeren):
-        wachtrij.start_async({0: invoer}, userdata=index)
-    wachtrij.wait_all()
-    return [uitvoer[i] for i in range(len(invoeren))]
-
-
-def _meet(wachtrij: ov.AsyncInferQueue) -> float:
-    """Gemiddelde seconden per tegel bij een lading van TEGELS_METING tegels tegelijk."""
-    lading = [_invoer(np.full((INVOER, INVOER, 3), GRIJS, np.uint8))] * TEGELS_METING
-    _infer(wachtrij, lading)
-    start = perf_counter()
-    for _ in range(METINGEN):
-        _infer(wachtrij, lading)
-    return (perf_counter() - start) / (METINGEN * TEGELS_METING)
+def _meet(rekenaar: _Rekenaar) -> float:
+    """Gemiddelde seconden per tegel bij zoveel gelijktijdige verzoeken als de opstelling aankan."""
+    invoer = _invoer(np.full((INVOER, INVOER, 3), GRIJS, np.uint8))
+    aantal = rekenaar.parallel * TEGELS_METING
+    with ThreadPoolExecutor(rekenaar.parallel) as pool:
+        list(pool.map(rekenaar, [invoer] * aantal))
+        start = perf_counter()
+        list(pool.map(rekenaar, [invoer] * aantal))
+    return (perf_counter() - start) / aantal
 
 
 def _tegels(beeld: Beeld) -> Iterator[tuple[int, int, Beeld]]:

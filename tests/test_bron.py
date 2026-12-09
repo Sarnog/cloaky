@@ -21,3 +21,8 @@ def test_springt_naar_frame(video: Path) -> None:
         assert beeld[120, 150].min() > 200
         assert beeld[120, 20].max() < 50
         assert bron.frame(AANTAL + 5) is None
+
+
+def test_vooruit_levert_dezelfde_frames_als_frames(video: Path) -> None:
+    with Videobron(video) as bron, bron.vooruit() as frames:
+        assert [n for n, _ in frames] == list(range(AANTAL))
