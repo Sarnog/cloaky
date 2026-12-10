@@ -21,19 +21,20 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 1. *Bestand > Video openen* (MP4, M4V, MKV, AVI, MOV), of *Bestand > Sense-export openen* (zie hieronder).
 2. Kies het *Detectiemodel* (Snel, Gemengd of Nauwkeurig) en *Video analyseren*: Cloaky vindt de personen en volgt ze. *Gemengd* gebruikt het kleine model overal en het grote model waar beweging of een persoon is.
 3. Kies onder *Blurren* wat er standaard met iedereen gebeurt (hele personen, alleen gezichten of niet blurren). Per persoon kun je daarvan afwijken in de lijst, of door de persoon in het beeld te klikken (wisselt door de modi). Met *Omkeren* wordt ook de achtergrond geblurd: zet dan de personen die zichtbaar moeten blijven op *Niet blurren*.
-4. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
+4. Mist het model iets (bv. iemand ver weg)? Teken een **masker**: *Nieuw masker* (ellips, rechthoek of veelhoek) en sleep of klik in het beeld. Ga naar een ander frame en kies *Sleutelframe hier* om de vorm opnieuw te tekenen: ertussen schuift het masker mee. *Begint hier* en *Eindigt hier* begrenzen het masker. Scrollen zoomt in het beeld, de rechter muisknop verschuift het (menu *Beeld*: Ctrl+= , Ctrl+- en Ctrl+0).
+5. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
 
 ### Sense-exports (TKH/VDG)
 
 Kies bij *Sense-export openen* de **hele exportmap** (de map met `Program` en `Data`). Heeft de export meer camera's, dan staan ze in het zijpaneel onder *Camera*: analyseer en corrigeer ze één voor één (✓ = geanalyseerd). De beelden van een camera staan in `Data\Export_…\Store\DivaStore_NNN\<datum>\DVR….Video.data`; Cloaky leest alle fragmenten van die camera achter elkaar.
 
-Bij *Exporteren* worden alle geanalyseerde camera's in één keer geblurd; de uitvoer is weer een complete Sense-export (nieuwe map `…_geblurd`, met de meegeleverde SensePlayer), met dezelfde tijdstempels. Camera's die je niet analyseerde worden ongewijzigd meegekopieerd (Cloaky vraagt dat eerst). Pauzes in de opname (tijdsprongen) blijven in de uitvoer bestaan, maar tellen in het voorbeeld niet mee.
+Bij *Exporteren* worden alle geanalyseerde camera's in één keer geblurd; de uitvoer is weer een complete Sense-export (nieuwe map `…_geblurd`, met de meegeleverde SensePlayer), met dezelfde tijdstempels. Camera's zonder analyse of maskers worden ongewijzigd meegekopieerd (Cloaky vraagt dat eerst). Pauzes in de opname (tijdsprongen) blijven in de uitvoer bestaan, maar tellen in het voorbeeld niet mee.
 
 ## Geplande functies
 
 - Bronnen: MP4, MKV, AVI, MOV en Sense-exports (TKH), tot 8K.
-- Personen automatisch detecteren en volgen; kiezen tussen *Selectie*, *Iedereen behalve selectie* en *Iedereen*.
-- Per persoon het gezicht of de hele persoon blurren, met handmatige maskers en sleutelframes voor correcties.
+- Kentekens blurren (open model gevonden, nog niet ingebouwd).
+- Geluid meenemen in de export.
 - Draait op een Intel Core i5 (12e generatie) met geïntegreerde GPU via OpenVINO.
 
 ## Ontwikkelen

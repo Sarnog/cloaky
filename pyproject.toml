@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cloaky"
-version = "0.6.0"
+version = "0.7.0"
 description = "Maakt gezichten en personen in opgenomen camerabeelden onherkenbaar, volledig offline."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -61,7 +61,7 @@ ignore_missing_imports = true
 paths = ["cloaky", "tests"]
 min_confidence = 60
 # Qt roept deze methoden zelf aan; PyAV leest deze attributen
-ignore_names = ["paintEvent", "mousePressEvent", "closeEvent", "run", "thread_type", "pix_fmt", "pts", "pict_type", "options", "thread_count"]
+ignore_names = ["paintEvent", "mousePressEvent", "mouseMoveEvent", "mouseReleaseEvent", "mouseDoubleClickEvent", "wheelEvent", "keyPressEvent", "closeEvent", "run", "thread_type", "pix_fmt", "pts", "pict_type", "options", "thread_count"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -108,3 +108,25 @@ TIP_PERSONEN = (
     "Klik een persoon in het beeld om zijn blurmodus te wisselen. Dubbelklik om naar hem te "
     "springen."
 )
+
+# Handmatige maskers en zoomen
+LABEL_MASKERS = "Maskers (handmatig)"
+MASKER_NIEUW = "Nieuw masker"
+MASKER_SLEUTEL = "Sleutelframe hier"
+MASKER_BEGIN = "Begint hier"
+MASKER_EINDE = "Eindigt hier"
+MASKER_VERWIJDER = "Verwijderen"
+MASKER_BLURREN = "Blurren (uit: blijft scherp bij Omkeren)"
+MASKER_REGEL = "Masker {nr}  ·  {vorm}  ·  {van} tot {tot}"
+TIP_MASKERS = (
+    "Een masker blurt een zelfgetekend gebied. Zet op een ander frame een sleutelframe om het "
+    "te laten meebewegen: ertussen schuift de vorm mee."
+)
+VORMEN = {"ellips": "Ellips", "rechthoek": "Rechthoek", "veelhoek": "Veelhoek"}
+TEKEN_SLEPEN = "Sleep in het beeld om het masker te tekenen. Esc stopt."
+TEKEN_KLIKKEN = "Klik de hoekpunten in het beeld; dubbelklik of Enter sluit de vorm. Esc stopt."
+MENU_BEELD = "&Beeld"
+MENU_INZOOMEN = "Inzoomen"
+MENU_UITZOOMEN = "Uitzoomen"
+MENU_ZOOM_HERSTEL = "Zoom herstellen"
+TIP_ZOOM = "Scrollen zoomt, rechter muisknop of middelste knop verschuift het beeld."

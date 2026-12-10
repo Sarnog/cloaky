@@ -1,6 +1,6 @@
 """Onherkenbaar maken: grove pixelatie van een gezicht (ellips), een persoon of de achtergrond."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from cloaky.kern.bron import Beeld
+from cloaky.kern.masker import Masker, Punt, Vorm
 from cloaky.kern.typen import HOOFDPUNTEN, Box, Persoon
 
 # Marge rondom het geblurde gebied, als fractie van de afmetingen
@@ -37,6 +38,8 @@ class Blurkeuze:
     afwijkend: Mapping[int, Modus] = field(default_factory=dict)
     # Omkeren: het hele beeld wordt geblurd, behalve personen die niet volledig geblurd moeten zijn
     achtergrond: bool = False
+    # Handmatige maskers, voor wat het model niet automatisch vindt
+    maskers: Sequence[Masker] = ()
 
     def modus(self, persoon_id: int) -> Modus:
         return self.afwijkend.get(persoon_id, self.standaard)
@@ -59,53 +62,79 @@ def hoofdbox(persoon: Persoon) -> Box:
     return Box(x - breedte / 2, y - breedte / 2, x + breedte / 2, y + breedte / 2)
 
 
-def blur_frame(beeld: Beeld, personen: Mapping[int, Persoon], keuze: Blurkeuze) -> Beeld:
+@dataclass(frozen=True)
+class _Gebied:
+    """Een stuk beeld dat geblurd of juist scherp gehouden wordt."""
+
+    box: Box
+    vorm: Vorm = Vorm.RECHTHOEK
+    # Hoekpunten van een veelhoek, in pixels van het frame
+    punten: tuple[Punt, ...] = ()
+    marge: float = MARGE
+
+
+def blur_frame(
+    beeld: Beeld, personen: Mapping[int, Persoon], keuze: Blurkeuze, nummer: int = 0
+) -> Beeld:
     """Pixeleert het beeld volgens de keuze (op een kopie) en geeft het resultaat terug.
 
-    `personen` is per persoon-id de persoon in dit frame. Met `keuze.achtergrond` gaat het hele
-    beeld eerst op slot en komen alleen personen zonder volledige blur er weer scherp uit.
+    `personen` is per persoon-id de persoon in dit frame, `nummer` het framenummer voor de
+    maskers. Met `keuze.achtergrond` gaat het hele beeld eerst op slot en komt alleen scherp terug
+    wat is vrijgesteld. Vrijstellingen gaan voor alle blur, zodat bij overlap de blur wint.
     """
+    blur: list[_Gebied] = []
+    vrij: list[_Gebied] = []
+    for i, persoon in personen.items():
+        modus = keuze.modus(i)
+        lichaam = _Gebied(persoon.box)
+        if modus is Modus.PERSOON:
+            blur.append(lichaam)
+        else:
+            vrij.append(lichaam)
+            if modus is Modus.GEZICHT:
+                blur.append(_Gebied(hoofdbox(persoon), Vorm.ELLIPS))
+    for masker in keuze.maskers:
+        if masker.actief(nummer):
+            punten = masker.punten_op(nummer)
+            xs, ys = [p[0] for p in punten], [p[1] for p in punten]
+            gebied = _Gebied(Box(min(xs), min(ys), max(xs), max(ys)), masker.vorm, punten, 0.0)
+            (blur if masker.blurren else vrij).append(gebied)
     resultaat = beeld.copy()
     hoogte, breedte = beeld.shape[:2]
     if keuze.achtergrond:
-        _pixeleer(resultaat, beeld, Box(0, 0, breedte, hoogte), BLOKKEN_ACHTERGROND, False)
-    # Eerst alle vrijstellingen, dan alle blur: bij overlappende personen wint altijd de blur,
-    # onafhankelijk van de volgorde
-    if keuze.achtergrond:
-        for i, persoon in personen.items():
-            if keuze.modus(i) is not Modus.PERSOON:
-                x1, y1, x2, y2 = _rechthoek(persoon.box, breedte, hoogte)
-                resultaat[y1:y2, x1:x2] = beeld[y1:y2, x1:x2]
-    for i, persoon in personen.items():
-        modus = keuze.modus(i)
-        if modus is Modus.PERSOON:
-            _pixeleer(resultaat, beeld, persoon.box, BLOKKEN, False)
-        elif modus is Modus.GEZICHT:
-            _pixeleer(resultaat, beeld, hoofdbox(persoon), BLOKKEN, True)
+        _toepas(
+            resultaat, beeld, _Gebied(Box(0, 0, breedte, hoogte), marge=0.0), BLOKKEN_ACHTERGROND
+        )
+        for gebied in vrij:
+            _toepas(resultaat, beeld, gebied, None)
+    for gebied in blur:
+        _toepas(resultaat, beeld, gebied, BLOKKEN)
     return resultaat
 
 
-def _rechthoek(gebied: Box, breedte: int, hoogte: int) -> tuple[int, int, int, int]:
-    """Het gebied met marge, afgerond en binnen het beeld, als (x1, y1, x2, y2)."""
-    ruim = gebied.vergroot(MARGE).begrens(breedte, hoogte)
-    return round(ruim.x1), round(ruim.y1), round(ruim.x2), round(ruim.y2)
-
-
-def _pixeleer(doel: Beeld, bron: Beeld, gebied: Box, blokken: int, ellips: bool) -> None:
-    """Zet een grof gepixeld gebied (met marge) uit `bron` in `doel`, desgewenst als ellips."""
+def _toepas(doel: Beeld, bron: Beeld, gebied: _Gebied, blokken: int | None) -> None:
+    """Zet het gebied uit `bron` in `doel`: grof gepixeld, of ongewijzigd bij `blokken` None."""
     hoogte, breedte = bron.shape[:2]
-    x1, y1, x2, y2 = _rechthoek(gebied, breedte, hoogte)
+    ruim = gebied.box.vergroot(gebied.marge).begrens(breedte, hoogte)
+    x1, y1, x2, y2 = round(ruim.x1), round(ruim.y1), round(ruim.x2), round(ruim.y2)
     if x2 <= x1 or y2 <= y1:
         return
-    deel = bron[y1:y2, x1:x2]
-    h, b = deel.shape[:2]
-    blok = max(1, max(h, b) // blokken)
-    klein = cv2.resize(deel, (max(1, b // blok), max(1, h // blok)), interpolation=cv2.INTER_AREA)
-    pixels = cv2.resize(klein, (b, h), interpolation=cv2.INTER_NEAREST)
-    if ellips:
-        # Alleen binnen de ellips die in het gebied past
-        masker = np.zeros((h, b), np.uint8)
-        cv2.ellipse(masker, (b // 2, h // 2), (b // 2, h // 2), 0, 0, 360, 255, -1)
-        doel[y1:y2, x1:x2][masker > 0] = pixels[masker > 0]
-    else:
+    pixels: np.ndarray = bron[y1:y2, x1:x2]
+    h, b = pixels.shape[:2]
+    if blokken:
+        blok = max(1, max(h, b) // blokken)
+        klein = cv2.resize(
+            pixels, (max(1, b // blok), max(1, h // blok)), interpolation=cv2.INTER_AREA
+        )
+        pixels = cv2.resize(klein, (b, h), interpolation=cv2.INTER_NEAREST)
+    if gebied.vorm is Vorm.RECHTHOEK:
         doel[y1:y2, x1:x2] = pixels
+        return
+    # Ellips of veelhoek: alleen binnen de vorm
+    vorm = np.zeros((h, b), np.uint8)
+    if gebied.vorm is Vorm.ELLIPS:
+        cv2.ellipse(vorm, (b // 2, h // 2), (b // 2, h // 2), 0, 0, 360, 255, -1)
+    else:
+        hoeken = np.array([(x - x1, y - y1) for x, y in gebied.punten], np.int32)
+        cv2.fillPoly(vorm, [hoeken], 255)
+    doel[y1:y2, x1:x2][vorm > 0] = pixels[vorm > 0]

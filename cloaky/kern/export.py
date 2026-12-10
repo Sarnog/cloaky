@@ -66,7 +66,7 @@ def exporteer(
             for teller, (nummer, beeld) in enumerate(frames):
                 personen = analyse.per_frame.get(nummer, {})
                 frame = av.VideoFrame.from_ndarray(
-                    blur_frame(beeld, personen, keuze)[:hoogte, :breedte], format="bgr24"
+                    blur_frame(beeld, personen, keuze, nummer)[:hoogte, :breedte], format="bgr24"
                 )
                 frame.pts = teller
                 uit.mux(stroom.encode(frame))
@@ -183,7 +183,7 @@ def _schrijf_camera(
             assert schrijver and encoder
             personen = taak.analyse.per_frame.get(nummer, {})
             frame = av.VideoFrame.from_ndarray(
-                blur_frame(beeld, personen, taak.keuze)[
+                blur_frame(beeld, personen, taak.keuze, nummer)[
                     : bron.hoogte // 2 * 2, : bron.breedte // 2 * 2
                 ],
                 format="bgr24",

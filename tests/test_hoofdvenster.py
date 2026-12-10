@@ -9,6 +9,7 @@ from pytestqt.qtbot import QtBot
 
 from cloaky import teksten
 from cloaky.gui.hoofdvenster import Hoofdvenster
+from cloaky.kern.masker import Vorm
 from tests.conftest import AANTAL
 
 
@@ -65,3 +66,27 @@ def test_sense_export_toont_alle_camera_s(
     venster._zijpaneel.camera_gekozen.emit(1)
     assert venster._sessie is venster._sessies[1]
     assert "Camera 2" in venster.windowTitle()
+
+
+def test_masker_tekenen_wordt_geblurd_en_exporteerbaar(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    assert venster._sessie and not venster._sessie.bewerkt
+    # Een getekende rechthoek wordt een masker dat het hele filmpje geldt
+    venster._tekendoel = None
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    (masker,) = venster._sessie.maskers
+    assert (masker.van, masker.tot) == (0, AANTAL - 1) and venster._sessie.bewerkt
+    # Een sleutelframe op frame 5 verplaatst de vorm vanaf daar; begin en einde zijn aan te passen
+    venster._nummer = 5
+    venster._tekendoel = 0
+    venster._getekend(Vorm.RECHTHOEK, ((100.0, 10.0), (150.0, 60.0)))
+    assert venster._sessie.maskers[0].punten_op(5)[0] == (100.0, 10.0)
+    venster._masker_bereik(van=False)
+    assert venster._sessie.maskers[0].tot == 5
+    venster._masker_verwijder()
+    assert venster._sessie.maskers == [] and not venster._sessie.bewerkt

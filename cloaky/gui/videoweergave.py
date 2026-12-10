@@ -1,17 +1,38 @@
-"""Toont het huidige frame met de kaders van gevonden personen; klikken kiest een persoon."""
+"""Toont het huidige frame met kaders en maskers; inzoomen, verschuiven en maskers tekenen."""
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QImage, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtGui import (
+    QImage,
+    QKeyEvent,
+    QMouseEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QPolygonF,
+    QWheelEvent,
+)
 from PySide6.QtWidgets import QWidget
 
 from cloaky import teksten
 from cloaky.kern.bron import Beeld
+from cloaky.kern.masker import Punt, Vorm
 from cloaky.kern.typen import Box
+
+# Zoomgrenzen (1 = het hele frame past) en de factor per stap van het muiswiel of de sneltoets
+MAX_ZOOM = 16.0
+ZOOM_STAP = 1.25
+# Een getekende rechthoek of ellips moet minstens zoveel beeldpixels groot zijn
+MIN_VORM = 4.0
+
+# Een masker in beeld: (vorm, hoekpunten, wordt geblurd, is geselecteerd)
+Maskerweergave = tuple[Vorm, tuple[Punt, ...], bool, bool]
 
 
 class Videoweergave(QWidget):
     # Klikpunt in pixels van het frame (niet van het widget)
     geklikt = Signal(float, float)
+    # Een voltooide tekening: de vorm en de hoekpunten in pixels van het frame
+    getekend = Signal(Vorm, tuple)
 
     def __init__(self) -> None:
         super().__init__()
@@ -19,24 +40,91 @@ class Videoweergave(QWidget):
         # Nodig om de achtergrond uit thema.qss op een eigen widget te tonen
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setMinimumSize(640, 360)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._beeld: Beeld | None = None
         # (box, aangevinkt) per persoon; aangevinkte personen worden geblurd
         self._kaders: list[tuple[Box, bool]] = []
+        self._maskers: list[Maskerweergave] = []
+        self._zoom = 1.0
+        # Verschuiving van het frame ten opzichte van het midden, in widgetpixels
+        self._pan = QPointF(0, 0)
+        self._pan_vanaf: QPointF | None = None
+        # Tekenmodus: de vorm die getekend wordt, de punten tot nu toe en de muispositie
+        self._tekenvorm: Vorm | None = None
+        self._tekenpunten: list[Punt] = []
+        self._muis: Punt | None = None
 
-    def toon(self, beeld: Beeld, kaders: list[tuple[Box, bool]]) -> None:
-        self._beeld, self._kaders = beeld, kaders
+    def toon(
+        self, beeld: Beeld, kaders: list[tuple[Box, bool]], maskers: list[Maskerweergave]
+    ) -> None:
+        self._beeld, self._kaders, self._maskers = beeld, kaders, maskers
         self.update()
 
     def leeg(self) -> None:
-        self._beeld, self._kaders = None, []
+        self._beeld, self._kaders, self._maskers = None, [], []
+        self.herstel_zoom()
+        self.stop_tekenen()
+
+    # --- zoomen en verschuiven ----------------------------------------------------------
+
+    def herstel_zoom(self) -> None:
+        self._zoom, self._pan = 1.0, QPointF(0, 0)
+        self.update()
+
+    def zoom_stap(self, stappen: float, anker: QPointF | None = None) -> None:
+        """Zoomt in (positief) of uit; het punt onder `anker` (standaard midden) blijft staan."""
+        if self._beeld is None:
+            return
+        anker = anker if anker is not None else QPointF(self.width() / 2, self.height() / 2)
+        rect, schaal = self._doelrect(self._beeld)
+        punt = (anker - rect.topLeft()) / schaal
+        nieuw = min(max(self._zoom * ZOOM_STAP**stappen, 1.0), MAX_ZOOM)
+        schaal *= nieuw / self._zoom
+        self._zoom = nieuw
+        if nieuw == 1.0:
+            self._pan = QPointF(0, 0)
+        else:
+            hoogte, breedte = self._beeld.shape[:2]
+            midden = QPointF(
+                (self.width() - breedte * schaal) / 2, (self.height() - hoogte * schaal) / 2
+            )
+            self._pan = anker - punt * schaal - midden
         self.update()
 
     def _doelrect(self, beeld: Beeld) -> tuple[QRectF, float]:
-        """Waar het frame past (gecentreerd, verhouding behouden) en de schaal daarvoor."""
+        """Waar het frame staat (gecentreerd, verhouding behouden, met zoom) en de schaal."""
         hoogte, breedte = beeld.shape[:2]
-        schaal = min(self.width() / breedte, self.height() / hoogte)
+        schaal = min(self.width() / breedte, self.height() / hoogte) * self._zoom
         b, h = breedte * schaal, hoogte * schaal
-        return QRectF((self.width() - b) / 2, (self.height() - h) / 2, b, h), schaal
+        x = (self.width() - b) / 2 + self._pan.x()
+        y = (self.height() - h) / 2 + self._pan.y()
+        return QRectF(x, y, b, h), schaal
+
+    def _naar_beeld(self, positie: QPointF) -> Punt:
+        assert self._beeld is not None
+        rect, schaal = self._doelrect(self._beeld)
+        punt = (positie - rect.topLeft()) / schaal
+        return punt.x(), punt.y()
+
+    # --- maskers tekenen ----------------------------------------------------------------
+
+    def start_tekenen(self, vorm: Vorm) -> None:
+        """Volgende muisacties tekenen een masker: slepen (ellips, rechthoek) of klikken."""
+        self._tekenvorm, self._tekenpunten, self._muis = vorm, [], None
+        self.setFocus()
+        self.update()
+
+    def stop_tekenen(self) -> None:
+        self._tekenvorm, self._tekenpunten, self._muis = None, [], None
+        self.update()
+
+    def _rond_af(self) -> None:
+        vorm, punten = self._tekenvorm, tuple(self._tekenpunten)
+        self.stop_tekenen()
+        if vorm is not None:
+            self.getekend.emit(vorm, punten)
+
+    # --- tekenen op het scherm ----------------------------------------------------------
 
     def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
@@ -54,21 +142,91 @@ class Videoweergave(QWidget):
             QImage(self._beeld.data, breedte, hoogte, breedte * 3, QImage.Format.Format_BGR888),
         )
         palet = self.palette()
+
+        def scherm(punt: Punt) -> QPointF:
+            return QPointF(rect.x() + punt[0] * schaal, rect.y() + punt[1] * schaal)
+
         for box, aangevinkt in self._kaders:
             kleur = palet.highlight().color() if aangevinkt else palet.mid().color()
             painter.setPen(QPen(kleur, 3 if aangevinkt else 1.5))
-            painter.drawRect(
-                QRectF(
-                    rect.x() + box.x1 * schaal,
-                    rect.y() + box.y1 * schaal,
-                    box.breedte * schaal,
-                    box.hoogte * schaal,
-                )
-            )
+            painter.drawRect(QRectF(scherm((box.x1, box.y1)), scherm((box.x2, box.y2))))
+        for vorm, punten, geblurd, gekozen in self._maskers:
+            kleur = palet.highlight().color() if geblurd else palet.mid().color()
+            painter.setPen(QPen(kleur, 4 if gekozen else 2, Qt.PenStyle.DashLine))
+            self._teken_vorm(painter, vorm, [scherm(p) for p in punten])
+        if self._tekenvorm is not None and self._tekenpunten:
+            painter.setPen(QPen(palet.highlight().color(), 2, Qt.PenStyle.DotLine))
+            huidig = [scherm(p) for p in self._tekenpunten]
+            if self._muis:
+                huidig.append(scherm(self._muis))
+            self._teken_vorm(painter, self._tekenvorm, huidig, open_lijn=True)
+
+    @staticmethod
+    def _teken_vorm(
+        painter: QPainter, vorm: Vorm, punten: list[QPointF], open_lijn: bool = False
+    ) -> None:
+        if vorm is Vorm.VEELHOEK:
+            teken = painter.drawPolyline if open_lijn else painter.drawPolygon
+            teken(QPolygonF(punten))
+        elif len(punten) >= 2:
+            vak = QRectF(punten[0], punten[1]).normalized()
+            (painter.drawEllipse if vorm is Vorm.ELLIPS else painter.drawRect)(vak)
+
+    # --- muis en toetsen ----------------------------------------------------------------
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        self.zoom_stap(event.angleDelta().y() / 120, event.position())
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if self._beeld is None:
             return
-        rect, schaal = self._doelrect(self._beeld)
-        punt: QPointF = (event.position() - rect.topLeft()) / schaal
-        self.geklikt.emit(punt.x(), punt.y())
+        if event.button() in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
+            self._pan_vanaf = event.position() - self._pan
+            return
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        punt = self._naar_beeld(event.position())
+        if self._tekenvorm is None:
+            self.geklikt.emit(*punt)
+        elif self._tekenvorm is Vorm.VEELHOEK:
+            self._tekenpunten.append(punt)
+            self.update()
+        else:
+            self._tekenpunten = [punt]
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._pan_vanaf is not None:
+            self._pan = event.position() - self._pan_vanaf
+            self.update()
+        elif self._tekenvorm is not None and self._beeld is not None:
+            self._muis = self._naar_beeld(event.position())
+            self.update()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        self._pan_vanaf = None
+        if (
+            self._tekenvorm in (Vorm.ELLIPS, Vorm.RECHTHOEK)
+            and self._tekenpunten
+            and self._muis
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            (x1, y1), (x2, y2) = self._tekenpunten[0], self._muis
+            if abs(x2 - x1) >= MIN_VORM and abs(y2 - y1) >= MIN_VORM:
+                self._tekenpunten.append(self._muis)
+                self._rond_af()
+            else:
+                self.stop_tekenen()
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        # Dubbelklik sluit een veelhoek (de eerste klik van het paar telde al als punt)
+        sluit = self._tekenvorm is Vorm.VEELHOEK and len(self._tekenpunten) >= 3
+        if sluit and event.button() == Qt.MouseButton.LeftButton:
+            self._rond_af()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if self._tekenvorm is None:
+            return super().keyPressEvent(event)
+        if event.key() == Qt.Key.Key_Escape:
+            self.stop_tekenen()
+        elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and len(self._tekenpunten) >= 3:
+            self._rond_af()

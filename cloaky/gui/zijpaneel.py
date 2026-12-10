@@ -1,6 +1,8 @@
 """Rechterpaneel: analyse-instellingen, de lijst met personen en de exportknop."""
 
-from PySide6.QtCore import Qt, Signal
+from functools import partial
+
+from PySide6.QtCore import Qt, Signal, SignalInstance
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -8,6 +10,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -16,6 +19,7 @@ from PySide6.QtWidgets import (
 from cloaky import teksten
 from cloaky.kern.blur import Blurkeuze, Modus
 from cloaky.kern.detector import Kwaliteit
+from cloaky.kern.masker import Vorm
 
 # Het frame waar een persoon voor het eerst in beeld is, voor "spring naar"
 EERSTE_FRAME = Qt.ItemDataRole.UserRole
@@ -41,6 +45,14 @@ class Zijpaneel(QWidget):
     spring_naar = Signal(int)
     # Index van de gekozen camera (alleen bij een Sense-export met meer camera's)
     camera_gekozen = Signal(int)
+    # Maskers: een nieuw masker van deze vorm, acties op het gekozen masker en de gekozen rij
+    masker_nieuw = Signal(Vorm)
+    masker_sleutel = Signal()
+    masker_begin = Signal()
+    masker_einde = Signal()
+    masker_verwijder = Signal()
+    masker_blurren = Signal(bool)
+    masker_gekozen = Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
@@ -75,6 +87,21 @@ class Zijpaneel(QWidget):
         self._keuzes: dict[int, QComboBox] = {}
         self._personen.setToolTip(teksten.TIP_PERSONEN)
         standaard_knop = QPushButton(teksten.KNOP_STANDAARD)
+        self._maskers = QListWidget()
+        self._maskers.setToolTip(teksten.TIP_MASKERS)
+        self._maskers.setMaximumHeight(84)
+        self._nieuw = QPushButton(teksten.MASKER_NIEUW)
+        menu = QMenu(self._nieuw)
+        for vorm in Vorm:
+            menu.addAction(teksten.VORMEN[vorm.value], partial(self.masker_nieuw.emit, vorm))
+        self._nieuw.setMenu(menu)
+        self._masker_knoppen = [
+            self._knop(teksten.MASKER_SLEUTEL, self.masker_sleutel),
+            self._knop(teksten.MASKER_BEGIN, self.masker_begin),
+            self._knop(teksten.MASKER_EINDE, self.masker_einde),
+            self._knop(teksten.MASKER_VERWIJDER, self.masker_verwijder),
+        ]
+        self._masker_blurren = QCheckBox(teksten.MASKER_BLURREN)
         self._exporteer = QPushButton(teksten.KNOP_EXPORTEREN)
         self._exporteer.setObjectName("primair")
 
@@ -97,6 +124,17 @@ class Zijpaneel(QWidget):
             layout.addWidget(widget)
         layout.addWidget(self._personen, stretch=1)
         layout.addWidget(standaard_knop)
+        layout.addWidget(QLabel(teksten.LABEL_MASKERS))
+        layout.addWidget(self._maskers)
+        rij = QHBoxLayout()
+        for knop in (self._nieuw, *self._masker_knoppen[:1]):
+            rij.addWidget(knop)
+        layout.addLayout(rij)
+        rij = QHBoxLayout()
+        for knop in self._masker_knoppen[1:]:
+            rij.addWidget(knop)
+        layout.addLayout(rij)
+        layout.addWidget(self._masker_blurren)
         layout.addWidget(self._exporteer)
 
         self._camera.currentIndexChanged.connect(self.camera_gekozen)
@@ -110,8 +148,30 @@ class Zijpaneel(QWidget):
             lambda item: self.spring_naar.emit(item.data(EERSTE_FRAME))
         )
         standaard_knop.clicked.connect(self._alles_standaard)
+        self._maskers.currentRowChanged.connect(self.masker_gekozen)
+        self._masker_blurren.toggled.connect(self.masker_blurren)
         self.zet_cameras([])
         self.zet_status(video_open=False, bezig=False, analyse_klaar=False)
+
+    @staticmethod
+    def _knop(tekst: str, signaal: SignalInstance) -> QPushButton:
+        knop = QPushButton(tekst)
+        knop.clicked.connect(signaal)
+        return knop
+
+    def vul_maskers(self, regels: list[tuple[str, bool]], gekozen: int | None) -> None:
+        """Toont de maskers (tekst, blurren) en kiest er één; de knoppen volgen de keuze."""
+        self._maskers.blockSignals(True)
+        self._maskers.clear()
+        self._maskers.addItems([tekst for tekst, _ in regels])
+        self._masker_blurren.blockSignals(True)
+        if gekozen is not None:
+            self._maskers.setCurrentRow(gekozen)
+            self._masker_blurren.setChecked(regels[gekozen][1])
+        self._masker_blurren.blockSignals(False)
+        self._maskers.blockSignals(False)
+        for knop in (*self._masker_knoppen, self._masker_blurren):
+            knop.setEnabled(gekozen is not None)
 
     @property
     def interval(self) -> int | None:
@@ -203,6 +263,7 @@ class Zijpaneel(QWidget):
     def leeg(self) -> None:
         self._personen.clear()
         self._keuzes.clear()
+        self.vul_maskers([], None)
 
     def wissel(self, persoon_id: int) -> None:
         """Gaat naar de volgende blurmodus van een persoon (bv. na een klik in het beeld)."""
@@ -211,6 +272,7 @@ class Zijpaneel(QWidget):
 
     def zet_status(self, *, video_open: bool, bezig: bool, analyse_klaar: bool) -> None:
         self._camera.setEnabled(not bezig)
+        self._nieuw.setEnabled(video_open and not bezig)
         self._analyseer.setEnabled(video_open and not bezig)
         self._exporteer.setEnabled(analyse_klaar and not bezig)
 
