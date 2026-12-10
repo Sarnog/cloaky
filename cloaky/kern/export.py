@@ -34,6 +34,11 @@ ENCODERS: tuple[tuple[str, dict[str, str]], ...] = (
 )
 
 
+# Boven 4K kan h264_qsv niet meer (AVC-limiet van de hardware): dan eerst HEVC proberen
+ENCODERS_8K: tuple[tuple[str, dict[str, str]], ...] = (("hevc_qsv", {"global_quality": "23"}),)
+# Vanaf zoveel pixels per beeld
+GROOT_BEELD = 4096 * 2304
+
 SENSE_ENCODER = "libx264"
 SENSE_OPTIES = {
     "preset": "veryfast",
@@ -114,7 +119,7 @@ def _open_uitvoer(
     pad: Path, breedte: int, hoogte: int, rate: Fraction
 ) -> tuple[av.container.OutputContainer, VideoStream, str]:
     """Opent de eerste encoder uit ENCODERS die op deze pc werkt."""
-    for naam, opties in ENCODERS:
+    for naam, opties in (ENCODERS_8K if breedte * hoogte > GROOT_BEELD else ()) + ENCODERS:
         uit = av.open(str(pad), "w")
         try:
             stroom = cast(VideoStream, uit.add_stream(naam, rate=rate, options=opties))
