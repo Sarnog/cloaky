@@ -42,6 +42,8 @@ DUBBEL = 0.5
 APPARATEN = ("GPU", "CPU")
 # Een opstelling wordt gemeten met zoveel tegels per gelijktijdig verzoek (na een opwarmronde)
 TEGELS_METING = 6
+# Meer fijne tegels per beeld dan dit kost meer dan het oplevert; de rest wacht op de volgende ronde
+MAX_FIJN = 4
 
 
 class Detector:
@@ -90,8 +92,8 @@ class Detector:
         hoogte, breedte = beeld.shape[:2]
         tegels = list(_tegels(beeld, gebieden))
         self.laatste_tegels = len(tegels)
-        canvassen = [_canvas(tegel) for _, _, tegel in tegels]
-        invoeren = [_invoer(canvas) for canvas, *_ in canvassen]
+        # Alleen de indeling per tegel blijft bewaard; de invoer wordt pas vlak voor gebruik gemaakt
+        indeling: list[tuple[float, int, int]] = []
         toezegging: Future[list[Persoon]] = Future()
         uitvoer: dict[int, np.ndarray] = {}
         slot = threading.Lock()
@@ -105,7 +107,7 @@ class Detector:
             try:
                 personen = []
                 for index, (x, y, tegel) in enumerate(tegels):
-                    _, schaal, dx, dy = canvassen[index]
+                    schaal, dx, dy = indeling[index]
                     tb, th = tegel.shape[1], tegel.shape[0]
                     for persoon in _personen(uitvoer[index], schaal, dx, dy, tb, th):
                         persoon = persoon.verschuif(x, y)
@@ -115,8 +117,11 @@ class Detector:
             except Exception as fout:
                 toezegging.set_exception(fout)
 
-        for index, invoer in enumerate(invoeren):
-            self._wachtrij.start_async({0: invoer}, userdata=(index, ontvang))
+        for index, (_, _, tegel) in enumerate(tegels):
+            # Eén tegel tegelijk omzetten houdt het geheugen laag, ook bij 4K/8K
+            canvas, schaal, dx, dy = _canvas(tegel)
+            indeling.append((schaal, dx, dy))
+            self._wachtrij.start_async({0: _invoer(canvas)}, userdata=(index, ontvang))
         return toezegging
 
 
@@ -212,17 +217,29 @@ def _meet(wachtrij: ov.AsyncInferQueue) -> float:
 
 
 def _tegels(beeld: Beeld, gebieden: Sequence[Box] | None) -> Iterator[tuple[int, int, Beeld]]:
-    """De tegels voor het model: het hele beeld, plus per schaal de tegels in `gebieden`."""
+    """De tegels voor het model: het hele beeld plus de fijne tegels die `gebieden` het meest raken.
+
+    Zonder `gebieden` volgen alle fijne tegels; met gebieden hooguit MAX_FIJN, de drukste eerst.
+    """
     hoogte, breedte = beeld.shape[:2]
     grootste = max(breedte, hoogte)
-    # Het hele beeld, dan de fijnere maten die echt kleiner zijn dan het beeld
-    for niveau, maat in enumerate([grootste, *(m for m in MATEN if m < grootste)]):
+    yield 0, 0, beeld
+    fijn: list[tuple[float, int, int, Beeld]] = []
+    for maat in (m for m in MATEN if m < grootste):
         tb, th = min(maat, breedte), min(maat, hoogte)
         for x in _posities(breedte, tb):
             for y in _posities(hoogte, th):
                 tegel = Box(x, y, x + tb, y + th)
-                if niveau == 0 or gebieden is None or any(g.snijdt(tegel) for g in gebieden):
-                    yield x, y, beeld[y : y + th, x : x + tb]
+                # Dekking: aandeel van de tegel dat in een gebied valt (kleine tegels scoren hoger)
+                score = (
+                    1.0 if gebieden is None else sum(g.overlap(tegel) for g in gebieden) / (tb * th)
+                )
+                if score > 0:
+                    fijn.append((score, x, y, beeld[y : y + th, x : x + tb]))
+    if gebieden is not None:
+        fijn = sorted(fijn, key=lambda t: -t[0])[:MAX_FIJN]
+    for _, x, y, uitsnede in fijn:
+        yield x, y, uitsnede
 
 
 def _posities(lengte: int, tegel: int) -> list[int]:

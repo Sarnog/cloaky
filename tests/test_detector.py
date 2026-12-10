@@ -4,7 +4,7 @@ from itertools import pairwise
 
 import numpy as np
 
-from cloaky.kern.detector import _afgesneden, _ontdubbel, _posities, _tegels
+from cloaky.kern.detector import MAX_FIJN, _afgesneden, _ontdubbel, _posities, _tegels
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
 
@@ -48,3 +48,10 @@ def test_afgesneden_alleen_langs_binnenranden() -> None:
 def test_ontdubbel_houdt_zekerste_van_overlappende_boxen() -> None:
     uitkomst = _ontdubbel([persoon(0, 0.5), persoon(5, 0.9), persoon(500, 0.4)])
     assert [p.zekerheid for p in uitkomst] == [0.9, 0.4]
+
+
+def test_gebieden_geven_hooguit_max_fijn_tegels() -> None:
+    beeld = np.zeros((1920, 2560, 3), np.uint8)
+    overal = [Box(0, 0, 2560, 1920)]
+    tegels = list(_tegels(beeld, overal))
+    assert len(tegels) == 1 + MAX_FIJN
