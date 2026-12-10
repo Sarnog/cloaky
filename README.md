@@ -20,7 +20,7 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 
 1. *Bestand > Video openen* (MP4, M4V, MKV, AVI, MOV), of *Bestand > Sense-export openen* (zie hieronder).
 2. Kies het *Detectiemodel* (Snel, Gemengd of Nauwkeurig) en *Video analyseren*: Cloaky vindt de personen en volgt ze. *Gemengd* gebruikt het kleine model overal en het grote model waar beweging of een persoon is.
-3. Vink aan wie geblurd wordt (of klik de persoon in het beeld) en kies *Gezichten* of *Hele personen*. Alles staat standaard aan.
+3. Kies onder *Blurren* wat er standaard met iedereen gebeurt (hele personen, alleen gezichten of niet blurren). Per persoon kun je daarvan afwijken in de lijst, of door de persoon in het beeld te klikken (wisselt door de modi). Met *Omkeren* wordt ook de achtergrond geblurd: zet dan de personen die zichtbaar moeten blijven op *Niet blurren*.
 4. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
 
 ### Sense-exports (TKH/VDG)

@@ -14,12 +14,19 @@ from PySide6.QtWidgets import (
 )
 
 from cloaky import teksten
-from cloaky.kern.blur import Modus
+from cloaky.kern.blur import Blurkeuze, Modus
 from cloaky.kern.detector import Kwaliteit
 
-PERSOON_ID = Qt.ItemDataRole.UserRole
 # Het frame waar een persoon voor het eerst in beeld is, voor "spring naar"
-EERSTE_FRAME = Qt.ItemDataRole.UserRole + 1
+EERSTE_FRAME = Qt.ItemDataRole.UserRole
+
+
+# Blurmodi in de keuzelijsten (standaard voor iedereen en per persoon)
+BLUR_KEUZES = (
+    (teksten.BLUR_PERSOON, Modus.PERSOON),
+    (teksten.BLUR_GEZICHT, Modus.GEZICHT),
+    (teksten.BLUR_GEEN, Modus.GEEN),
+)
 
 
 def _tijd(seconden: float) -> str:
@@ -53,22 +60,24 @@ class Zijpaneel(QWidget):
             (teksten.MODEL_NAUWKEURIG, Kwaliteit.NAUWKEURIG),
         ):
             self._model.addItem(naam, kwaliteit)
-        self._modus = QComboBox()
-        self._modus.addItem(teksten.MODUS_GEZICHT, Modus.GEZICHT)
-        self._modus.addItem(teksten.MODUS_PERSOON, Modus.PERSOON)
+        self._standaard = QComboBox()
+        self._standaard.setToolTip(teksten.TIP_STANDAARD)
+        for naam, modus in BLUR_KEUZES:
+            self._standaard.addItem(naam, modus)
+        self._achtergrond = QCheckBox(teksten.ACHTERGROND)
+        self._achtergrond.setToolTip(teksten.TIP_ACHTERGROND)
         self._voorvertoning = QCheckBox(teksten.VOORVERTONING)
         self._voorvertoning.setChecked(True)
         self._kaders = QCheckBox(teksten.KADERS)
         self._kaders.setChecked(True)
         self._personen = QListWidget()
+        # Per persoon-id de keuzelijst met zijn blurmodus
+        self._keuzes: dict[int, QComboBox] = {}
         self._personen.setToolTip(teksten.TIP_PERSONEN)
-        alles, niets = QPushButton(teksten.KNOP_ALLES), QPushButton(teksten.KNOP_NIETS)
+        standaard_knop = QPushButton(teksten.KNOP_STANDAARD)
         self._exporteer = QPushButton(teksten.KNOP_EXPORTEREN)
         self._exporteer.setObjectName("primair")
 
-        knoppen = QHBoxLayout()
-        knoppen.addWidget(alles)
-        knoppen.addWidget(niets)
         layout = QVBoxLayout(self)
         for widget in (
             self._camera_label,
@@ -79,28 +88,29 @@ class Zijpaneel(QWidget):
             QLabel(teksten.LABEL_DETECTIE),
             self._detectie,
             QLabel(teksten.LABEL_BLUR),
-            self._modus,
+            self._standaard,
+            self._achtergrond,
             self._voorvertoning,
             self._kaders,
             QLabel(teksten.LABEL_PERSONEN),
         ):
             layout.addWidget(widget)
         layout.addWidget(self._personen, stretch=1)
-        layout.addLayout(knoppen)
+        layout.addWidget(standaard_knop)
         layout.addWidget(self._exporteer)
 
         self._camera.currentIndexChanged.connect(self.camera_gekozen)
         self._analyseer.clicked.connect(self.analyseer_gevraagd)
         self._exporteer.clicked.connect(self.exporteer_gevraagd)
-        self._modus.currentIndexChanged.connect(self.gewijzigd)
+        self._standaard.currentIndexChanged.connect(self.gewijzigd)
+        self._achtergrond.toggled.connect(self.gewijzigd)
         self._voorvertoning.toggled.connect(self.gewijzigd)
         self._kaders.toggled.connect(self.gewijzigd)
-        self._personen.itemChanged.connect(self.gewijzigd)
         self._personen.itemDoubleClicked.connect(
             lambda item: self.spring_naar.emit(item.data(EERSTE_FRAME))
         )
-        alles.clicked.connect(lambda: self._zet_alles(Qt.CheckState.Checked))
-        niets.clicked.connect(lambda: self._zet_alles(Qt.CheckState.Unchecked))
+        standaard_knop.clicked.connect(self._alles_standaard)
+        self.zet_cameras([])
         self.zet_status(video_open=False, bezig=False, analyse_klaar=False)
 
     @property
@@ -112,10 +122,6 @@ class Zijpaneel(QWidget):
         return self._model.currentData()  # type: ignore[no-any-return]
 
     @property
-    def modus(self) -> Modus:
-        return self._modus.currentData()  # type: ignore[no-any-return]
-
-    @property
     def voorvertoning(self) -> bool:
         return self._voorvertoning.isChecked()
 
@@ -123,11 +129,18 @@ class Zijpaneel(QWidget):
     def kaders(self) -> bool:
         return self._kaders.isChecked()
 
-    def geselecteerd(self) -> set[int]:
-        items = (self._personen.item(r) for r in range(self._personen.count()))
+    def afwijkend(self) -> dict[int, Modus]:
+        """Per persoon-id de eigen blurmodus, voor wie niet de standaard volgt."""
         return {
-            item.data(PERSOON_ID) for item in items if item.checkState() == Qt.CheckState.Checked
+            i: modus
+            for i, keuze in self._keuzes.items()
+            if (modus := keuze.currentData()) is not None
         }
+
+    def keuze(self) -> Blurkeuze:
+        return Blurkeuze(
+            self._standaard.currentData(), self.afwijkend(), self._achtergrond.isChecked()
+        )
 
     def zet_cameras(self, namen: list[str]) -> None:
         """Toont de camera-keuze bij een export met meer camera's, anders verborgen."""
@@ -150,46 +163,61 @@ class Zijpaneel(QWidget):
         )
 
     def vul(
-        self, bereiken: dict[int, tuple[int, int]], fps: float, gekozen: set[int] | None = None
+        self,
+        bereiken: dict[int, tuple[int, int]],
+        fps: float,
+        afwijkend: dict[int, Modus] | None = None,
     ) -> None:
-        """Toont de gevonden personen; standaard aangevinkt (veilig: liever te veel blur)."""
+        """Toont de gevonden personen, elk met een keuzelijst voor zijn eigen blurmodus."""
         self._personen.blockSignals(True)
         self._personen.clear()
+        self._keuzes.clear()
         for nr, (eerste, laatste) in sorted(bereiken.items()):
-            item = QListWidgetItem(
+            item = QListWidgetItem()
+            item.setData(EERSTE_FRAME, eerste)
+            tekst = QLabel(
                 teksten.PERSOON_REGEL.format(
                     nr=nr, van=_tijd(eerste / fps), tot=_tijd(laatste / fps)
                 )
             )
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            aan = gekozen is None or nr in gekozen
-            item.setCheckState(Qt.CheckState.Checked if aan else Qt.CheckState.Unchecked)
-            item.setData(PERSOON_ID, nr)
-            item.setData(EERSTE_FRAME, eerste)
+            # Klikken en dubbelklikken moeten bij de lijst aankomen, niet bij het label
+            tekst.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            keuze = QComboBox()
+            keuze.addItem(teksten.BLUR_STANDAARD, None)
+            for naam, modus in BLUR_KEUZES:
+                keuze.addItem(naam, modus)
+            keuze.setCurrentIndex(keuze.findData((afwijkend or {}).get(nr)))
+            keuze.currentIndexChanged.connect(self.gewijzigd)
+            rij = QWidget()
+            indeling = QHBoxLayout(rij)
+            indeling.setContentsMargins(4, 2, 4, 2)
+            indeling.addWidget(tekst, stretch=1)
+            indeling.addWidget(keuze)
+            item.setSizeHint(rij.sizeHint())
             self._personen.addItem(item)
+            self._personen.setItemWidget(item, rij)
+            self._keuzes[nr] = keuze
         self._personen.blockSignals(False)
         self.gewijzigd.emit()
 
     def leeg(self) -> None:
         self._personen.clear()
+        self._keuzes.clear()
 
     def wissel(self, persoon_id: int) -> None:
-        """Vinkt een persoon aan of uit (bv. na een klik in het beeld)."""
-        for rij in range(self._personen.count()):
-            item = self._personen.item(rij)
-            if item.data(PERSOON_ID) == persoon_id:
-                aan = item.checkState() == Qt.CheckState.Checked
-                item.setCheckState(Qt.CheckState.Unchecked if aan else Qt.CheckState.Checked)
+        """Gaat naar de volgende blurmodus van een persoon (bv. na een klik in het beeld)."""
+        if keuze := self._keuzes.get(persoon_id):
+            keuze.setCurrentIndex((keuze.currentIndex() + 1) % keuze.count())
 
     def zet_status(self, *, video_open: bool, bezig: bool, analyse_klaar: bool) -> None:
         self._camera.setEnabled(not bezig)
         self._analyseer.setEnabled(video_open and not bezig)
         self._exporteer.setEnabled(analyse_klaar and not bezig)
 
-    def _zet_alles(self, staat: Qt.CheckState) -> None:
+    def _alles_standaard(self) -> None:
         # Eén melding aan het eind in plaats van één per persoon
-        self._personen.blockSignals(True)
-        for rij in range(self._personen.count()):
-            self._personen.item(rij).setCheckState(staat)
-        self._personen.blockSignals(False)
+        for keuze in self._keuzes.values():
+            keuze.blockSignals(True)
+            keuze.setCurrentIndex(0)
+            keuze.blockSignals(False)
         self.gewijzigd.emit()

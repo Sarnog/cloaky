@@ -1,7 +1,7 @@
 """Hoofdvenster: video met voorvertoning, zijpaneel met personen, afspeelbalk en statusbalk."""
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from time import perf_counter
 
@@ -27,7 +27,7 @@ from cloaky.gui.videoweergave import Videoweergave
 from cloaky.gui.werker import Werker
 from cloaky.gui.zijpaneel import Zijpaneel
 from cloaky.kern.analyse import Analyse, Voortgang, analyseer
-from cloaky.kern.blur import blur_frame
+from cloaky.kern.blur import Modus, blur_frame
 from cloaky.kern.bron import Beeld, Bron
 from cloaky.kern.detector import gedeelde_detector
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
@@ -50,7 +50,8 @@ class Sessie:
     bron: Bron
     titel: str
     analyse: Analyse | None = None
-    gekozen: set[int] | None = None
+    # Per persoon-id de eigen blurmodus, voor wie niet de standaard volgt
+    afwijkend: dict[int, Modus] = field(default_factory=dict)
 
 
 class Hoofdvenster(QMainWindow):
@@ -187,13 +188,13 @@ class Hoofdvenster(QMainWindow):
     def _activeer(self, nummer: int) -> None:
         """Toont een andere camera; keuze en analyse van de vorige blijven bewaard."""
         if self._sessie and self._sessie.analyse:
-            self._sessie.gekozen = self._zijpaneel.geselecteerd()
+            self._sessie.afwijkend = self._zijpaneel.afwijkend()
         self._sessie = sessie = self._sessies[nummer]
         self._zijpaneel.kies_camera(nummer)
         self.setWindowTitle(f"{sessie.titel} - {teksten.VENSTERTITEL}")
         self._zijpaneel.leeg()
         if sessie.analyse:
-            self._zijpaneel.vul(sessie.analyse.bereiken(), sessie.bron.fps, sessie.gekozen)
+            self._zijpaneel.vul(sessie.analyse.bereiken(), sessie.bron.fps, sessie.afwijkend)
         self._schuif.blockSignals(True)
         self._schuif.setRange(0, max(sessie.bron.aantal - 1, 0))
         self._schuif.setValue(0)
@@ -243,14 +244,17 @@ class Hoofdvenster(QMainWindow):
             self._weergave.leeg()
             return
         personen = self._analyse.per_frame.get(self._nummer, {}) if self._analyse else {}
-        gekozen = self._zijpaneel.geselecteerd()
-        beeld = self._beeld
-        if self._zijpaneel.voorvertoning:
-            beeld = blur_frame(
-                beeld, [p for i, p in personen.items() if i in gekozen], self._zijpaneel.modus
-            )
+        keuze = self._zijpaneel.keuze()
+        beeld = (
+            blur_frame(self._beeld, personen, keuze)
+            if self._zijpaneel.voorvertoning
+            else self._beeld
+        )
+        # Een kader is rood als die persoon geblurd wordt
         kaders = (
-            [(p.box, i in gekozen) for i, p in personen.items()] if self._zijpaneel.kaders else []
+            [(p.box, keuze.modus(i) is not Modus.GEEN) for i, p in personen.items()]
+            if self._zijpaneel.kaders
+            else []
         )
         self._weergave.toon(beeld, kaders)
         self._tijd.setText(
@@ -278,7 +282,7 @@ class Hoofdvenster(QMainWindow):
 
     def _analyse_klaar(self, analyse: Analyse) -> None:
         assert self._sessie is not None
-        self._sessie.analyse, self._sessie.gekozen = analyse, None
+        self._sessie.analyse, self._sessie.afwijkend = analyse, {}
         if self._namen:
             nummer = self._sessies.index(self._sessie)
             self._zijpaneel.markeer_camera(nummer, self._namen[nummer], True)
@@ -302,9 +306,9 @@ class Hoofdvenster(QMainWindow):
         )
         if not doel:
             return
-        gekozen, modus = self._zijpaneel.geselecteerd(), self._zijpaneel.modus
+        keuze = self._zijpaneel.keuze()
         self._taak(
-            lambda voortgang: exporteer(pad, Path(doel), analyse, gekozen, modus, voortgang),
+            lambda voortgang: exporteer(pad, Path(doel), analyse, keuze, voortgang),
             teksten.VOORTGANG_EXPORT,
             lambda encoder: self._klaar_export(doel, encoder),
         )
@@ -312,13 +316,11 @@ class Hoofdvenster(QMainWindow):
     def _exporteer_sense(self) -> None:
         """Alle geanalyseerde camera's in één keer naar een nieuwe export."""
         assert self._sessie
-        self._sessie.gekozen = self._zijpaneel.geselecteerd()
+        keuze = self._zijpaneel.keuze()
+        self._sessie.afwijkend = self._zijpaneel.afwijkend()
+        # Standaard en omkeren gelden voor alle camera's; uitzonderingen per persoon per camera
         taken = [
-            SenseTaak(
-                s.pad,
-                s.analyse,
-                set(s.analyse.bereiken()) if s.gekozen is None else s.gekozen,
-            )
+            SenseTaak(s.pad, s.analyse, replace(keuze, afwijkend=s.afwijkend))
             for s in self._sessies
             if s.analyse
         ]
@@ -336,9 +338,9 @@ class Hoofdvenster(QMainWindow):
         map = QFileDialog.getExistingDirectory(self, teksten.KIES_EXPORT_MAP, str(wortel.parent))
         if not map:
             return
-        doel, modus = Path(map) / (wortel.name + teksten.EXPORT_SENSE_SUFFIX), self._zijpaneel.modus
+        doel = Path(map) / (wortel.name + teksten.EXPORT_SENSE_SUFFIX)
         self._taak(
-            lambda voortgang: exporteer_sense(taken, doel, modus, voortgang),
+            lambda voortgang: exporteer_sense(taken, doel, voortgang),
             teksten.VOORTGANG_EXPORT,
             lambda encoder: self._klaar_export(str(doel), encoder),
         )
