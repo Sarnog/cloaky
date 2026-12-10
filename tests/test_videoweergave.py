@@ -44,3 +44,22 @@ def test_rechthoek_slepen_en_veelhoek_klikken_geven_hoekpunten(qtbot: QtBot) -> 
         QTest.mouseClick(weergave, Qt.MouseButton.LeftButton, pos=QPointF(x, y).toPoint())
     QTest.keyClick(weergave, Qt.Key.Key_Return)
     assert getekend[1][0] is Vorm.VEELHOEK and len(getekend[1][1]) == 3
+
+
+def test_gekozen_masker_slepen_geeft_verschoven_hoekpunten(qtbot: QtBot) -> None:
+    weergave = _weergave(qtbot)
+    # Weergave 640x360 op een frame van 640x360: widgetpixels zijn framepixels
+    weergave.toon(
+        np.zeros((360, 640, 3), np.uint8),
+        [],
+        [(Vorm.RECHTHOEK, ((100.0, 100.0), (200.0, 180.0)), True, True)],
+    )
+    verplaatst: list[tuple[Punt, ...]] = []
+    weergave.verplaatst.connect(verplaatst.append)
+    QTest.mousePress(weergave, Qt.MouseButton.LeftButton, pos=QPointF(150, 140).toPoint())
+    QTest.mouseMove(weergave, QPointF(170, 150).toPoint())
+    QTest.mouseRelease(weergave, Qt.MouseButton.LeftButton, pos=QPointF(170, 150).toPoint())
+    assert len(verplaatst) == 1
+    (x1, y1), (x2, y2) = verplaatst[0]
+    assert (round(x2 - x1), round(y2 - y1)) == (100, 80)
+    assert round(x1) == 120 and round(y1) == 110
