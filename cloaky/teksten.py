@@ -28,14 +28,29 @@ FOUT_GEEN_CPU = (
 )
 FOUT_EXPORT_ZELFDE = "Kies een andere naam: het origineel mag niet overschreven worden."
 FOUT_GEEN_ENCODER = "Er is geen videocodec beschikbaar om het resultaat mee op te slaan."
+FOUT_EXPORT_BESTAAT = "Op die plek staat al een map met die naam: kies een andere plek."
+FOUT_EXPORT_AANTAL = "De videocodec leverde een ander aantal beelden dan het origineel."
+FOUT_SENSE_FORMAAT = "{naam} is geen Sense-opname die Cloaky kent (onbekende versie of beschadigd)."
+FOUT_GEEN_SENSE = "In deze map staan geen Sense-opnamen (DivaStore-mappen)."
+SENSE_CAMERA = "Camera {nr}"
 
 # Hoofdvenster
 LEGE_STAAT = "Open een video om te beginnen\n(Bestand > Video openen, Ctrl+O)"
 MENU_BESTAND = "&Bestand"
 MENU_OPENEN = "Video &openen…"
+MENU_OPENEN_SENSE = "&Sense-export openen…"
 MENU_EXPORTEREN = "Geblurde video &exporteren…"
 MENU_AFSLUITEN = "&Afsluiten"
 KIES_VIDEO = "Kies een video"
+KIES_SENSE = "Kies de map van de Sense-export (de map met Program en Data)"
+KIES_CAMERA = "Kies een camera"
+KIES_CAMERA_TEKST = "Welke camera wil je openen?"
+CAMERA_REGEL = "{naam}  ·  {fragmenten} fragmenten"
+KIES_EXPORT_MAP = "Kies waar de geblurde Sense-export komt te staan"
+INFO_SENSE_EXPORT = (
+    "Alleen {naam} wordt geblurd. Andere camera's worden ongewijzigd meegekopieerd; "
+    "open de nieuwe export opnieuw om ook die te blurren."
+)
 FILTER_VIDEO = "Video's (*.mp4 *.m4v *.mkv *.avi *.mov);;Alle bestanden (*)"
 FILTER_EXPORT = "MP4-video (*.mp4)"
 KIES_EXPORT = "Geblurde video opslaan"
@@ -43,6 +58,7 @@ EXPORT_SUFFIX = "_geblurd"
 FOUT_OPENEN = "Deze video kan niet geopend worden:\n{reden}"
 FOUT_TITEL = "Er ging iets mis"
 KLAAR_EXPORT = "Opgeslagen als {pad} ({encoder}, {fps:.1f} fps)."
+EXPORT_SENSE_SUFFIX = "_geblurd"
 SPEEL = "▶"
 PAUZE = "⏸"
 TIJD = "{nu} / {totaal}"
@@ -58,12 +74,20 @@ GEEN_PRESTATIE = "Nog geen analyse"
 # Zijpaneel
 KNOP_ANALYSEREN = "Video analyseren"
 KNOP_EXPORTEREN = "Geblurde video exporteren"
-LABEL_DETECTIE = "Detectie"
+LABEL_DETECTIE = "Detectie-interval"
 DETECTIE_KEUZES = (
     ("Automatisch (aanbevolen)", None),
-    ("Nauwkeurig: elk frame", 1),
-    ("Gebalanceerd: om de 2 frames", 2),
-    ("Snel: om de 4 frames", 4),
+    ("Elk frame", 1),
+    ("Om de 2 frames", 2),
+    ("Om de 4 frames", 4),
+)
+LABEL_MODEL = "Detectiemodel"
+MODEL_GEMENGD = "Gemengd (aanbevolen)"
+MODEL_SNEL = "Snel"
+MODEL_NAUWKEURIG = "Nauwkeurig (trager)"
+TIP_MODEL = (
+    "Snel: klein model. Nauwkeurig: groot model, vindt meer verre personen maar is ruim twee "
+    "keer trager. Gemengd: het kleine model overal, het grote waar beweging of een persoon is."
 )
 LABEL_BLUR = "Blurren"
 MODUS_GEZICHT = "Gezichten"

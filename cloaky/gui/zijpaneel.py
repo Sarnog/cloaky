@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from cloaky import teksten
 from cloaky.kern.blur import Modus
+from cloaky.kern.detector import Kwaliteit
 
 PERSOON_ID = Qt.ItemDataRole.UserRole
 # Het frame waar een persoon voor het eerst in beeld is, voor "spring naar"
@@ -40,6 +41,14 @@ class Zijpaneel(QWidget):
         self._detectie = QComboBox()
         for naam, interval in teksten.DETECTIE_KEUZES:
             self._detectie.addItem(naam, interval)
+        self._model = QComboBox()
+        self._model.setToolTip(teksten.TIP_MODEL)
+        for naam, kwaliteit in (
+            (teksten.MODEL_GEMENGD, Kwaliteit.GEMENGD),
+            (teksten.MODEL_SNEL, Kwaliteit.SNEL),
+            (teksten.MODEL_NAUWKEURIG, Kwaliteit.NAUWKEURIG),
+        ):
+            self._model.addItem(naam, kwaliteit)
         self._modus = QComboBox()
         self._modus.addItem(teksten.MODUS_GEZICHT, Modus.GEZICHT)
         self._modus.addItem(teksten.MODUS_PERSOON, Modus.PERSOON)
@@ -59,6 +68,8 @@ class Zijpaneel(QWidget):
         layout = QVBoxLayout(self)
         for widget in (
             self._analyseer,
+            QLabel(teksten.LABEL_MODEL),
+            self._model,
             QLabel(teksten.LABEL_DETECTIE),
             self._detectie,
             QLabel(teksten.LABEL_BLUR),
@@ -88,6 +99,10 @@ class Zijpaneel(QWidget):
     @property
     def interval(self) -> int | None:
         return self._detectie.currentData()  # type: ignore[no-any-return]
+
+    @property
+    def kwaliteit(self) -> Kwaliteit:
+        return self._model.currentData()  # type: ignore[no-any-return]
 
     @property
     def modus(self) -> Modus:

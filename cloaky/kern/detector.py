@@ -1,9 +1,10 @@
-"""YOLO26n-pose via OpenVINO: per frame alle personen met lichaamspunten."""
+"""YOLO26-pose via OpenVINO: per frame alle personen met lichaamspunten."""
 
 import os
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future
+from enum import Enum
 from functools import cache
 from importlib.resources import files
 from math import ceil
@@ -18,7 +19,9 @@ from cloaky import teksten
 from cloaky.kern.bron import Beeld
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
-MODEL = "yolo26n-pose.xml"
+# Het snelle (n) en het nauwkeurige (s) model; s is ruim twee keer trager maar vindt meer personen
+MODEL_SNEL = "yolo26n-pose.xml"
+MODEL_NAUWKEURIG = "yolo26s-pose.xml"
 # Het model is op 640x640 geëxporteerd; andere formaten krijgen grijze randen (letterbox)
 INVOER = 640
 GRIJS = 114
@@ -47,12 +50,12 @@ MAX_FIJN = 3
 
 
 class Detector:
-    def __init__(self) -> None:
+    def __init__(self, model: str = MODEL_SNEL) -> None:
         core = ov.Core()
         # Gecompileerde modellen (vooral voor de iGPU, dat is traag) blijven bewaard: de tweede
         # keer starten gaat veel sneller. Het bevat alleen model-code, nooit beeld.
         core.set_property({"CACHE_DIR": str(_cachemap())})
-        model = core.read_model(str(files("cloaky.modellen").joinpath(MODEL)))
+        model = core.read_model(str(files("cloaky.modellen").joinpath(model)))
         # Elke opstelling (iGPU, CPU, en beide tegelijk) meten met meerdere tegels tegelijk; de
         # snelste wint. Zo werkt dit op elke pc zonder aannames en valt het terug op de CPU.
         kandidaten = []
@@ -81,20 +84,24 @@ class Detector:
         return self.indienen(beeld).result()
 
     def indienen(
-        self, beeld: Beeld, gebieden: Sequence[Box] | None = None
+        self, beeld: Beeld, gebieden: Sequence[Box] | None = None, heel_beeld: bool = True
     ) -> Future[list[Persoon]]:
         """Zet de tegels van een beeld klaar voor het model en geeft direct een toezegging terug.
 
         Met `gebieden` kijkt het model alleen daar op de fijne schalen (het hele beeld op
-        grove schaal altijd); zonder gaat het over het hele beeld. Meerdere beelden kunnen zo
-        tegelijk lopen; wacht het model op een vrij verzoek, dan wacht deze aanroep mee.
+        grove schaal altijd, tenzij `heel_beeld` uit staat); zonder gaat het over het hele beeld.
+        Meerdere beelden kunnen zo tegelijk lopen; wacht het model op een vrij verzoek, dan wacht
+        deze aanroep mee.
         """
         hoogte, breedte = beeld.shape[:2]
-        tegels = list(_tegels(beeld, gebieden))
+        tegels = list(_tegels(beeld, gebieden, heel_beeld))
         self.laatste_tegels = len(tegels)
         # Alleen de indeling per tegel blijft bewaard; de invoer wordt pas vlak voor gebruik gemaakt
         indeling: list[tuple[float, int, int]] = []
         toezegging: Future[list[Persoon]] = Future()
+        if not tegels:
+            toezegging.set_result([])
+            return toezegging
         uitvoer: dict[int, np.ndarray] = {}
         slot = threading.Lock()
 
@@ -136,10 +143,61 @@ def _klaar(
 Opstelling = tuple[tuple[str, ...], str, dict[str, str]]
 
 
+class Kwaliteit(Enum):
+    """Welk model of welke modellen de analyse gebruikt."""
+
+    SNEL = "snel"
+    GEMENGD = "gemengd"
+    NAUWKEURIG = "nauwkeurig"
+
+
+class Gemengd:
+    """Het snelle model over het hele beeld; het nauwkeurige alleen op de fijne tegels waar
+    beweging of een bekende persoon is, want daar zitten de verre personen die het snelle mist.
+    """
+
+    def __init__(self, snel: Detector, nauwkeurig: Detector) -> None:
+        self._snel, self._nauwkeurig = snel, nauwkeurig
+        self.tegelduur = snel.tegelduur
+        self.parallel = snel.parallel
+        self.apparaat = f"{snel.apparaat} + {nauwkeurig.apparaat}"
+
+    @property
+    def laatste_tegels(self) -> float:
+        """Kosten van het laatste beeld in tegels van het snelle model."""
+        zwaarder = self._nauwkeurig.tegelduur / self._snel.tegelduur
+        return self._snel.laatste_tegels + zwaarder * self._nauwkeurig.laatste_tegels
+
+    def indienen(
+        self, beeld: Beeld, gebieden: Sequence[Box] | None = None
+    ) -> Future[list[Persoon]]:
+        # Een volledige ronde (zonder gebieden) is goedkoop genoeg voor het snelle model alleen
+        if gebieden is None:
+            return self._snel.indienen(beeld)
+        eerste = self._snel.indienen(beeld, [])
+        tweede = self._nauwkeurig.indienen(beeld, gebieden, heel_beeld=False)
+        samen: Future[list[Persoon]] = Future()
+
+        def klaar(_: Future[list[Persoon]]) -> None:
+            try:
+                samen.set_result(_ontdubbel(eerste.result() + tweede.result()))
+            except Exception as fout:
+                samen.set_exception(fout)
+
+        eerste.add_done_callback(lambda _: tweede.add_done_callback(klaar))
+        return samen
+
+
 @cache
-def gedeelde_detector() -> Detector:
-    """Eén detector voor de hele app: laden en meten kost seconden en hoeft maar één keer."""
-    return Detector()
+def _laad(model: str) -> Detector:
+    """Eén detector per model voor de hele app: laden en meten kost seconden."""
+    return Detector(model)
+
+
+def gedeelde_detector(kwaliteit: Kwaliteit = Kwaliteit.SNEL) -> Detector | Gemengd:
+    if kwaliteit is Kwaliteit.GEMENGD:
+        return Gemengd(_laad(MODEL_SNEL), _laad(MODEL_NAUWKEURIG))
+    return _laad(MODEL_NAUWKEURIG if kwaliteit is Kwaliteit.NAUWKEURIG else MODEL_SNEL)
 
 
 def _cachemap() -> Path:
@@ -216,14 +274,17 @@ def _meet(wachtrij: ov.AsyncInferQueue) -> float:
     return ronde() / aantal
 
 
-def _tegels(beeld: Beeld, gebieden: Sequence[Box] | None) -> Iterator[tuple[int, int, Beeld]]:
+def _tegels(
+    beeld: Beeld, gebieden: Sequence[Box] | None, heel_beeld: bool = True
+) -> Iterator[tuple[int, int, Beeld]]:
     """De tegels voor het model: het hele beeld plus de fijne tegels die `gebieden` het meest raken.
 
     Zonder `gebieden` volgen alle fijne tegels; met gebieden hooguit MAX_FIJN, de drukste eerst.
     """
     hoogte, breedte = beeld.shape[:2]
     grootste = max(breedte, hoogte)
-    yield 0, 0, beeld
+    if heel_beeld:
+        yield 0, 0, beeld
     fijn: list[tuple[float, int, int, Beeld]] = []
     for maat in (m for m in MATEN if m < grootste):
         tb, th = min(maat, breedte), min(maat, hoogte)

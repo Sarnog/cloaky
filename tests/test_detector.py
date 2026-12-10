@@ -1,10 +1,20 @@
 """Detector: tegelverdeling en ontdubbelen (het model zelf wordt door de zelftest gedekt)."""
 
+from concurrent.futures import Future
 from itertools import pairwise
+from typing import Any, cast
 
 import numpy as np
 
-from cloaky.kern.detector import MAX_FIJN, _afgesneden, _ontdubbel, _posities, _tegels
+from cloaky.kern.detector import (
+    MAX_FIJN,
+    Detector,
+    Gemengd,
+    _afgesneden,
+    _ontdubbel,
+    _posities,
+    _tegels,
+)
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
 
@@ -55,3 +65,46 @@ def test_gebieden_geven_hooguit_max_fijn_tegels() -> None:
     overal = [Box(0, 0, 2560, 1920)]
     tegels = list(_tegels(beeld, overal))
     assert len(tegels) == 1 + MAX_FIJN
+
+
+def test_zonder_heel_beeld_alleen_fijne_tegels() -> None:
+    beeld = np.zeros((1920, 2560, 3), np.uint8)
+    assert list(_tegels(beeld, [], heel_beeld=False)) == []
+    tegels = list(_tegels(beeld, [Box(0, 0, 2560, 1920)], heel_beeld=False))
+    assert len(tegels) == MAX_FIJN
+    assert all(t.shape[:2] != (1920, 2560) for _, _, t in tegels)
+
+
+class _Stub:
+    """Doet alsof het een Detector is: levert vaste personen en onthoudt de aanroepen."""
+
+    def __init__(self, duur: float, personen: list[Persoon]) -> None:
+        self.tegelduur, self.parallel, self.apparaat = duur, 2, "stub"
+        self.laatste_tegels = 1
+        self.personen = personen
+        self.aanroepen: list[tuple[Any, bool]] = []
+
+    def indienen(
+        self, beeld: object, gebieden: Any = None, heel_beeld: bool = True
+    ) -> "Future[list[Persoon]]":
+        self.aanroepen.append((gebieden, heel_beeld))
+        toezegging: Future[list[Persoon]] = Future()
+        toezegging.set_result(self.personen)
+        return toezegging
+
+
+def test_gemengd_snel_overal_nauwkeurig_op_gebieden() -> None:
+    punten = np.zeros((17, 3), np.float32)
+    dichtbij = Persoon(Box(0, 0, 10, 20), punten, 0.9)
+    ver = Persoon(Box(500, 500, 510, 520), punten, 0.6)
+    snel, groot = _Stub(0.01, [dichtbij]), _Stub(0.03, [ver, dichtbij])
+    gemengd = Gemengd(cast(Detector, snel), cast(Detector, groot))
+    beeld, gebieden = np.zeros((100, 100, 3), np.uint8), [Box(0, 0, 50, 50)]
+    # Gebieden: het snelle model alleen het hele beeld, het nauwkeurige alleen de fijne tegels
+    assert len(gemengd.indienen(beeld, gebieden).result()) == 2
+    assert snel.aanroepen == [([], True)] and groot.aanroepen == [(gebieden, False)]
+    # Kosten in tegels van het snelle model: 1 + 3 x 1
+    assert gemengd.laatste_tegels == 4
+    # Volledige ronde: alleen het snelle model
+    gemengd.indienen(beeld)
+    assert snel.aanroepen[-1] == (None, True) and len(groot.aanroepen) == 1

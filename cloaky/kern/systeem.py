@@ -1,13 +1,14 @@
 """Versies en rekenapparaten van OpenVINO en FFmpeg, voor het Over-venster en de zelftest."""
 
 from dataclasses import dataclass
+from fractions import Fraction
 
 import av
 import numpy as np
 import openvino as ov
 
 from cloaky import teksten
-from cloaky.kern.detector import Detector
+from cloaky.kern.detector import MODEL_NAUWKEURIG, MODEL_SNEL, Detector
 
 
 @dataclass(frozen=True)
@@ -37,4 +38,10 @@ def systeeminfo() -> Systeeminfo:
 def zelftest() -> None:
     """Voor de installer-build: laadt alle onderdelen en draait het model op een leeg beeld."""
     systeeminfo()
-    Detector().detecteer(np.zeros((480, 640, 3), np.uint8))
+    for model in (MODEL_SNEL, MODEL_NAUWKEURIG):
+        Detector(model).detecteer(np.zeros((480, 640, 3), np.uint8))
+    # Het terugschrijven van een Sense-export heeft libx264 nodig
+    context = av.CodecContext.create("libx264", "w")
+    context.width, context.height, context.pix_fmt = 64, 64, "yuv420p"
+    context.framerate, context.time_base = Fraction(25), Fraction(1, 25)
+    context.open()

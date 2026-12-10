@@ -1,4 +1,4 @@
-"""Maakt cloaky/modellen/yolo26n-pose.{xml,bin} opnieuw uit de Ultralytics-gewichten.
+"""Maakt cloaky/modellen/yolo26{n,s}-pose.{xml,bin} opnieuw uit de Ultralytics-gewichten.
 
 Alleen voor ontwikkelaars; de app zelf heeft Ultralytics en PyTorch niet nodig.
     pip install ultralytics openvino
@@ -13,8 +13,7 @@ from ultralytics import YOLO
 DOEL = Path(__file__).parent.parent / "cloaky" / "modellen"
 
 # end2end: de uitvoer is al ontdubbeld (geen NMS in de app); FP16 houdt het model klein en snel
-uitvoer = Path(
-    YOLO("yolo26n-pose.pt").export(format="openvino", half=True, imgsz=640, end2end=True)
-)
-for bestand in ("yolo26n-pose.xml", "yolo26n-pose.bin"):
-    shutil.copy(uitvoer / bestand, DOEL / bestand)
+for naam in ("yolo26n-pose", "yolo26s-pose"):
+    uitvoer = Path(YOLO(f"{naam}.pt").export(format="openvino", half=True, imgsz=640, end2end=True))
+    for bestand in (f"{naam}.xml", f"{naam}.bin"):
+        shutil.copy(uitvoer / bestand, DOEL / bestand)

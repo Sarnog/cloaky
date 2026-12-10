@@ -8,8 +8,8 @@ from math import ceil
 from pathlib import Path
 
 from cloaky.kern.beweging import Beweging
-from cloaky.kern.bron import Videobron
-from cloaky.kern.detector import Detector
+from cloaky.kern.detector import Detector, Gemengd
+from cloaky.kern.sense import open_bron
 from cloaky.kern.tracker import Tracker
 from cloaky.kern.typen import PersonenPerFrame, Persoon
 
@@ -57,7 +57,7 @@ class Analyse:
 
 
 def analyseer(
-    pad: Path, detector: Detector, interval: int | None, voortgang: Voortgang
+    pad: Path, detector: Detector | Gemengd, interval: int | None, voortgang: Voortgang
 ) -> Analyse | None:
     """Detecteert om de `interval` frames en volgt daartussen; None bij annuleren.
 
@@ -85,7 +85,7 @@ def analyseer(
             per_frame[nummer] = tracker.bijwerken(nummer, detectie.result())
         return voortgang(nummer + 1, bron.aantal)
 
-    with Videobron(pad) as bron, bron.vooruit() as frames:
+    with open_bron(pad) as bron, bron.vooruit() as frames:
         ronde = round(RONDE_S * bron.fps)
         for nummer, beeld in frames:
             # Elk frame, ook zonder detectie: het achtergrondmodel leert van alles mee
