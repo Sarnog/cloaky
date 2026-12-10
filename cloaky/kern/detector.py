@@ -4,6 +4,7 @@ import os
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future
+from contextlib import suppress
 from enum import Enum
 from functools import cache
 from importlib.resources import files
@@ -188,13 +189,35 @@ class Gemengd:
         return samen
 
 
+_LAADSLOT = threading.Lock()
+
+
 @cache
 def _laad(model: str) -> Detector:
     """Eén detector per model voor de hele app: laden en meten kost seconden."""
     return Detector(model)
 
 
+def voorlaad() -> None:
+    """Laadt en meet alle modellen alvast op de achtergrond, zodat de eerste analyse direct start.
+
+    Fouten worden hier genegeerd: ze komen alsnog (met melding) bij de eerste analyse.
+    """
+
+    def laad() -> None:
+        with suppress(Exception):
+            gedeelde_detector(Kwaliteit.GEMENGD)
+
+    threading.Thread(target=laad, daemon=True).start()
+
+
 def gedeelde_detector(kwaliteit: Kwaliteit = Kwaliteit.SNEL) -> Detector | Gemengd:
+    # Het slot voorkomt dat de voorlaadthread en een analyse hetzelfde model tegelijk laden
+    with _LAADSLOT:
+        return _kies(kwaliteit)
+
+
+def _kies(kwaliteit: Kwaliteit) -> Detector | Gemengd:
     if kwaliteit is Kwaliteit.GEMENGD:
         return Gemengd(_laad(MODEL_SNEL), _laad(MODEL_NAUWKEURIG))
     return _laad(MODEL_NAUWKEURIG if kwaliteit is Kwaliteit.NAUWKEURIG else MODEL_SNEL)

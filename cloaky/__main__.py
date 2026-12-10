@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from cloaky import teksten
 from cloaky.gui.hoofdvenster import Hoofdvenster
+from cloaky.kern.detector import voorlaad
 from cloaky.kern.systeem import zelftest
 
 ZELFTEST_LOG = "cloaky-zelftest.log"
@@ -35,6 +36,8 @@ def main() -> int:
             return 1
         return 0
     venster.show()
+    # Modellen laden terwijl de gebruiker een video kiest, zodat de eerste analyse direct start
+    voorlaad()
     return app.exec()
 
 
