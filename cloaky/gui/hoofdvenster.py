@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 from time import perf_counter
 
@@ -28,14 +29,18 @@ from cloaky.gui.over import over_venster
 from cloaky.gui.videoweergave import Maskerweergave, Videoweergave
 from cloaky.gui.werker import Werker
 from cloaky.gui.zijpaneel import Zijpaneel
-from cloaky.kern.analyse import Analyse, Voortgang, analyseer
+from cloaky.kern.analyse import Analyse, Voortgang, analyseer, voeg_samen
+from cloaky.kern.batch import uitvoerpad, verwerk
 from cloaky.kern.blur import Blurkeuze, Modus, blur_frame
 from cloaky.kern.bron import Beeld, Bron
+from cloaky.kern.controle import controleer
 from cloaky.kern.detector import gedeelde_detector, kenteken_detector
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
+from cloaky.kern.gebeurtenis import gebeurtenissen, volgende, vorige
 from cloaky.kern.masker import Masker, Punt, Vorm
 from cloaky.kern.maskervolgen import volg_masker
 from cloaky.kern.project import EXTENSIE, Project, Werk, bewaar, laad
+from cloaky.kern.rapport import maak_rapport
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
 
 
@@ -62,6 +67,20 @@ ZOEK_VERTRAGING_MS = 40
 MIN_INTERVAL_MS = 33
 
 
+@dataclass(frozen=True)
+class Toestand:
+    """Wat je kunt bewerken van één camera, voor ongedaan maken en opnieuw."""
+
+    afwijkend: dict[int, Modus]
+    maskers: tuple[Masker, ...]
+    wissels: dict[int, frozenset[int]]
+    namen: dict[int, str]
+
+
+# Zoveel stappen kun je ongedaan maken
+MAX_STAPPEN = 100
+
+
 @dataclass
 class Sessie:
     """Eén geopende video of camera, met zijn eigen analyse en keuze van personen."""
@@ -79,6 +98,11 @@ class Sessie:
     # Eigen namen per persoon-id
     namen: dict[int, str] = field(default_factory=dict)
     masker: int | None = None
+    # Geschiedenis voor ongedaan maken: toestanden en de huidige positie daarin
+    geschiedenis: list["Toestand"] = field(default_factory=list)
+    positie: int = 0
+    # Eerste en laatste frame van het stuk dat geanalyseerd wordt (None: de hele video)
+    stuk: tuple[int, int] | None = None
 
     @property
     def bewerkt(self) -> bool:
@@ -156,6 +180,10 @@ class Hoofdvenster(QMainWindow):
         paneel.persoon_wissel.connect(self._persoon_wissel)
         paneel.masker_naam.connect(self._masker_naam)
         self._zijpaneel.gewijzigd.connect(self._teken)
+        self._zijpaneel.gewijzigd.connect(self._leg_vast)
+        self._zijpaneel.stuk_begin.connect(lambda: self._zet_stuk(begin=True))
+        self._zijpaneel.stuk_einde.connect(lambda: self._zet_stuk(begin=False))
+        self._zijpaneel.stuk_alles.connect(self._wis_stuk)
         self._zijpaneel.spring_naar.connect(self._zoek)
         self._zijpaneel.camera_gekozen.connect(self._activeer)
         self._zijpaneel.analyseer_gevraagd.connect(self._analyseer)
@@ -222,8 +250,16 @@ class Hoofdvenster(QMainWindow):
         )
         bestand.addSeparator()
         bestand.addAction(teksten.MENU_EXPORTEREN, QKeySequence("Ctrl+E"), self._exporteer)
+        bestand.addAction(teksten.MENU_BATCH, self._batch)
         bestand.addSeparator()
         bestand.addAction(teksten.MENU_AFSLUITEN, self.close)
+        bewerken = self.menuBar().addMenu(teksten.MENU_BEWERKEN)
+        bewerken.addAction(
+            teksten.MENU_ONGEDAAN, QKeySequence.StandardKey.Undo, lambda: self._stap_terug(-1)
+        )
+        bewerken.addAction(
+            teksten.MENU_OPNIEUW, QKeySequence.StandardKey.Redo, lambda: self._stap_terug(1)
+        )
         beeld = self.menuBar().addMenu(teksten.MENU_BEELD)
         beeld.addAction(
             teksten.MENU_INZOOMEN, QKeySequence("Ctrl+="), lambda: self._weergave.zoom_stap(1)
@@ -252,6 +288,12 @@ class Hoofdvenster(QMainWindow):
             (teksten.MENU_SNELHEID_OMHOOG, "]", lambda: self._wissel_snelheid(1)),
         ):
             menu.addAction(tekst, QKeySequence(toets), actie)
+        menu.addAction(
+            teksten.MENU_VORIGE, QKeySequence("Ctrl+Left"), lambda: self._spring_gebeurtenis(-1)
+        )
+        menu.addAction(
+            teksten.MENU_VOLGENDE, QKeySequence("Ctrl+Right"), lambda: self._spring_gebeurtenis(1)
+        )
         menu.addSeparator()
         menu.addAction(teksten.MENU_SPRING_TIJD, QKeySequence("Ctrl+G"), self._vraag_tijd)
         menu.addAction(teksten.MENU_SPRING_FRAME, QKeySequence("Ctrl+Shift+G"), self._vraag_frame)
@@ -313,7 +355,12 @@ class Hoofdvenster(QMainWindow):
             Werk(s.pad, s.titel, s.analyse, s.afwijkend, s.maskers, s.wissels, s.namen)
             for s in self._sessies
         ]
-        bewaar(Project(werken, self._namen, standaard.standaard, standaard.achtergrond), Path(pad))
+        bewaar(
+            Project(
+                werken, self._namen, standaard.standaard, standaard.achtergrond, standaard.sterkte
+            ),
+            Path(pad),
+        )
         self.statusBar().showMessage(teksten.KLAAR_PROJECT.format(pad=pad), 8000)
 
     def _open_project(self) -> None:
@@ -327,7 +374,7 @@ class Hoofdvenster(QMainWindow):
         except ValueError as fout:
             QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_PROJECT.format(reden=fout))
             return
-        self._zijpaneel.zet_blur(project.standaard, project.achtergrond)
+        self._zijpaneel.zet_blur(project.standaard, project.achtergrond, project.sterkte)
         self._laad([(w.pad, w.titel) for w in project.werken], project.camera_namen, project.werken)
 
     def _laad(
@@ -380,6 +427,7 @@ class Hoofdvenster(QMainWindow):
                 sessie.analyse.bereiken(), sessie.bron.fps, sessie.afwijkend, sessie.namen
             )
         self._weergave.herstel_zoom()
+        self._wis_stuk() if sessie.stuk is None else self._zet_stuk_tekst(sessie.stuk)
         self._toon_maskers()
         self._schuif.blockSignals(True)
         self._schuif.setRange(0, max(sessie.bron.aantal - 1, 0))
@@ -399,6 +447,52 @@ class Hoofdvenster(QMainWindow):
         self._pauzeer()
         self._stroom = self._bron.frames(nummer)
         self._volgend()
+
+    def _spring_gebeurtenis(self, richting: int) -> None:
+        """Naar het volgende of vorige moment waarop iemand of iets begint of eindigt."""
+        if not self._sessie:
+            return
+        frames = gebeurtenissen(self._analyse, self._sessie.maskers)
+        doel = (volgende if richting > 0 else vorige)(frames, self._nummer)
+        if doel is not None:
+            self._zoek(doel)
+
+    # --- ongedaan maken en opnieuw ----------------------------------------------------------
+
+    def _toestand(self) -> Toestand | None:
+        if not self._sessie:
+            return None
+        self._onthoud_keuze()
+        s = self._sessie
+        return Toestand(dict(s.afwijkend), tuple(s.maskers), dict(s.wissels), dict(s.namen))
+
+    def _leg_vast(self) -> None:
+        """Bewaart de huidige toestand als nieuwe stap (identiek aan de vorige: niets doen)."""
+        nu = self._toestand()
+        if nu is None or not self._sessie:
+            return
+        s = self._sessie
+        if s.geschiedenis and s.geschiedenis[s.positie] == nu:
+            return
+        # Een nieuwe wijziging na ongedaan maken wist de stappen die nog "opnieuw" konden
+        s.geschiedenis = [*s.geschiedenis[: s.positie + 1], nu][-MAX_STAPPEN:]
+        s.positie = len(s.geschiedenis) - 1
+
+    def _stap_terug(self, richting: int) -> None:
+        """Ongedaan maken (-1) of opnieuw (1)."""
+        s = self._sessie
+        if not s or not 0 <= s.positie + richting < len(s.geschiedenis):
+            return
+        s.positie += richting
+        toestand = s.geschiedenis[s.positie]
+        s.afwijkend, s.maskers = dict(toestand.afwijkend), list(toestand.maskers)
+        s.wissels, s.namen = dict(toestand.wissels), dict(toestand.namen)
+        if s.masker is not None and s.masker >= len(s.maskers):
+            s.masker = None
+        self._zijpaneel.leeg()
+        if s.analyse:
+            self._zijpaneel.vul(s.analyse.bereiken(), s.bron.fps, s.afwijkend, s.namen)
+        self._toon_maskers()
 
     def _spring_relatief(self, frames: int) -> None:
         """Springt `frames` frames vooruit of terug, binnen de video."""
@@ -553,6 +647,7 @@ class Hoofdvenster(QMainWindow):
         self._zijpaneel.vul_maskers(regels, self._sessie.masker)
         self._zet_status()
         self._teken()
+        self._leg_vast()
 
     def _wijzig_masker(self, wijziging: Callable[[Masker], Masker]) -> None:
         """Past het gekozen masker aan en ververst."""
@@ -567,6 +662,7 @@ class Hoofdvenster(QMainWindow):
             huidig = self._sessie.wissels.get(persoon_id, frozenset())
             self._sessie.wissels[persoon_id] = huidig ^ {self._nummer}
             self._teken()
+            self._leg_vast()
 
     def _masker_nieuw(self, vorm: Vorm) -> None:
         self._tekendoel = None
@@ -627,6 +723,7 @@ class Hoofdvenster(QMainWindow):
         # Alleen de naam wijzigt: de lijst niet opnieuw opbouwen, anders verliest het veld de focus
         if self._sessie and rij < len(self._sessie.maskers):
             self._sessie.maskers[rij] = replace(self._sessie.maskers[rij], naam=naam)
+            self._leg_vast()
 
     def _masker_blurren(self, blurren: bool) -> None:
         self._wijzig_masker(lambda m: replace(m, blurren=blurren))
@@ -653,6 +750,7 @@ class Hoofdvenster(QMainWindow):
             return
         pad, interval, kwaliteit = self._pad, self._zijpaneel.interval, self._zijpaneel.kwaliteit
         kentekens = self._zijpaneel.kentekens
+        stuk = self._sessie.stuk if self._sessie else None
         self._taak(
             lambda voortgang: analyseer(
                 pad,
@@ -660,19 +758,52 @@ class Hoofdvenster(QMainWindow):
                 interval,
                 voortgang,
                 kenteken_detector() if kentekens else None,
+                stuk,
             ),
             teksten.VOORTGANG_ANALYSE,
-            self._analyse_klaar,
+            lambda analyse: self._analyse_klaar(analyse, stuk),
         )
 
-    def _analyse_klaar(self, analyse: Analyse) -> None:
+    def _zet_stuk(self, *, begin: bool) -> None:
+        """Laat de analyse op dit frame beginnen of eindigen."""
+        if not self._sessie or not self._bron:
+            return
+        eerste, laatste = self._sessie.stuk or (0, self._laatste_frame)
+        if begin:
+            eerste, laatste = self._nummer, max(laatste, self._nummer)
+        else:
+            eerste, laatste = min(eerste, self._nummer), self._nummer
+        self._sessie.stuk = (eerste, laatste)
+        self._zet_stuk_tekst(self._sessie.stuk)
+
+    def _zet_stuk_tekst(self, stuk: tuple[int, int]) -> None:
+        if self._bron:
+            fps = self._bron.fps
+            self._zijpaneel.zet_stuk(
+                teksten.STUK_TEKST.format(van=_tijd(stuk[0] / fps), tot=_tijd(stuk[1] / fps))
+            )
+
+    def _wis_stuk(self) -> None:
+        if self._sessie:
+            self._sessie.stuk = None
+            self._zijpaneel.zet_stuk(teksten.STUK_GEEN)
+
+    def _analyse_klaar(self, analyse: Analyse, stuk: tuple[int, int] | None = None) -> None:
         assert self._sessie is not None
-        self._sessie.analyse, self._sessie.afwijkend = analyse, {}
-        self._sessie.wissels, self._sessie.namen = {}, {}
+        if stuk:
+            # Een stuk vervangt alleen dat stuk; keuzes en namen van de rest blijven
+            analyse = voeg_samen(self._sessie.analyse, analyse, stuk)
+            self._sessie.analyse = analyse
+        else:
+            self._sessie.analyse, self._sessie.afwijkend = analyse, {}
+            self._sessie.wissels, self._sessie.namen = {}, {}
         if self._namen:
             nummer = self._sessies.index(self._sessie)
             self._zijpaneel.markeer_camera(nummer, self._namen[nummer], True)
-        self._zijpaneel.vul(analyse.bereiken(), self._sessie.bron.fps)
+        self._zijpaneel.vul(
+            analyse.bereiken(), self._sessie.bron.fps, self._sessie.afwijkend, self._sessie.namen
+        )
+        self._leg_vast()
         self._prestatie = teksten.PRESTATIE.format(apparaat=analyse.apparaat, fps=self._snelheid)
         self._meting.setText(self._prestatie)
         self.statusBar().showMessage(
@@ -681,6 +812,8 @@ class Hoofdvenster(QMainWindow):
 
     def _exporteer(self) -> None:
         if self._sessie is None or not self._sessie.bewerkt:
+            return
+        if not self._controle_akkoord():
             return
         if self._sessie.pad.is_dir():
             self._exporteer_sense()
@@ -693,10 +826,11 @@ class Hoofdvenster(QMainWindow):
         if not doel:
             return
         keuze = self._keuze()
+        rapport = self._rapport(self._sessie, pad.name, Path(doel).name, keuze)
         self._taak(
             lambda voortgang: exporteer(pad, Path(doel), analyse, keuze, voortgang),
             teksten.VOORTGANG_EXPORT,
-            lambda encoder: self._klaar_export(doel, encoder),
+            lambda encoder: self._klaar_export(doel, encoder, rapport),
         )
 
     def _exporteer_sense(self) -> None:
@@ -734,13 +868,98 @@ class Hoofdvenster(QMainWindow):
         if not map:
             return
         doel = Path(map) / (wortel.name + teksten.EXPORT_SENSE_SUFFIX)
+        rapport = "\n".join(
+            self._rapport(s, s.titel, doel.name, replace(keuze, afwijkend=dict(s.afwijkend)))
+            for s in self._sessies
+            if s.bewerkt
+        )
         self._taak(
             lambda voortgang: exporteer_sense(taken, doel, voortgang),
             teksten.VOORTGANG_EXPORT,
-            lambda encoder: self._klaar_export(str(doel), encoder),
+            lambda encoder: self._klaar_export(str(doel), encoder, rapport),
         )
 
-    def _klaar_export(self, doel: str, encoder: str) -> None:
+    def _batch(self) -> None:
+        """Meerdere video's na elkaar analyseren en exporteren met de huidige instellingen."""
+        paden, _ = QFileDialog.getOpenFileNames(
+            self,
+            teksten.KIES_BATCH,
+            str(self._pad.parent if self._pad else ""),
+            teksten.FILTER_VIDEO,
+        )
+        te_doen = [Path(p) for p in paden if not uitvoerpad(Path(p)).exists()]
+        if paden and not te_doen:
+            QMessageBox.information(self, teksten.FOUT_TITEL, teksten.BATCH_NIETS)
+            return
+        if not te_doen or (
+            QMessageBox.question(
+                self, teksten.MENU_BATCH, teksten.VRAAG_BATCH.format(aantal=len(te_doen))
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        keuze, kwaliteit = self._zijpaneel.keuze(), self._zijpaneel.kwaliteit
+        kentekens = self._zijpaneel.kentekens
+        self._taak(
+            lambda voortgang: verwerk(
+                te_doen,
+                gedeelde_detector(kwaliteit),
+                kenteken_detector() if kentekens else None,
+                keuze,
+                voortgang,
+            ),
+            teksten.VOORTGANG_BATCH,
+            lambda klaar: self.statusBar().showMessage(
+                teksten.KLAAR_BATCH.format(aantal=len(klaar)), 15000
+            ),
+        )
+
+    def _rapport(self, sessie: Sessie, bron: str, uitvoer: str, keuze: Blurkeuze) -> str:
+        """Tekst van het rapport bij een export, opgesteld vóór de export (toestand van nu)."""
+        return maak_rapport(
+            bron,
+            uitvoer,
+            datetime.now(),
+            sessie.analyse or LEGE_ANALYSE,
+            replace(keuze, wissels=dict(sessie.wissels)),
+            sessie.namen if sessie is not self._sessie else self._zijpaneel.namen(),
+            sessie.maskers,
+            sessie.bron.fps,
+        )
+
+    def _controle_akkoord(self) -> bool:
+        """Waarschuwt voor korte of onzekere sporen; False als de gebruiker eerst wil nakijken."""
+        if not self._analyse or not self._bron:
+            return True
+        twijfels = controleer(self._analyse, self._bron.fps)
+        if not twijfels:
+            return True
+        fps = self._bron.fps
+        lijst = "\n".join(
+            teksten.CONTROLE_REGEL.format(
+                naam=self._zijpaneel.naam_van(t.persoon_id),
+                tijd=_tijd(t.frame / fps),
+                reden=teksten.CONTROLE_REDEN[t.reden.value],
+            )
+            for t in twijfels[:8]
+        )
+        vraag = QMessageBox(self)
+        vraag.setWindowTitle(teksten.CONTROLE_TITEL)
+        vraag.setText(teksten.CONTROLE_VRAAG.format(lijst=lijst))
+        toch = vraag.addButton(teksten.CONTROLE_TOCH, QMessageBox.ButtonRole.AcceptRole)
+        nakijken = vraag.addButton(teksten.CONTROLE_NAKIJKEN, QMessageBox.ButtonRole.RejectRole)
+        vraag.setDefaultButton(nakijken)
+        vraag.exec()
+        if vraag.clickedButton() is toch:
+            return True
+        self._zoek(twijfels[0].frame)
+        return False
+
+    def _klaar_export(self, doel: str, encoder: str, rapport: str) -> None:
+        # Het rapport komt naast de uitvoer (bij een map: ernaast, met de naam van de map)
+        pad = Path(doel)
+        pad = pad.with_name(pad.name + "_rapport.txt") if pad.is_dir() else pad.with_suffix(".txt")
+        pad.write_text(rapport, encoding="utf-8")
         self.statusBar().showMessage(
             teksten.KLAAR_EXPORT.format(pad=doel, encoder=encoder, fps=self._snelheid), 15000
         )

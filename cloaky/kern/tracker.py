@@ -5,11 +5,15 @@ persoon starten; onzekere detecties dienen alleen om een bestaande persoon vast 
 die achter een auto langs loopt en het model even twijfelt.
 """
 
+from collections.abc import Mapping
 from dataclasses import astuple, dataclass
 from itertools import pairwise
 from math import hypot
 
+import numpy as np
+
 from cloaky.kern.typen import Box, PersonenPerFrame, Persoon, is_kenteken
+from cloaky.kern.uiterlijk import afstand
 
 # Vanaf deze zekerheid mag een detectie een nieuwe persoon starten
 HOOG = 0.45
@@ -27,6 +31,12 @@ ZEKER = 0.6
 # Een persoon die zo lang uit beeld of niet gedetecteerd was, kan dezelfde zijn; per seconde gat
 # mag de plek zoveel afmetingen verder liggen (bovenop MAX_AFSTAND)
 EXTRA_AFSTAND_PER_S = 0.8
+# Twee sporen met een kleurverschil boven dit zijn niet dezelfde persoon, ook niet op dezelfde plek
+MAX_KLEURVERSCHIL = 0.5
+# Wie na een lang gat terugkomt is alleen dezelfde bij een kleurverschil onder dit; die koppelingen
+# komen na alle koppelingen op plek en snelheid
+HERKEN_DREMPEL = 0.2
+HERKEN_PRIJS = 100.0
 # Over zoveel frames wordt de snelheid van een persoon bij het begin of einde van zijn spoor bepaald
 SNELHEID_FRAMES = 8
 
@@ -133,13 +143,24 @@ def _koppel(voorspeld: dict[int, Persoon], detecties: list[Persoon]) -> dict[int
     return gekoppeld
 
 
-def verbind(per_frame: PersonenPerFrame, max_gat: int, fps: float) -> PersonenPerFrame:
+def verbind(
+    per_frame: PersonenPerFrame,
+    max_gat: int,
+    fps: float,
+    uiterlijk: Mapping[int, np.ndarray] | None = None,
+    herken_gat: int = 0,
+) -> PersonenPerFrame:
     """Plakt sporen aan elkaar die bij dezelfde persoon horen en vult het gat daartussen.
 
     Een persoon die achter een auto of boom langs liep, kreeg daardoor een nieuw id. Als een spoor
     binnen `max_gat` frames na het einde van een ander begint, op een plek die erbij past, zijn het
     dezelfde: ze delen één id en de tussenliggende frames worden geïnterpoleerd, zodat de blur
     doorloopt en één keuze in de lijst volstaat.
+
+    Met `uiterlijk` (kleuren van de kleding per persoon) wordt een koppeling afgewezen als de
+    kleding duidelijk verschilt, en komt iemand die tot `herken_gat` frames later terugkomt met
+    zeer gelijkende kleding op elke plek ook bij hetzelfde id. Voor dat lange gat blijft de blur
+    niet doorlopen: ze delen alleen het id.
     """
     eerste: dict[int, int] = {}
     laatste: dict[int, int] = {}
@@ -152,7 +173,19 @@ def verbind(per_frame: PersonenPerFrame, max_gat: int, fps: float) -> PersonenPe
         for b, begin in eerste.items():
             gat = begin - einde
             # Een kenteken wordt nooit aan een persoon geplakt, of andersom
-            if a == b or not 0 < gat <= max_gat or is_kenteken(a) != is_kenteken(b):
+            if (
+                a == b
+                or not 0 < gat <= max(max_gat, herken_gat)
+                or is_kenteken(a) != is_kenteken(b)
+            ):
+                continue
+            kleur = _kleurverschil(uiterlijk, a, b)
+            if gat > max_gat:
+                # Lang weg geweest: alleen als de kleding bijna precies gelijk is
+                if kleur is not None and kleur <= HERKEN_DREMPEL:
+                    paren.append((HERKEN_PRIJS + kleur, a, b))
+                continue
+            if kleur is not None and kleur > MAX_KLEURVERSCHIL:
                 continue
             p, q = per_frame[einde][a], per_frame[begin][b]
             groot, klein = max(p.box.maat, q.box.maat), min(p.box.maat, q.box.maat)
@@ -176,7 +209,8 @@ def verbind(per_frame: PersonenPerFrame, max_gat: int, fps: float) -> PersonenPe
     for a, b in opvolger.items():
         van, naar = per_frame[laatste[a]][a], per_frame[eerste[b]][b]
         gat = eerste[b] - laatste[a]
-        for stap in range(1, gat):
+        # Na een lang gat (iemand die terugkwam) loopt de blur niet door: er is niets te blurren
+        for stap in range(1, gat if gat <= max_gat else 1):
             verbonden.setdefault(laatste[a] + stap, {})[b] = _tussen(van, naar, stap / gat)
     # Elke keten krijgt het id van zijn eerste schakel
     for b in voorganger:
@@ -187,6 +221,13 @@ def verbind(per_frame: PersonenPerFrame, max_gat: int, fps: float) -> PersonenPe
             if b in personen:
                 personen[wortel] = personen.pop(b)
     return verbonden
+
+
+def _kleurverschil(uiterlijk: Mapping[int, np.ndarray] | None, a: int, b: int) -> float | None:
+    """Verschil in kleding (0 gelijk, 1 totaal anders), of None als een van beide onbekend is."""
+    if uiterlijk is None or a not in uiterlijk or b not in uiterlijk:
+        return None
+    return afstand(uiterlijk[a], uiterlijk[b])
 
 
 def _tussen(van: Persoon, naar: Persoon, t: float) -> Persoon:

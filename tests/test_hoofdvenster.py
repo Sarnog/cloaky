@@ -140,3 +140,54 @@ def test_project_opslaan_en_heropenen(qtbot: QtBot, video: Path, monkeypatch: Mo
     assert nieuw._sessie is not None
     assert len(nieuw._sessie.maskers) == 1
     assert nieuw._sessie.maskers[0].sleutels[0] == ((10.0, 10.0), (60.0, 60.0))
+
+
+def test_ongedaan_maken_en_opnieuw_voor_maskers(qtbot: QtBot, video: Path) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._laad([(video, video.name)])
+    venster._masker_nieuw(Vorm.RECHTHOEK)
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    assert venster._sessie is not None and len(venster._sessie.maskers) == 1
+    venster._stap_terug(-1)
+    assert venster._sessie.maskers == []
+    venster._stap_terug(1)
+    assert len(venster._sessie.maskers) == 1
+    # Een nieuwe wijziging na ongedaan maken wist "opnieuw"
+    venster._stap_terug(-1)
+    venster._masker_nieuw(Vorm.ELLIPS)
+    venster._getekend(Vorm.ELLIPS, ((5.0, 5.0), (30.0, 30.0)))
+    venster._stap_terug(1)
+    assert [m.vorm for m in venster._sessie.maskers] == [Vorm.ELLIPS]
+
+
+def test_springen_naar_gebeurtenissen_en_stuk_kiezen(qtbot: QtBot, video: Path) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._laad([(video, video.name)])
+    venster._masker_nieuw(Vorm.RECHTHOEK)
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    venster._masker_bereik(van=False)
+    venster._spring_relatief(5)
+    venster._masker_bereik(van=False)
+    venster._zoek(0)
+    venster._spring_gebeurtenis(1)
+    assert venster._nummer == 5
+    venster._spring_gebeurtenis(-1)
+    assert venster._nummer == 0
+    # Stuk kiezen: van frame 5 tot 10
+    venster._zoek(5)
+    venster._zet_stuk(begin=True)
+    venster._zoek(10)
+    venster._zet_stuk(begin=False)
+    assert venster._sessie is not None and venster._sessie.stuk == (5, 10)
+    venster._wis_stuk()
+    assert venster._sessie.stuk is None
+
+
+def test_klaar_export_schrijft_rapport_naast_de_uitvoer(qtbot: QtBot, video: Path) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    doel = video.with_name("uit.mp4")
+    venster._klaar_export(str(doel), "libx264", "rapporttekst")
+    assert doel.with_suffix(".txt").read_text(encoding="utf-8") == "rapporttekst"

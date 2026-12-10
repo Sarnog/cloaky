@@ -167,7 +167,7 @@ def exporteer_sense(taken: list[SenseTaak], uit: Path, voortgang: Voortgang) -> 
         for taak, bron in zip(taken, brons, strict=True):
             nieuw = uit / taak.camera_map.relative_to(wortel)
             with bron, bron.vooruit() as frames:
-                klaar = _schrijf_camera(bron, frames, nieuw, taak, _deel(voortgang, gedaan, totaal))
+                klaar = _schrijf_camera(bron, frames, nieuw, taak, deel(voortgang, gedaan, totaal))
             if not klaar:
                 shutil.rmtree(uit)
                 return None
@@ -178,7 +178,7 @@ def exporteer_sense(taken: list[SenseTaak], uit: Path, voortgang: Voortgang) -> 
     return SENSE_ENCODER
 
 
-def _deel(voortgang: Voortgang, begin: int, totaal: int) -> Voortgang:
+def deel(voortgang: Voortgang, begin: int, totaal: int) -> Voortgang:
     """Voortgang van één camera, opgeteld bij wat de eerdere camera's al klaar hadden."""
     return lambda gedaan, _: voortgang(begin + gedaan, totaal)
 

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from cloaky import teksten
-from cloaky.kern.blur import Blurkeuze, Modus
+from cloaky.kern.blur import Blurkeuze, Modus, Sterkte
 from cloaky.kern.detector import Kwaliteit
 from cloaky.kern.masker import Vorm
 from cloaky.kern.typen import PLAAT_BEGIN, is_kenteken
@@ -34,6 +34,15 @@ BLUR_KEUZES = (
     (teksten.BLUR_PERSOON, Modus.PERSOON),
     (teksten.BLUR_GEZICHT, Modus.GEZICHT),
     (teksten.BLUR_GEEN, Modus.GEEN),
+)
+
+
+# Blurkracht in de keuzelijst
+STERKTE_KEUZES = (
+    (teksten.STERKTE_NORMAAL, Sterkte.NORMAAL),
+    (teksten.STERKTE_FIJN, Sterkte.FIJN),
+    (teksten.STERKTE_STERK, Sterkte.STERK),
+    (teksten.STERKTE_ZWART, Sterkte.ZWART),
 )
 
 
@@ -82,6 +91,10 @@ class Zijpaneel(QWidget):
     persoon_wissel = Signal(int)
     # Een masker kreeg een andere naam: (rij, naam)
     masker_naam = Signal(int, str)
+    # Analyse over een stuk: begin hier, einde hier, of de hele video
+    stuk_begin = Signal()
+    stuk_einde = Signal()
+    stuk_alles = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -105,6 +118,17 @@ class Zijpaneel(QWidget):
         self._standaard.setToolTip(teksten.TIP_STANDAARD)
         for naam, modus in BLUR_KEUZES:
             self._standaard.addItem(naam, modus)
+        self._sterkte = QComboBox()
+        self._sterkte.setToolTip(teksten.TIP_STERKTE)
+        for naam, sterkte in STERKTE_KEUZES:
+            self._sterkte.addItem(naam, sterkte)
+        # Bereik van een gedeeltelijke analyse: begin, einde en terug naar de hele video
+        self._stuk_label = QLabel(teksten.STUK_GEEN)
+        self._stuk_knoppen = [
+            self._knop(teksten.STUK_BEGIN, self.stuk_begin),
+            self._knop(teksten.STUK_EINDE, self.stuk_einde),
+            self._knop(teksten.STUK_ALLES, self.stuk_alles),
+        ]
         self._achtergrond = QCheckBox(teksten.ACHTERGROND)
         self._achtergrond.setToolTip(teksten.TIP_ACHTERGROND)
         self._kentekens = QCheckBox(teksten.KENTEKENS)
@@ -143,11 +167,19 @@ class Zijpaneel(QWidget):
         self._exporteer = QPushButton(teksten.KNOP_EXPORTEREN)
         self._exporteer.setObjectName("primair")
 
+        self._stuk_rij = QWidget()
+        stuk = QHBoxLayout(self._stuk_rij)
+        stuk.setContentsMargins(0, 0, 0, 0)
+        for knop in self._stuk_knoppen:
+            stuk.addWidget(knop)
+        self._stuk_rij.setToolTip(teksten.TIP_STUK)
         layout = QVBoxLayout(self)
         for widget in (
             self._camera_label,
             self._camera,
             self._analyseer,
+            self._stuk_label,
+            self._stuk_rij,
             QLabel(teksten.LABEL_MODEL),
             self._model,
             QLabel(teksten.LABEL_DETECTIE),
@@ -155,6 +187,7 @@ class Zijpaneel(QWidget):
             self._kentekens,
             QLabel(teksten.LABEL_BLUR),
             self._standaard,
+            self._sterkte,
             self._achtergrond,
             self._voorvertoning,
             self._kaders,
@@ -183,6 +216,7 @@ class Zijpaneel(QWidget):
         self._analyseer.clicked.connect(self.analyseer_gevraagd)
         self._exporteer.clicked.connect(self.exporteer_gevraagd)
         self._standaard.currentIndexChanged.connect(self.gewijzigd)
+        self._sterkte.currentIndexChanged.connect(self.gewijzigd)
         self._achtergrond.toggled.connect(self.gewijzigd)
         self._voorvertoning.toggled.connect(self.gewijzigd)
         self._kaders.toggled.connect(self.gewijzigd)
@@ -266,14 +300,21 @@ class Zijpaneel(QWidget):
             if (modus := keuze.currentData()) is not None
         }
 
-    def zet_blur(self, standaard: Modus, achtergrond: bool) -> None:
-        """Zet de standaard blurmodus en Omkeren (bij het openen van een project)."""
+    def zet_blur(self, standaard: Modus, achtergrond: bool, sterkte: Sterkte) -> None:
+        """Zet de standaard blurmodus, Omkeren en blurkracht (bij het openen van een project)."""
         self._standaard.setCurrentIndex(self._standaard.findData(standaard))
         self._achtergrond.setChecked(achtergrond)
+        self._sterkte.setCurrentIndex(self._sterkte.findData(sterkte))
+
+    def zet_stuk(self, tekst: str) -> None:
+        self._stuk_label.setText(tekst)
 
     def keuze(self) -> Blurkeuze:
         return Blurkeuze(
-            self._standaard.currentData(), self.afwijkend(), self._achtergrond.isChecked()
+            self._standaard.currentData(),
+            self.afwijkend(),
+            self._achtergrond.isChecked(),
+            sterkte=self._sterkte.currentData(),
         )
 
     def zet_cameras(self, namen: list[str]) -> None:
