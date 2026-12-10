@@ -43,7 +43,7 @@ APPARATEN = ("GPU", "CPU")
 # Een opstelling wordt gemeten met zoveel tegels per gelijktijdig verzoek (na een opwarmronde)
 TEGELS_METING = 6
 # Meer fijne tegels per beeld dan dit kost meer dan het oplevert; de rest wacht op de volgende ronde
-MAX_FIJN = 4
+MAX_FIJN = 3
 
 
 class Detector:

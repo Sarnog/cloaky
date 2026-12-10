@@ -24,7 +24,7 @@ OVERHEAD = 1.5
 # Aandeel van de laatste meting in het gemiddelde aantal tegels per detectie
 GLADDING = 0.3
 # Om de zoveel seconden gaat het model over het hele beeld, ook waar niets beweegt
-RONDE_S = 2.0
+RONDE_S = 5.0
 # Marge rondom een bekende persoon waarin het model blijft kijken, als fractie van zijn afmetingen
 MARGE = 0.3
 
