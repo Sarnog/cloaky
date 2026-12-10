@@ -6,6 +6,7 @@ die achter een auto langs loopt en het model even twijfelt.
 """
 
 from dataclasses import astuple, dataclass
+from itertools import pairwise
 from math import hypot
 
 from cloaky.kern.typen import Box, PersonenPerFrame, Persoon
@@ -26,6 +27,8 @@ ZEKER = 0.6
 # Een persoon die zo lang uit beeld of niet gedetecteerd was, kan dezelfde zijn; per seconde gat
 # mag de plek zoveel hoogtes verder liggen (bovenop MAX_AFSTAND)
 EXTRA_AFSTAND_PER_S = 0.8
+# Over zoveel frames wordt de snelheid van een persoon bij het begin of einde van zijn spoor bepaald
+SNELHEID_FRAMES = 8
 
 
 @dataclass(slots=True)
@@ -48,6 +51,8 @@ class Tracker:
         # Per persoon: aantal detecties en de hoogste zekerheid, ook van vervallen sporen
         self._treffers: dict[int, int] = {}
         self._beste: dict[int, float] = {}
+        # Personen die in de laatste `bijwerken` echt gedetecteerd zijn (de rest is voorspeld)
+        self.gemeten: set[int] = set()
 
     def bevestigd(self) -> set[int]:
         """Personen die vaak genoeg of zeker genoeg gedetecteerd zijn om echt te zijn."""
@@ -67,6 +72,7 @@ class Tracker:
         # Wie nog geen detectie heeft, krijgt een tweede kans met de onzekere detecties
         over = {i: p for i, p in voorspeld.items() if i not in gekoppeld}
         gekoppeld |= _koppel(over, [d for d in detecties if d.zekerheid < HOOG])
+        self.gemeten = set(gekoppeld)
         for i, detectie in gekoppeld.items():
             self._verwerk(self._sporen[i], frame, detectie)
             self._tel(i, detectie)
@@ -74,6 +80,7 @@ class Tracker:
         for detectie in zeker:
             if id(detectie) not in gebruikt:
                 self._sporen[self._volgend] = _Spoor(detectie, frame)
+                self.gemeten.add(self._volgend)
                 self._tel(self._volgend, detectie)
                 self._volgend += 1
         for i in [i for i in voorspeld if i not in gekoppeld]:
@@ -148,8 +155,14 @@ def verbind(per_frame: PersonenPerFrame, max_gat: int, fps: float) -> PersonenPe
                 continue
             p, q = per_frame[einde][a], per_frame[begin][b]
             groot, klein = max(p.box.hoogte, q.box.hoogte), min(p.box.hoogte, q.box.hoogte)
+            # Waar zou de eerste persoon nu zijn als hij met dezelfde snelheid doorliep?
+            vx, vy = snelheid(per_frame, a, einde - SNELHEID_FRAMES, einde)
             (xa, ya), (xb, yb) = p.box.midden, q.box.midden
-            afstand = hypot(xa - xb, ya - yb) / groot if klein > 0 else None
+            afstand = (
+                min(hypot(xa - xb, ya - yb), hypot(xa + vx * gat - xb, ya + vy * gat - yb)) / groot
+                if klein > 0
+                else None
+            )
             toegestaan = MAX_AFSTAND + EXTRA_AFSTAND_PER_S * gat / fps
             if afstand is not None and groot / klein <= MAX_VERSCHIL and afstand <= toegestaan:
                 paren.append((afstand, a, b))
@@ -182,3 +195,34 @@ def _tussen(van: Persoon, naar: Persoon, t: float) -> Persoon:
     return Persoon(
         box, van.punten + t * (naar.punten - van.punten), min(van.zekerheid, naar.zekerheid)
     )
+
+
+def interpoleer(per_frame: PersonenPerFrame, gemeten: dict[int, set[int]]) -> PersonenPerFrame:
+    """Vervangt voorspelde posities tussen twee detecties door een rechte lijn ertussen.
+
+    De tracker kan alleen vooruit voorspellen en springt dus bij elke nieuwe detectie; achteraf
+    liggen beide detecties vast en loopt het blurvenster (bv. bij een motorrijder) vloeiend door.
+    `gemeten` geeft per persoon-id de frames met een echte detectie.
+    """
+    glad: PersonenPerFrame = {f: dict(p) for f, p in per_frame.items()}
+    for i, frames in gemeten.items():
+        vast = sorted(frames)
+        for begin, einde in pairwise(vast):
+            if i not in per_frame.get(begin, {}) or i not in per_frame.get(einde, {}):
+                continue
+            for frame in range(begin + 1, einde):
+                if i in glad.get(frame, {}):
+                    glad[frame][i] = _tussen(
+                        per_frame[begin][i], per_frame[einde][i], (frame - begin) / (einde - begin)
+                    )
+    return glad
+
+
+def snelheid(per_frame: PersonenPerFrame, i: int, begin: int, einde: int) -> tuple[float, float]:
+    """Verplaatsing van het midden in pixels per frame van persoon i tussen twee frames."""
+    frames = [f for f in range(max(begin, 0), einde + 1) if i in per_frame.get(f, {})]
+    if len(frames) < 2:
+        return 0.0, 0.0
+    (x0, y0), (x1, y1) = (per_frame[f][i].box.midden for f in (frames[0], frames[-1]))
+    n = frames[-1] - frames[0]
+    return (x1 - x0) / n, (y1 - y0) / n

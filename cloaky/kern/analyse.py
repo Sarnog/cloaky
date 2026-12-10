@@ -4,20 +4,25 @@ from collections import defaultdict, deque
 from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass
-from math import ceil
+from math import ceil, hypot
 from pathlib import Path
 
 from cloaky.kern.beweging import Beweging
 from cloaky.kern.detector import Detector, Gemengd
 from cloaky.kern.sense import open_bron
-from cloaky.kern.tracker import Tracker, verbind
-from cloaky.kern.typen import PersonenPerFrame, Persoon
+from cloaky.kern.tracker import SNELHEID_FRAMES, Tracker, interpoleer, snelheid, verbind
+from cloaky.kern.typen import Box, PersonenPerFrame, Persoon
 
 # Een persoon wordt zoveel seconden vóór en na zijn eerste en laatste detectie al geblurd,
 # zodat een gemiste detectie aan de rand van een track niet tot herkenbaar beeld leidt
 TIJDSMARGE_S = 1.0
 # Sporen die binnen zoveel seconden na elkaar beginnen en eindigen worden als één persoon gezien
 MAX_GAT_S = 2.0
+# Zoveel plekken waar personen voor het eerst opdoken blijven bewaakt in rustige beelden
+INTREDES = 6
+# Vóór en na een spoor loopt de blur door met de snelheid van de persoon, maar niet verder dan dit
+# aantal lichaamshoogtes
+MAX_DOORLOOP = 1.5
 
 # Bij automatische keuze wordt er minstens om de zoveel frames gedetecteerd
 MAX_INTERVAL = 6
@@ -72,6 +77,9 @@ def analyseer(
     tracker = Tracker()
     beweging = Beweging()
     per_frame: PersonenPerFrame = {}
+    # Frames met een echte detectie per persoon, en waar personen voor het eerst opdoken
+    gemeten: dict[int, set[int]] = defaultdict(set)
+    intredes: deque[Box] = deque(maxlen=INTREDES)
     # Frames in volgorde, met hun detectie die nog loopt (of None als er niet gedetecteerd wordt)
     wachtend: deque[tuple[int, Future[list[Persoon]] | None]] = deque()
     laatste: int | None = None
@@ -85,6 +93,10 @@ def analyseer(
             per_frame[nummer] = tracker.voorspel(nummer)
         else:
             per_frame[nummer] = tracker.bijwerken(nummer, detectie.result())
+            for i in tracker.gemeten:
+                if not gemeten[i]:
+                    intredes.append(per_frame[nummer][i].box.vergroot(MARGE))
+                gemeten[i].add(nummer)
         return voortgang(nummer + 1, bron.aantal)
 
     with open_bron(pad) as bron, bron.vooruit() as frames:
@@ -104,6 +116,8 @@ def analyseer(
                 gebieden = bewegend + [
                     p.box.vergroot(MARGE) for p in tracker.voorspel(nummer).values()
                 ]
+                # Is het rustig, dan kijkt het model naar de plekken waar eerder mensen opdoken
+                gebieden += list(intredes) if not bewegend else []
                 wachtend.append((nummer, detector.indienen(beeld, None if alles else gebieden)))
                 tegels += GLADDING * (detector.laatste_tegels - tegels)
             else:
@@ -121,12 +135,16 @@ def analyseer(
     # Ruis (eenmalige twijfelgevallen) verdwijnt: alleen bevestigde personen blijven over
     bevestigd = tracker.bevestigd()
     per_frame = {f: {i: p for i, p in ps.items() if i in bevestigd} for f, ps in per_frame.items()}
-    per_frame = verbind(per_frame, max_gat, fps)
+    per_frame = verbind(interpoleer(per_frame, gemeten), max_gat, fps)
     return Analyse(_verleng(per_frame, marge), detector.apparaat)
 
 
 def _verleng(per_frame: PersonenPerFrame, marge: int) -> PersonenPerFrame:
-    """Houdt elke persoon `marge` frames langer op zijn eerste en laatste positie."""
+    """Laat elke persoon `marge` frames langer doorlopen vóór zijn eerste en na zijn laatste frame.
+
+    Hij schuift door met zijn snelheid (hooguit MAX_DOORLOOP lichaamshoogtes), zodat een late of
+    vroeg gestopte detectie bij iemand in beweging niet tot een herkenbaar beeld leidt.
+    """
     uitgebreid: PersonenPerFrame = defaultdict(dict, {f: dict(p) for f, p in per_frame.items()})
     eerste: dict[int, int] = {}
     laatste: dict[int, int] = {}
@@ -135,8 +153,23 @@ def _verleng(per_frame: PersonenPerFrame, marge: int) -> PersonenPerFrame:
             eerste.setdefault(i, frame)
             laatste[i] = frame
     for i in eerste:
+        vx, vy = snelheid(per_frame, i, eerste[i], eerste[i] + SNELHEID_FRAMES)
         for frame in range(max(eerste[i] - marge, 0), eerste[i]):
-            uitgebreid[frame].setdefault(i, per_frame[eerste[i]][i])
+            uitgebreid[frame].setdefault(
+                i, _doorloop(per_frame[eerste[i]][i], vx, vy, frame - eerste[i])
+            )
+        vx, vy = snelheid(per_frame, i, laatste[i] - SNELHEID_FRAMES, laatste[i])
         for frame in range(laatste[i] + 1, laatste[i] + marge + 1):
-            uitgebreid[frame].setdefault(i, per_frame[laatste[i]][i])
+            uitgebreid[frame].setdefault(
+                i, _doorloop(per_frame[laatste[i]][i], vx, vy, frame - laatste[i])
+            )
     return dict(uitgebreid)
+
+
+def _doorloop(persoon: Persoon, vx: float, vy: float, frames: int) -> Persoon:
+    """De persoon `frames` frames verderop (negatief = eerder), met een begrensde verplaatsing."""
+    dx, dy = vx * frames, vy * frames
+    grens = MAX_DOORLOOP * persoon.box.hoogte
+    lengte = hypot(dx, dy)
+    schaal = min(1.0, grens / lengte) if lengte else 1.0
+    return persoon.verschuif(dx * schaal, dy * schaal)

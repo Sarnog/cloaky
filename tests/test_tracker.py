@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from cloaky.kern.tracker import HOOG, MAX_GEMIST, Tracker, verbind
+from cloaky.kern.tracker import HOOG, MAX_GEMIST, Tracker, interpoleer, verbind
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
 
@@ -72,3 +72,17 @@ def test_verbind_laat_verre_of_late_sporen_los() -> None:
     per_frame = {0: {1: persoon(0)}, 5: {2: persoon(900)}, 50: {3: persoon(5)}}
     verbonden = verbind(per_frame, max_gat=10, fps=10)
     assert [set(verbonden[f]) for f in (0, 5, 50)] == [{1}, {2}, {3}]
+
+
+def test_interpoleer_maakt_sprong_tussen_detecties_vloeiend() -> None:
+    # Voorspeld (verkeerd) op frame 1 en 2; echte detecties op 0 en 3
+    per_frame = {0: {1: persoon(0)}, 1: {1: persoon(50)}, 2: {1: persoon(60)}, 3: {1: persoon(30)}}
+    glad = interpoleer(per_frame, {1: {0, 3}})
+    assert [glad[f][1].box.x1 for f in range(4)] == [0, 10, 20, 30]
+
+
+def test_verbind_gebruikt_snelheid_voor_snelle_persoon() -> None:
+    # Loopt 20 px per frame; 5 frames later is hij ver weg van waar hij verdween, maar op koers
+    per_frame = {f: {1: persoon(20 * f)} for f in range(5)} | {10: {2: persoon(20 * 10)}}
+    verbonden = verbind(per_frame, max_gat=10, fps=10)
+    assert all(set(personen) == {1} for personen in verbonden.values())

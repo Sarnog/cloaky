@@ -2,9 +2,11 @@
 
 from concurrent.futures import Future
 from itertools import pairwise
+from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
+from pytest import MonkeyPatch
 
 from cloaky.kern import detector
 from cloaky.kern.detector import (
@@ -130,3 +132,12 @@ def test_voorladen_en_analyse_delen_dezelfde_detector() -> None:
     detector.voorlaad()
     # gedeelde_detector wacht op de achtergrondthread (zelfde slot) en laadt niets dubbel
     assert detector.gedeelde_detector(Kwaliteit.SNEL) is detector.gedeelde_detector(Kwaliteit.SNEL)
+
+
+def test_gekozen_opstelling_wordt_onthouden(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    eerste = Detector()
+    bestand = tmp_path / "Cloaky" / "modelcache" / "opstelling.json"
+    assert bestand.exists()
+    # De tweede keer wordt niet opnieuw gemeten: dezelfde meting komt uit het bestand terug
+    assert Detector().tegelduur == eerste.tegelduur
