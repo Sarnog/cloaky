@@ -120,3 +120,23 @@ def test_tijd_lezen() -> None:
     assert _lees_tijd("0:01:05,5") == 65.5
     assert _lees_tijd("12") == 12
     assert _lees_tijd("abc") is None
+
+
+def test_project_opslaan_en_heropenen(qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._laad([(video, video.name)])
+    venster._masker_nieuw(Vorm.RECHTHOEK)
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    project = video.with_suffix(".cloaky")
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(project), ""))
+    venster._bewaar_project()
+    assert project.exists()
+
+    nieuw = Hoofdvenster()
+    qtbot.addWidget(nieuw)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(project), ""))
+    nieuw._open_project()
+    assert nieuw._sessie is not None
+    assert len(nieuw._sessie.maskers) == 1
+    assert nieuw._sessie.maskers[0].sleutels[0] == ((10.0, 10.0), (60.0, 60.0))

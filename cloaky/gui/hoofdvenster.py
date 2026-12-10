@@ -35,6 +35,7 @@ from cloaky.kern.detector import gedeelde_detector, kenteken_detector
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
 from cloaky.kern.masker import Masker, Punt, Vorm
 from cloaky.kern.maskervolgen import volg_masker
+from cloaky.kern.project import EXTENSIE, Project, Werk, bewaar, laad
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
 
 
@@ -212,6 +213,14 @@ class Hoofdvenster(QMainWindow):
             teksten.MENU_OPENEN, QKeySequence.StandardKey.Open, self._open
         )
         bestand.addAction(teksten.MENU_OPENEN_SENSE, self._open_sense)
+        bestand.addSeparator()
+        bestand.addAction(
+            teksten.MENU_PROJECT_OPENEN, QKeySequence("Ctrl+Shift+O"), self._open_project
+        )
+        bestand.addAction(
+            teksten.MENU_PROJECT_OPSLAAN, QKeySequence.StandardKey.Save, self._bewaar_project
+        )
+        bestand.addSeparator()
         bestand.addAction(teksten.MENU_EXPORTEREN, QKeySequence("Ctrl+E"), self._exporteer)
         bestand.addSeparator()
         bestand.addAction(teksten.MENU_AFSLUITEN, self.close)
@@ -287,8 +296,50 @@ class Hoofdvenster(QMainWindow):
             [c.naam for c in cameras],
         )
 
-    def _laad(self, bronnen: list[tuple[Path, str]], namen: list[str] | None = None) -> None:
-        """Opent één of meer bronnen (pad, titel); de eerste wordt getoond."""
+    def _bewaar_project(self) -> None:
+        if not self._sessie:
+            return
+        self._onthoud_keuze()
+        standaard = self._zijpaneel.keuze()
+        pad, _ = QFileDialog.getSaveFileName(
+            self,
+            teksten.KIES_PROJECT_OPSLAAN,
+            str(self._sessie.pad.with_suffix(EXTENSIE) if self._sessie.pad.is_file() else ""),
+            teksten.FILTER_PROJECT,
+        )
+        if not pad:
+            return
+        werken = [
+            Werk(s.pad, s.titel, s.analyse, s.afwijkend, s.maskers, s.wissels, s.namen)
+            for s in self._sessies
+        ]
+        bewaar(Project(werken, self._namen, standaard.standaard, standaard.achtergrond), Path(pad))
+        self.statusBar().showMessage(teksten.KLAAR_PROJECT.format(pad=pad), 8000)
+
+    def _open_project(self) -> None:
+        pad, _ = QFileDialog.getOpenFileName(
+            self, teksten.KIES_PROJECT_OPEN, "", teksten.FILTER_PROJECT
+        )
+        if not pad:
+            return
+        try:
+            project = laad(Path(pad))
+        except ValueError as fout:
+            QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_PROJECT.format(reden=fout))
+            return
+        self._zijpaneel.zet_blur(project.standaard, project.achtergrond)
+        self._laad([(w.pad, w.titel) for w in project.werken], project.camera_namen, project.werken)
+
+    def _laad(
+        self,
+        bronnen: list[tuple[Path, str]],
+        namen: list[str] | None = None,
+        werken: list[Werk] | None = None,
+    ) -> None:
+        """Opent één of meer bronnen (pad, titel); de eerste wordt getoond.
+
+        Met `werken` (uit een project) komen analyse, keuzes en maskers terug.
+        """
         try:
             sessies = [Sessie(pad, open_bron(pad), titel) for pad, titel in bronnen]
         except (av.error.FFmpegError, IndexError, ValueError, OSError) as fout:
@@ -296,16 +347,30 @@ class Hoofdvenster(QMainWindow):
             return
         for oud in self._sessies:
             oud.bron.sluit()
+        for sessie, werk in zip(sessies, werken or [], strict=False):
+            sessie.analyse, sessie.afwijkend, sessie.maskers = (
+                werk.analyse,
+                werk.afwijkend,
+                werk.maskers,
+            )
+            sessie.wissels, sessie.namen = werk.wissels, werk.namen
         self._sessies, self._sessie = sessies, None
         self._namen = namen or []
         self._zijpaneel.zet_cameras(self._namen)
+        for nummer, sessie in enumerate(sessies):
+            if sessie.analyse and self._namen:
+                self._zijpaneel.markeer_camera(nummer, self._namen[nummer], True)
         self._activeer(0)
 
-    def _activeer(self, nummer: int) -> None:
-        """Toont een andere camera; keuze en analyse van de vorige blijven bewaard."""
+    def _onthoud_keuze(self) -> None:
+        """Bewaart de persoonskeuzes uit het zijpaneel in de huidige sessie."""
         if self._sessie and self._sessie.analyse:
             self._sessie.afwijkend = self._zijpaneel.afwijkend()
             self._sessie.namen = self._zijpaneel.namen()
+
+    def _activeer(self, nummer: int) -> None:
+        """Toont een andere camera; keuze en analyse van de vorige blijven bewaard."""
+        self._onthoud_keuze()
         self._sessie = sessie = self._sessies[nummer]
         self._zijpaneel.kies_camera(nummer)
         self.setWindowTitle(f"{sessie.titel} - {teksten.VENSTERTITEL}")

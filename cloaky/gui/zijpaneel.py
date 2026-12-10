@@ -266,6 +266,11 @@ class Zijpaneel(QWidget):
             if (modus := keuze.currentData()) is not None
         }
 
+    def zet_blur(self, standaard: Modus, achtergrond: bool) -> None:
+        """Zet de standaard blurmodus en Omkeren (bij het openen van een project)."""
+        self._standaard.setCurrentIndex(self._standaard.findData(standaard))
+        self._achtergrond.setChecked(achtergrond)
+
     def keuze(self) -> Blurkeuze:
         return Blurkeuze(
             self._standaard.currentData(), self.afwijkend(), self._achtergrond.isChecked()
