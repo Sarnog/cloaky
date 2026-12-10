@@ -9,7 +9,7 @@ from dataclasses import astuple, dataclass
 from itertools import pairwise
 from math import hypot
 
-from cloaky.kern.typen import Box, PersonenPerFrame, Persoon
+from cloaky.kern.typen import Box, PersonenPerFrame, Persoon, is_kenteken
 
 # Vanaf deze zekerheid mag een detectie een nieuwe persoon starten
 HOOG = 0.45
@@ -151,7 +151,8 @@ def verbind(per_frame: PersonenPerFrame, max_gat: int, fps: float) -> PersonenPe
     for a, einde in laatste.items():
         for b, begin in eerste.items():
             gat = begin - einde
-            if a == b or not 0 < gat <= max_gat:
+            # Een kenteken wordt nooit aan een persoon geplakt, of andersom
+            if a == b or not 0 < gat <= max_gat or is_kenteken(a) != is_kenteken(b):
                 continue
             p, q = per_frame[einde][a], per_frame[begin][b]
             groot, klein = max(p.box.maat, q.box.maat), min(p.box.maat, q.box.maat)
