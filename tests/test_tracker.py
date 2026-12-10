@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from cloaky.kern.tracker import HOOG, MAX_GEMIST, Tracker
+from cloaky.kern.tracker import HOOG, MAX_GEMIST, Tracker, verbind
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
 
@@ -57,3 +57,18 @@ def test_bevestigd_alleen_bij_herhaling_of_hoge_zekerheid() -> None:
     assert tracker.bevestigd() == {2}
     tracker.bijwerken(1, [persoon(2, HOOG + 0.05)])
     assert tracker.bevestigd() == {1, 2}
+
+
+def test_verbind_plakt_sporen_en_interpoleert_het_gat() -> None:
+    per_frame = {0: {1: persoon(0)}, 1: {1: persoon(10)}, 6: {2: persoon(60)}, 7: {2: persoon(70)}}
+    verbonden = verbind(per_frame, max_gat=10, fps=10)
+    # Het tweede spoor krijgt het id van het eerste en het gat is gevuld
+    assert all(set(personen) == {1} for personen in verbonden.values())
+    assert sorted(verbonden) == list(range(8))
+    assert verbonden[3][1].box.x1 == 30
+
+
+def test_verbind_laat_verre_of_late_sporen_los() -> None:
+    per_frame = {0: {1: persoon(0)}, 5: {2: persoon(900)}, 50: {3: persoon(5)}}
+    verbonden = verbind(per_frame, max_gat=10, fps=10)
+    assert [set(verbonden[f]) for f in (0, 5, 50)] == [{1}, {2}, {3}]

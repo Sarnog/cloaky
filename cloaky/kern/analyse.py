@@ -10,12 +10,14 @@ from pathlib import Path
 from cloaky.kern.beweging import Beweging
 from cloaky.kern.detector import Detector, Gemengd
 from cloaky.kern.sense import open_bron
-from cloaky.kern.tracker import Tracker
+from cloaky.kern.tracker import Tracker, verbind
 from cloaky.kern.typen import PersonenPerFrame, Persoon
 
 # Een persoon wordt zoveel seconden vóór en na zijn eerste en laatste detectie al geblurd,
 # zodat een gemiste detectie aan de rand van een track niet tot herkenbaar beeld leidt
 TIJDSMARGE_S = 1.0
+# Sporen die binnen zoveel seconden na elkaar beginnen en eindigen worden als één persoon gezien
+MAX_GAT_S = 2.0
 
 # Bij automatische keuze wordt er minstens om de zoveel frames gedetecteerd
 MAX_INTERVAL = 6
@@ -114,9 +116,12 @@ def analyseer(
             if not rond_af():
                 return None
         marge = round(TIJDSMARGE_S * bron.fps)
+        max_gat = round(MAX_GAT_S * bron.fps)
+        fps = bron.fps
     # Ruis (eenmalige twijfelgevallen) verdwijnt: alleen bevestigde personen blijven over
     bevestigd = tracker.bevestigd()
     per_frame = {f: {i: p for i, p in ps.items() if i in bevestigd} for f, ps in per_frame.items()}
+    per_frame = verbind(per_frame, max_gat, fps)
     return Analyse(_verleng(per_frame, marge), detector.apparaat)
 
 

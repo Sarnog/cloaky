@@ -5,10 +5,10 @@ persoon starten; onzekere detecties dienen alleen om een bestaande persoon vast 
 die achter een auto langs loopt en het model even twijfelt.
 """
 
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from math import hypot
 
-from cloaky.kern.typen import Box, Persoon
+from cloaky.kern.typen import Box, PersonenPerFrame, Persoon
 
 # Vanaf deze zekerheid mag een detectie een nieuwe persoon starten
 HOOG = 0.45
@@ -23,6 +23,9 @@ GLADDING = 0.5
 # Een persoon telt pas echt mee als hij zo vaak gedetecteerd is, of één keer heel zeker
 MIN_TREFFERS = 2
 ZEKER = 0.6
+# Een persoon die zo lang uit beeld of niet gedetecteerd was, kan dezelfde zijn; per seconde gat
+# mag de plek zoveel hoogtes verder liggen (bovenop MAX_AFSTAND)
+EXTRA_AFSTAND_PER_S = 0.8
 
 
 @dataclass(slots=True)
@@ -121,3 +124,61 @@ def _koppel(voorspeld: dict[int, Persoon], detecties: list[Persoon]) -> dict[int
             gekoppeld[i] = detecties[k]
             gebruikt.add(k)
     return gekoppeld
+
+
+def verbind(per_frame: PersonenPerFrame, max_gat: int, fps: float) -> PersonenPerFrame:
+    """Plakt sporen aan elkaar die bij dezelfde persoon horen en vult het gat daartussen.
+
+    Een persoon die achter een auto of boom langs liep, kreeg daardoor een nieuw id. Als een spoor
+    binnen `max_gat` frames na het einde van een ander begint, op een plek die erbij past, zijn het
+    dezelfde: ze delen één id en de tussenliggende frames worden geïnterpoleerd, zodat de blur
+    doorloopt en één keuze in de lijst volstaat.
+    """
+    eerste: dict[int, int] = {}
+    laatste: dict[int, int] = {}
+    for frame, personen in sorted(per_frame.items()):
+        for i in personen:
+            eerste.setdefault(i, frame)
+            laatste[i] = frame
+    paren = []
+    for a, einde in laatste.items():
+        for b, begin in eerste.items():
+            gat = begin - einde
+            if a == b or not 0 < gat <= max_gat:
+                continue
+            p, q = per_frame[einde][a], per_frame[begin][b]
+            groot, klein = max(p.box.hoogte, q.box.hoogte), min(p.box.hoogte, q.box.hoogte)
+            (xa, ya), (xb, yb) = p.box.midden, q.box.midden
+            afstand = hypot(xa - xb, ya - yb) / groot if klein > 0 else None
+            toegestaan = MAX_AFSTAND + EXTRA_AFSTAND_PER_S * gat / fps
+            if afstand is not None and groot / klein <= MAX_VERSCHIL and afstand <= toegestaan:
+                paren.append((afstand, a, b))
+    opvolger: dict[int, int] = {}
+    voorganger: dict[int, int] = {}
+    for _, a, b in sorted(paren):
+        if a not in opvolger and b not in voorganger:
+            opvolger[a], voorganger[b] = b, a
+    verbonden: PersonenPerFrame = {f: dict(p) for f, p in per_frame.items()}
+    for a, b in opvolger.items():
+        van, naar = per_frame[laatste[a]][a], per_frame[eerste[b]][b]
+        gat = eerste[b] - laatste[a]
+        for stap in range(1, gat):
+            verbonden.setdefault(laatste[a] + stap, {})[b] = _tussen(van, naar, stap / gat)
+    # Elke keten krijgt het id van zijn eerste schakel
+    for b in voorganger:
+        wortel = b
+        while wortel in voorganger:
+            wortel = voorganger[wortel]
+        for personen in verbonden.values():
+            if b in personen:
+                personen[wortel] = personen.pop(b)
+    return verbonden
+
+
+def _tussen(van: Persoon, naar: Persoon, t: float) -> Persoon:
+    """Lineair tussen twee personen in (t = 0 is `van`, t = 1 is `naar`)."""
+    a, b = van.box, naar.box
+    box = Box(*(x + t * (y - x) for x, y in zip(astuple(a), astuple(b), strict=True)))
+    return Persoon(
+        box, van.punten + t * (naar.punten - van.punten), min(van.zekerheid, naar.zekerheid)
+    )

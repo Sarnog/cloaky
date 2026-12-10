@@ -10,7 +10,7 @@ from cloaky.kern.typen import Box
 # (pixelfluctuatie) weg te middelen
 ANALYSE_BREEDTE = 320
 # Een bewegend vlek moet minstens zoveel pixels (in het verkleinde beeld) groot zijn
-MIN_OPPERVLAK = 6
+MIN_OPPERVLAK = 3
 # Marge rondom een bewegend vlek, als fractie van zijn afmetingen
 MARGE = 0.5
 
