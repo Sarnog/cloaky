@@ -2,10 +2,12 @@
 
 import queue
 import threading
+from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
+from typing import Self
 
 import av
 import numpy as np
@@ -16,40 +18,26 @@ Beeld = npt.NDArray[np.uint8]
 VOORUIT = 6
 
 
-class Videobron:
-    """Eén geopend videobestand; frames zijn BGR-arrays genummerd vanaf 0 (constante fps)."""
+class Bron(ABC):
+    """Een videobron met constante fps; frames zijn BGR-arrays genummerd vanaf 0."""
 
-    def __init__(self, pad: Path) -> None:
-        self._container = av.open(str(pad))
-        self._stroom = self._container.streams.video[0]
-        # Meerdere threads in de decoder: scheelt veel bij grote opnamen
-        self._stroom.thread_type = "AUTO"
-        self.fps = float(self._stroom.average_rate or Fraction(25))
-        self.breedte = self._stroom.codec_context.width
-        self.hoogte = self._stroom.codec_context.height
-        lengte = float(self._container.duration or 0) / av.time_base
-        self.aantal = self._stroom.frames or round(lengte * self.fps)
+    fps: float
+    breedte: int
+    hoogte: int
+    aantal: int
 
-    def __enter__(self) -> "Videobron":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:
         self.sluit()
 
-    def sluit(self) -> None:
-        self._container.close()
+    @abstractmethod
+    def sluit(self) -> None: ...
 
+    @abstractmethod
     def frames(self, start: int = 0) -> Iterator[tuple[int, Beeld]]:
         """Levert (nummer, beeld) vanaf frame `start`; springt eerst naar de keyframe ervoor."""
-        # Altijd zoeken, ook naar het begin: anders gaat het decoderen verder waar een eerdere
-        # aanroep gebleven was en "terug naar het begin" levert het verkeerde frame
-        self._container.seek(round(start / self.fps / self._stroom.time_base), stream=self._stroom)
-        nummer: int | None = None
-        for frame in self._container.decode(self._stroom):
-            # Na een sprong bepaalt de tijdstempel waar we zijn; daarna tellen we gewoon door
-            nummer = round((frame.time or 0) * self.fps) if nummer is None else nummer + 1
-            if nummer >= start:
-                yield nummer, np.asarray(frame.to_ndarray(format="bgr24"), np.uint8)
 
     @contextmanager
     def vooruit(self, start: int = 0) -> Iterator[Iterator[tuple[int, Beeld]]]:
@@ -98,3 +86,33 @@ class Videobron:
     def frame(self, nummer: int) -> Beeld | None:
         """Eén los frame, of None als het buiten de video valt."""
         return next((beeld for _, beeld in self.frames(nummer)), None)
+
+
+class Videobron(Bron):
+    """Eén geopend videobestand (MP4, AVI, ...)."""
+
+    def __init__(self, pad: Path) -> None:
+        self._container = av.open(str(pad))
+        self._stroom = self._container.streams.video[0]
+        # Meerdere threads in de decoder: scheelt veel bij grote opnamen
+        self._stroom.thread_type = "AUTO"
+        self.fps = float(self._stroom.average_rate or Fraction(25))
+        self.breedte = self._stroom.codec_context.width
+        self.hoogte = self._stroom.codec_context.height
+        lengte = float(self._container.duration or 0) / av.time_base
+        self.aantal = self._stroom.frames or round(lengte * self.fps)
+
+    def sluit(self) -> None:
+        self._container.close()
+
+    def frames(self, start: int = 0) -> Iterator[tuple[int, Beeld]]:
+        """Levert (nummer, beeld) vanaf frame `start`; springt eerst naar de keyframe ervoor."""
+        # Altijd zoeken, ook naar het begin: anders gaat het decoderen verder waar een eerdere
+        # aanroep gebleven was en "terug naar het begin" levert het verkeerde frame
+        self._container.seek(round(start / self.fps / self._stroom.time_base), stream=self._stroom)
+        nummer: int | None = None
+        for frame in self._container.decode(self._stroom):
+            # Na een sprong bepaalt de tijdstempel waar we zijn; daarna tellen we gewoon door
+            nummer = round((frame.time or 0) * self.fps) if nummer is None else nummer + 1
+            if nummer >= start:
+                yield nummer, np.asarray(frame.to_ndarray(format="bgr24"), np.uint8)

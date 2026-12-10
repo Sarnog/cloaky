@@ -18,10 +18,16 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 
 ## Gebruik
 
-1. *Bestand > Video openen* (MP4, M4V, MKV, AVI, MOV).
-2. *Video analyseren*: Cloaky vindt de personen en volgt ze.
+1. *Bestand > Video openen* (MP4, M4V, MKV, AVI, MOV), of *Bestand > Sense-export openen* (zie hieronder).
+2. Kies het *Detectiemodel* (Snel, Gemengd of Nauwkeurig) en *Video analyseren*: Cloaky vindt de personen en volgt ze. *Gemengd* gebruikt het kleine model overal en het grote model waar beweging of een persoon is.
 3. Vink aan wie geblurd wordt (of klik de persoon in het beeld) en kies *Gezichten* of *Hele personen*. Alles staat standaard aan.
 4. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
+
+### Sense-exports (TKH/VDG)
+
+Kies bij *Sense-export openen* de **hele exportmap** (de map met `Program` en `Data`). Heeft de export meer camera's, dan kies je er één. De beelden van een camera staan in `Data\Export_…\Store\DivaStore_NNN\<datum>\DVR….Video.data`; Cloaky leest alle fragmenten van die camera achter elkaar.
+
+Het resultaat is weer een complete Sense-export (nieuwe map `…_geblurd`, met de meegeleverde SensePlayer) waarin de beelden van die camera zijn vervangen door geblurde beelden in hetzelfde formaat, met dezelfde tijdstempels. Andere camera's worden ongewijzigd meegekopieerd: open de nieuwe export opnieuw om ook die te blurren. Pauzes in de opname (tijdsprongen) blijven in de uitvoer bestaan, maar tellen in het voorbeeld niet mee.
 
 ## Geplande functies
 

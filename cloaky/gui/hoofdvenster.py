@@ -10,6 +10,7 @@ from PySide6.QtGui import QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -27,9 +28,10 @@ from cloaky.gui.werker import Werker
 from cloaky.gui.zijpaneel import Zijpaneel
 from cloaky.kern.analyse import Analyse, Voortgang, analyseer
 from cloaky.kern.blur import blur_frame
-from cloaky.kern.bron import Beeld, Videobron
+from cloaky.kern.bron import Beeld, Bron
 from cloaky.kern.detector import gedeelde_detector
 from cloaky.kern.export import exporteer
+from cloaky.kern.sense import camera_naam, export_wortel, open_bron, vind_cameras
 
 
 def _tijd(seconden: float) -> str:
@@ -46,7 +48,7 @@ class Hoofdvenster(QMainWindow):
         self.setWindowTitle(teksten.VENSTERTITEL)
         self.resize(1280, 800)
         self._pad: Path | None = None
-        self._bron: Videobron | None = None
+        self._bron: Bron | None = None
         self._analyse: Analyse | None = None
         # Lopende frames-generator van de afspeler en het getoonde (ongeblurde) frame
         self._stroom: Iterator[tuple[int, Beeld]] | None = None
@@ -110,6 +112,7 @@ class Hoofdvenster(QMainWindow):
         self._actie_openen = bestand.addAction(
             teksten.MENU_OPENEN, QKeySequence.StandardKey.Open, self._open
         )
+        bestand.addAction(teksten.MENU_OPENEN_SENSE, self._open_sense)
         bestand.addAction(teksten.MENU_EXPORTEREN, QKeySequence("Ctrl+E"), self._exporteer)
         bestand.addSeparator()
         bestand.addAction(teksten.MENU_AFSLUITEN, self.close)
@@ -125,17 +128,43 @@ class Hoofdvenster(QMainWindow):
             str(self._pad.parent if self._pad else ""),
             teksten.FILTER_VIDEO,
         )
-        if not pad:
+        if pad:
+            self._laad(Path(pad), Path(pad).name)
+
+    def _open_sense(self) -> None:
+        """Opent één camera uit een Sense-export (de hele map met Program en Data kiezen)."""
+        map = QFileDialog.getExistingDirectory(self, teksten.KIES_SENSE)
+        if not map:
             return
+        cameras = vind_cameras(Path(map))
+        if not cameras:
+            QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_GEEN_SENSE)
+            return
+        keuzes = {
+            teksten.CAMERA_REGEL.format(naam=c.naam, fragmenten=len(c.fragmenten)): c
+            for c in cameras
+        }
+        gekozen, akkoord = (
+            QInputDialog.getItem(
+                self, teksten.KIES_CAMERA, teksten.KIES_CAMERA_TEKST, list(keuzes), 0, False
+            )
+            if len(cameras) > 1
+            else (next(iter(keuzes)), True)
+        )
+        if akkoord:
+            camera = keuzes[gekozen]
+            self._laad(camera.map, f"{export_wortel(camera.map).name} · {camera.naam}")
+
+    def _laad(self, pad: Path, titel: str) -> None:
         try:
-            bron = Videobron(Path(pad))
-        except (av.error.FFmpegError, IndexError) as fout:
+            bron = open_bron(pad)
+        except (av.error.FFmpegError, IndexError, ValueError, OSError) as fout:
             QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_OPENEN.format(reden=fout))
             return
         if self._bron:
             self._bron.sluit()
-        self._pad, self._bron, self._analyse = Path(pad), bron, None
-        self.setWindowTitle(f"{self._pad.name} - {teksten.VENSTERTITEL}")
+        self._pad, self._bron, self._analyse = pad, bron, None
+        self.setWindowTitle(f"{titel} - {teksten.VENSTERTITEL}")
         self._zijpaneel.leeg()
         self._schuif.blockSignals(True)
         self._schuif.setRange(0, max(bron.aantal - 1, 0))
@@ -232,10 +261,13 @@ class Hoofdvenster(QMainWindow):
     def _exporteer(self) -> None:
         if self._pad is None or self._analyse is None:
             return
-        standaard = self._pad.with_name(self._pad.stem + teksten.EXPORT_SUFFIX + ".mp4")
-        doel, _ = QFileDialog.getSaveFileName(
-            self, teksten.KIES_EXPORT, str(standaard), teksten.FILTER_EXPORT
-        )
+        if self._pad.is_dir():
+            doel = self._kies_sense_doel(self._pad)
+        else:
+            standaard = self._pad.with_name(self._pad.stem + teksten.EXPORT_SUFFIX + ".mp4")
+            doel, _ = QFileDialog.getSaveFileName(
+                self, teksten.KIES_EXPORT, str(standaard), teksten.FILTER_EXPORT
+            )
         if not doel:
             return
         pad, analyse = self._pad, self._analyse
@@ -247,6 +279,17 @@ class Hoofdvenster(QMainWindow):
                 teksten.KLAAR_EXPORT.format(pad=doel, encoder=encoder, fps=self._snelheid), 15000
             ),
         )
+
+    def _kies_sense_doel(self, camera_map: Path) -> str:
+        """Vraagt waar de nieuwe export komt; geeft de nieuwe map terug ('' bij annuleren)."""
+        wortel = export_wortel(camera_map)
+        QMessageBox.information(
+            self,
+            teksten.KIES_EXPORT_MAP,
+            teksten.INFO_SENSE_EXPORT.format(naam=camera_naam(camera_map)),
+        )
+        map = QFileDialog.getExistingDirectory(self, teksten.KIES_EXPORT_MAP, str(wortel.parent))
+        return str(Path(map) / (wortel.name + teksten.EXPORT_SENSE_SUFFIX)) if map else ""
 
     def _taak(
         self,
