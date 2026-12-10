@@ -33,6 +33,10 @@ class Videoweergave(QWidget):
     geklikt = Signal(float, float)
     # Een voltooide tekening: de vorm en de hoekpunten in pixels van het frame
     getekend = Signal(Vorm, tuple)
+    # Het gekozen masker is met de muis verplaatst: de nieuwe hoekpunten in pixels van het frame
+    verplaatst = Signal(tuple)
+    # Het gekozen masker is met de muis verplaatst: de nieuwe hoekpunten in pixels van het frame
+    verplaatst = Signal(tuple)
 
     def __init__(self) -> None:
         super().__init__()
@@ -53,6 +57,10 @@ class Videoweergave(QWidget):
         self._tekenvorm: Vorm | None = None
         self._tekenpunten: list[Punt] = []
         self._muis: Punt | None = None
+        # Slepen van het gekozen masker: waar de muis begon en welk masker (index in _maskers)
+        self._sleep_vanaf: Punt | None = None
+        self._sleep_index = 0
+        self._sleep_oorspronkelijk: tuple[Punt, ...] = ()
 
     def toon(
         self, beeld: Beeld, kaders: list[tuple[Box, bool, str]], maskers: list[Maskerweergave]
@@ -189,16 +197,36 @@ class Videoweergave(QWidget):
             return
         punt = self._naar_beeld(event.position())
         if self._tekenvorm is None:
-            self.geklikt.emit(*punt)
+            # Een klik in het gekozen masker pakt het vast om te verplaatsen
+            if (index := self._gekozen_masker_op(punt)) is not None:
+                self._sleep_vanaf, self._sleep_index = punt, index
+                self._sleep_oorspronkelijk = self._maskers[index][1]
+            else:
+                self.geklikt.emit(*punt)
         elif self._tekenvorm is Vorm.VEELHOEK:
             self._tekenpunten.append(punt)
             self.update()
         else:
             self._tekenpunten = [punt]
 
+    def _gekozen_masker_op(self, punt: Punt) -> int | None:
+        """Index van het gekozen masker als `punt` binnen zijn omlijnende rechthoek ligt."""
+        for index, (_, punten, _, gekozen) in enumerate(self._maskers):
+            xs, ys = [p[0] for p in punten], [p[1] for p in punten]
+            if gekozen and min(xs) <= punt[0] <= max(xs) and min(ys) <= punt[1] <= max(ys):
+                return index
+        return None
+
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._pan_vanaf is not None:
             self._pan = event.position() - self._pan_vanaf
+            self.update()
+        elif self._sleep_vanaf is not None:
+            x, y = self._naar_beeld(event.position())
+            dx, dy = x - self._sleep_vanaf[0], y - self._sleep_vanaf[1]
+            vorm, _, blurren, gekozen = self._maskers[self._sleep_index]
+            verschoven = tuple((px + dx, py + dy) for px, py in self._sleep_oorspronkelijk)
+            self._maskers[self._sleep_index] = (vorm, verschoven, blurren, gekozen)
             self.update()
         elif self._tekenvorm is not None and self._beeld is not None:
             self._muis = self._naar_beeld(event.position())
@@ -206,6 +234,11 @@ class Videoweergave(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self._pan_vanaf = None
+        if self._sleep_vanaf is not None:
+            self._sleep_vanaf = None
+            nieuw = self._maskers[self._sleep_index][1]
+            if nieuw != self._sleep_oorspronkelijk:
+                self.verplaatst.emit(nieuw)
         if (
             self._tekenvorm in (Vorm.ELLIPS, Vorm.RECHTHOEK)
             and self._tekenpunten

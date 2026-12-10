@@ -23,6 +23,7 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 3. Kies onder *Blurren* wat er standaard met iedereen gebeurt (hele personen, alleen gezichten of niet blurren). Per persoon kun je daarvan afwijken in de lijst, of door de persoon in het beeld te klikken (wisselt door de modi). Met *Omkeren* wordt ook de achtergrond geblurd: zet dan de personen die zichtbaar moeten blijven op *Niet blurren*.
 4. Mist het model iets (bv. iemand ver weg)? Teken een **masker**: *Nieuw masker* (ellips, rechthoek of veelhoek) en sleep of klik in het beeld. Ga naar een ander frame en kies *Sleutelframe hier* om de vorm opnieuw te tekenen: ertussen schuift het masker mee. *Begint hier* en *Eindigt hier* begrenzen het masker. Scrollen zoomt in het beeld, de rechter muisknop verschuift het (menu *Beeld*: Ctrl+= , Ctrl+- en Ctrl+0).
 Wil je een automatisch gevonden persoon in een stuk van de video juist niet blurren? Kies hem in de lijst en klik op een frame *Blur hier aan/uit*; op een later frame weer om de blur te hervatten.
+5. Onder het beeld zit de afspeelbalk: begin/einde, 10 seconden en 1 frame terug of vooruit (ook met pijltoetsen, Shift+pijl, Home en End), afspeelsnelheid van 0,1x tot 8x (toetsen [ en ]), herhalen en *Afspelen > Ga naar tijd/frame* (Ctrl+G). Het gekozen masker verplaats je door het in het beeld te slepen (dat maakt een sleutelframe op dat frame). Het geluid van een video gaat ongewijzigd mee in de export.
 5. Kentekens worden mee gezocht (uit te zetten met *Kentekens detecteren en blurren*) en staan in de lijst als *Kenteken N*; je kunt ze een naam geven of uitzetten zoals een persoon.
 6. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
 
@@ -35,7 +36,6 @@ Bij *Exporteren* worden alle geanalyseerde camera's in één keer geblurd; de ui
 ## Geplande functies
 
 - Bronnen: MP4, MKV, AVI, MOV en Sense-exports (TKH), tot 8K.
-- Geluid meenemen in de export.
 - Draait op een Intel Core i5 (12e generatie) met geïntegreerde GPU via OpenVINO.
 
 ## Ontwikkelen

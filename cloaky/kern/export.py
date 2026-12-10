@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import NamedTuple, cast
 
 import av
+from av.audio.stream import AudioStream
 from av.video.codeccontext import VideoCodecContext
 from av.video.frame import PictureType
 from av.video.stream import VideoStream
@@ -61,6 +62,7 @@ def exporteer(
         breedte, hoogte = bron.breedte // 2 * 2, bron.hoogte // 2 * 2
         rate = Fraction(bron.fps).limit_denominator(1000)
         uit, stroom, encoder = _open_uitvoer(pad_uit, breedte, hoogte, rate)
+        geluid = _geluidsstroom(pad_in, uit)
         afgebroken = False
         try:
             for teller, (nummer, beeld) in enumerate(frames):
@@ -76,12 +78,36 @@ def exporteer(
             if not afgebroken:
                 # Leegmaken van de encoder: de laatste frames zitten nog in de wachtrij
                 uit.mux(stroom.encode())
+                if geluid:
+                    _kopieer_geluid(pad_in, uit, geluid)
         finally:
             uit.close()
     if afgebroken:
         pad_uit.unlink()
         return None
     return encoder
+
+
+def _geluidsstroom(pad_in: Path, uit: av.container.OutputContainer) -> AudioStream | None:
+    """Een geluidsstroom in de uitvoer naar het voorbeeld van de bron, of None zonder geluid
+    (of als de uitvoer die codec niet aankan: dan gaat de video toch zonder geluid door)."""
+    with av.open(str(pad_in)) as bron:
+        if not bron.streams.audio:
+            return None
+        try:
+            return uit.add_stream_from_template(bron.streams.audio[0])
+        except (av.error.FFmpegError, ValueError):
+            return None
+
+
+def _kopieer_geluid(pad_in: Path, uit: av.container.OutputContainer, stroom: AudioStream) -> None:
+    """Zet het geluid ongewijzigd (zonder opnieuw te coderen) over: de pakketten van de bron."""
+    with av.open(str(pad_in)) as bron:
+        for pakket in bron.demux(bron.streams.audio[0]):
+            # Het laatste, lege pakket van de demuxer heeft geen tijdstempel
+            if pakket.dts is not None:
+                pakket.stream = stroom
+                uit.mux(pakket)
 
 
 def _open_uitvoer(

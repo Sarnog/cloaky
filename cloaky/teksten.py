@@ -171,4 +171,7 @@ MENU_BEELD = "&Beeld"
 MENU_INZOOMEN = "Inzoomen"
 MENU_UITZOOMEN = "Uitzoomen"
 MENU_ZOOM_HERSTEL = "Zoom herstellen"
-TIP_ZOOM = "Scrollen zoomt, rechter muisknop of middelste knop verschuift het beeld."
+TIP_ZOOM = (
+    "Scrollen zoomt, rechter muisknop of middelste knop verschuift het beeld. "
+    "Het gekozen masker sleep je met de linker muisknop."
+)

@@ -138,6 +138,10 @@ class Hoofdvenster(QMainWindow):
         self._annuleer.clicked.connect(lambda: self._werker and self._werker.requestInterruption())
         self._weergave.geklikt.connect(self._klik)
         self._weergave.getekend.connect(self._getekend)
+        # Verplaatsen is een nieuw sleutelframe op dit frame, net als opnieuw tekenen
+        self._weergave.verplaatst.connect(
+            lambda punten: self._wijzig_masker(lambda m: m.met_sleutel(self._nummer, punten))
+        )
         paneel = self._zijpaneel
         paneel.masker_nieuw.connect(self._masker_nieuw)
         paneel.masker_sleutel.connect(self._masker_sleutel)
