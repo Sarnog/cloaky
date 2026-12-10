@@ -137,7 +137,7 @@ def test_voorladen_en_analyse_delen_dezelfde_detector() -> None:
 def test_gekozen_opstelling_wordt_onthouden(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     eerste = Detector()
-    bestand = tmp_path / "Cloaky" / "modelcache" / "opstelling.json"
+    bestand = tmp_path / "Cloaky" / "opstelling.json"
     assert bestand.exists()
     # De tweede keer wordt niet opnieuw gemeten: dezelfde meting komt uit het bestand terug
     assert Detector().tegelduur == eerste.tegelduur

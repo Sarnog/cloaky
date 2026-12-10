@@ -280,8 +280,10 @@ def _beste_opstelling(
     elke pc zonder aannames en valt het terug op de CPU. De meting kost seconden, dus het
     resultaat gaat naar de cachemap: de volgende start slaat het meten over.
     """
-    bestand = _cachemap() / "opstelling.json"
-    sleutel = f"{naam}|" + "|".join(
+    # Naast (niet in) de modelcache van OpenVINO, die geen vreemde bestanden verwacht
+    bestand = _cachemap().parent / "opstelling.json"
+    # Een nieuwe OpenVINO-versie kan de snelheid veranderen: dan opnieuw meten
+    sleutel = f"{naam}|{ov.get_version()}|" + "|".join(
         f"{a}:{core.get_property(a, 'FULL_DEVICE_NAME')}" for a in core.available_devices
     )
     bekend: dict[str, list[object]] = {}
@@ -289,14 +291,16 @@ def _beste_opstelling(
         bekend = json.loads(bestand.read_text())
     opstellingen = _opstellingen(core)
     kandidaten = []
+    fout: RuntimeError | None = None
     for apparaten, apparaat, opties in opstellingen:
         onthouden = bekend.get(sleutel)
         if onthouden and onthouden[0] != apparaat:
             continue
         try:
             wachtrij = ov.AsyncInferQueue(core.compile_model(model, apparaat, opties))
-        except RuntimeError:
+        except RuntimeError as uitzondering:
             # Defecte of ontbrekende driver: deze opstelling valt af
+            fout = uitzondering
             continue
         if onthouden:
             return float(onthouden[1]), apparaten, wachtrij  # type: ignore[arg-type]
@@ -306,7 +310,7 @@ def _beste_opstelling(
             # De onthouden opstelling werkt niet meer (nieuwe driver?): opnieuw meten
             bestand.unlink(missing_ok=True)
             return _beste_opstelling(core, model, naam)
-        raise RuntimeError(teksten.FOUT_GEEN_CPU)
+        raise RuntimeError(teksten.FOUT_GEEN_CPU) from fout
     duur, apparaten, apparaat, wachtrij = min(kandidaten, key=lambda k: k[0])
     bekend[sleutel] = [apparaat, duur]
     with suppress(OSError):
