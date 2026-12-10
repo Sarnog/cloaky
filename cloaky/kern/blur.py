@@ -69,11 +69,15 @@ def blur_frame(beeld: Beeld, personen: Mapping[int, Persoon], keuze: Blurkeuze) 
     hoogte, breedte = beeld.shape[:2]
     if keuze.achtergrond:
         _pixeleer(resultaat, beeld, Box(0, 0, breedte, hoogte), BLOKKEN_ACHTERGROND, False)
+    # Eerst alle vrijstellingen, dan alle blur: bij overlappende personen wint altijd de blur,
+    # onafhankelijk van de volgorde
+    if keuze.achtergrond:
+        for i, persoon in personen.items():
+            if keuze.modus(i) is not Modus.PERSOON:
+                x1, y1, x2, y2 = _rechthoek(persoon.box, breedte, hoogte)
+                resultaat[y1:y2, x1:x2] = beeld[y1:y2, x1:x2]
     for i, persoon in personen.items():
         modus = keuze.modus(i)
-        if keuze.achtergrond and modus is not Modus.PERSOON:
-            x1, y1, x2, y2 = _rechthoek(persoon.box, breedte, hoogte)
-            resultaat[y1:y2, x1:x2] = beeld[y1:y2, x1:x2]
         if modus is Modus.PERSOON:
             _pixeleer(resultaat, beeld, persoon.box, BLOKKEN, False)
         elif modus is Modus.GEZICHT:

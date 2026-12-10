@@ -50,3 +50,15 @@ def test_achtergrond_blurt_alles_behalve_vrijgestelde_personen() -> None:
     assert not np.array_equal(uit[:, 250:], beeld[:, 250:])
     assert np.array_equal(uit[60:140, 110:150], beeld[60:140, 110:150])
     assert not np.array_equal(uit[60:140, 30:70], beeld[60:140, 30:70])
+
+
+def test_blur_wint_van_vrijstelling_bij_overlap_in_elke_volgorde() -> None:
+    beeld, persoon = _beeld_en_persoon()
+    keuze = Blurkeuze(Modus.PERSOON, {1: Modus.GEEN}, achtergrond=True)
+    # Persoon 2 staat deels over persoon 1 heen; de uitkomst hangt niet van de volgorde af
+    een, twee = persoon, persoon.verschuif(30, 0)
+    voor = blur_frame(beeld, {1: een, 2: twee}, keuze)
+    achter = blur_frame(beeld, {2: twee, 1: een}, keuze)
+    assert np.array_equal(voor, achter)
+    # Het stuk van persoon 2 dat over persoon 1 valt is geblurd
+    assert not np.array_equal(voor[60:140, 150:170], beeld[60:140, 150:170])
