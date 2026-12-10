@@ -24,6 +24,10 @@ from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 # Het snelle (n) en het nauwkeurige (s) model; s is ruim twee keer trager maar vindt meer personen
 MODEL_SNEL = "yolo26n-pose.xml"
 MODEL_NAUWKEURIG = "yolo26s-pose.xml"
+# Kentekenmodel (YOLOv9-t, MIT, open-image-models): per kenteken een box, geen lichaamspunten
+MODEL_KENTEKEN = "kentekens-yolo9-t-640.xml"
+# Kentekens onder deze zekerheid van het model worden niet bekeken
+MIN_KENTEKEN = 0.3
 # Het model is op 640x640 geëxporteerd; andere formaten krijgen grijze randen (letterbox)
 INVOER = 640
 GRIJS = 114
@@ -49,6 +53,10 @@ APPARATEN = ("GPU", "CPU")
 TEGELS_METING = 6
 # Meer fijne tegels per beeld dan dit kost meer dan het oplevert; de rest wacht op de volgende ronde
 MAX_FIJN = 3
+# Kentekens zijn klein: tegels op de eigen modelmaat (geen verkleining), en omdat het model
+# licht is hoeven er niet meer dan twee per beeld
+MATEN_KENTEKEN = (640,)
+MAX_FIJN_KENTEKEN = 2
 
 
 class Detector:
@@ -58,8 +66,15 @@ class Detector:
         # keer starten gaat veel sneller. Het bevat alleen model-code, nooit beeld.
         core.set_property({"CACHE_DIR": str(_cachemap())})
         naam_model = model
+        # Het kentekenmodel heeft een eigen uitvoer en tegelmaat, en draait alleen op de CPU
+        # (dynamische uitvoer is op de iGPU onbetrouwbaar); het gewicht is toch laag
+        self._kenteken = model == MODEL_KENTEKEN
+        self._maten = MATEN_KENTEKEN if self._kenteken else MATEN
+        self._max_fijn = MAX_FIJN_KENTEKEN if self._kenteken else MAX_FIJN
         model = core.read_model(str(files("cloaky.modellen").joinpath(model)))
-        duur, apparaten, self._wachtrij = _beste_opstelling(core, model, naam_model)
+        duur, apparaten, self._wachtrij = _beste_opstelling(
+            core, model, naam_model, ("CPU",) if self._kenteken else APPARATEN
+        )
         self._wachtrij.set_callback(_klaar)
         # Doorvoer per tegel, voor het kiezen van een detectie-interval
         self.tegelduur = duur
@@ -85,7 +100,7 @@ class Detector:
         deze aanroep mee.
         """
         hoogte, breedte = beeld.shape[:2]
-        tegels = list(_tegels(beeld, gebieden, heel_beeld))
+        tegels = list(_tegels(beeld, gebieden, heel_beeld, self._maten, self._max_fijn))
         self.laatste_tegels = len(tegels)
         # Alleen de indeling per tegel blijft bewaard; de invoer wordt pas vlak voor gebruik gemaakt
         indeling: list[tuple[float, int, int]] = []
@@ -107,7 +122,8 @@ class Detector:
                 for index, (x, y, tegel) in enumerate(tegels):
                     schaal, dx, dy = indeling[index]
                     tb, th = tegel.shape[1], tegel.shape[0]
-                    for persoon in _personen(uitvoer[index], schaal, dx, dy, tb, th):
+                    decodeer = _kentekens if self._kenteken else _personen
+                    for persoon in decodeer(uitvoer[index], schaal, dx, dy, tb, th):
                         persoon = persoon.verschuif(x, y)
                         if not _afgesneden(persoon.box, x, y, tb, th, breedte, hoogte):
                             personen.append(persoon)
@@ -128,7 +144,7 @@ def _klaar(
 ) -> None:
     """Callback van de wachtrij: geeft de uitvoer van één tegel door aan zijn beeld."""
     index, ontvang = userdata
-    ontvang(index, np.asarray(verzoek.get_output_tensor(0).data[0]).copy())
+    ontvang(index, np.asarray(verzoek.get_output_tensor(0).data).copy())
 
 
 Opstelling = tuple[tuple[str, ...], str, dict[str, str]]
@@ -181,7 +197,7 @@ class Gemengd:
 
 # Eén slot per model: de voorlaadthread en een analyse laden nooit hetzelfde model dubbel, maar een
 # al geladen model hoeft niet te wachten op een ander
-_SLOTEN = {m: threading.Lock() for m in (MODEL_SNEL, MODEL_NAUWKEURIG)}
+_SLOTEN = {m: threading.Lock() for m in (MODEL_SNEL, MODEL_NAUWKEURIG, MODEL_KENTEKEN)}
 
 
 def _laad(model: str) -> Detector:
@@ -208,6 +224,10 @@ def voorlaad() -> None:
     threading.Thread(target=laad, daemon=True).start()
 
 
+def kenteken_detector() -> Detector:
+    return _laad(MODEL_KENTEKEN)
+
+
 def gedeelde_detector(kwaliteit: Kwaliteit = Kwaliteit.SNEL) -> Detector | Gemengd:
     if kwaliteit is Kwaliteit.GEMENGD:
         return Gemengd(_laad(MODEL_SNEL), _laad(MODEL_NAUWKEURIG))
@@ -218,13 +238,13 @@ def _cachemap() -> Path:
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "Cloaky" / "modelcache"
 
 
-def _opstellingen(core: ov.Core) -> list[Opstelling]:
-    """Te meten opstellingen: elk beschikbaar apparaat alleen, en iGPU + CPU samen."""
-    beschikbaar = tuple(a for a in APPARATEN if a in core.available_devices)
+def _opstellingen(core: ov.Core, apparaten: tuple[str, ...]) -> list[Opstelling]:
+    """Te meten opstellingen: elk toegestaan apparaat alleen, en iGPU + CPU samen."""
+    beschikbaar = tuple(a for a in apparaten if a in core.available_devices)
     opstellingen: list[Opstelling] = [
         ((a,), a, {"PERFORMANCE_HINT": "THROUGHPUT"}) for a in beschikbaar
     ]
-    if len(beschikbaar) == len(APPARATEN):
+    if len(beschikbaar) > 1:
         # AUTO met deze hint verdeelt het werk over beide apparaten
         opstellingen.append(
             (beschikbaar, "AUTO:GPU,CPU", {"PERFORMANCE_HINT": "CUMULATIVE_THROUGHPUT"})
@@ -252,7 +272,7 @@ def _personen(uit: np.ndarray, schaal: float, dx: int, dy: int, b: int, h: int) 
     Per rij: x1 y1 x2 y2 zekerheid klasse + 17 punten van (x, y, zekerheid).
     """
     personen = []
-    for rij in uit[uit[:, 4] >= MIN_BOX]:
+    for rij in uit[0][uit[0][:, 4] >= MIN_BOX]:
         punten = rij[6:].reshape(AANTAL_PUNTEN, 3).copy()
         zichtbaar = punten[:, 2] >= MIN_PUNT
         if zichtbaar.sum() < MIN_ZICHTBAAR:
@@ -266,13 +286,27 @@ def _personen(uit: np.ndarray, schaal: float, dx: int, dy: int, b: int, h: int) 
     return personen
 
 
+def _kentekens(uit: np.ndarray, schaal: float, dx: int, dy: int, b: int, h: int) -> list[Persoon]:
+    """Zet de modeluitvoer (N, 7) om naar kentekens in pixels van de tegel, als personen zonder
+    lichaamspunten.
+
+    Per rij: batch x1 y1 x2 y2 klasse zekerheid (het model past zelf al NMS toe).
+    """
+    leeg = np.zeros((AANTAL_PUNTEN, 3), np.float32)
+    kentekens = []
+    for rij in uit[uit[:, 6] >= MIN_KENTEKEN]:
+        x1, y1, x2, y2 = (rij[1:5] - (dx, dy, dx, dy)) / schaal
+        kentekens.append(Persoon(Box(x1, y1, x2, y2).begrens(b, h), leeg, float(rij[6])))
+    return kentekens
+
+
 def _invoer(canvas: Beeld) -> np.ndarray:
     """BGR naar RGB, HWC naar NCHW, 0-255 naar 0-1."""
     return canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
 
 
 def _beste_opstelling(
-    core: ov.Core, model: ov.Model, naam: str
+    core: ov.Core, model: ov.Model, naam: str, toegestaan: tuple[str, ...] = APPARATEN
 ) -> tuple[float, tuple[str, ...], ov.AsyncInferQueue]:
     """Kiest de snelste opstelling (iGPU, CPU, en beide tegelijk) en onthoudt die per pc.
 
@@ -289,7 +323,7 @@ def _beste_opstelling(
     bekend: dict[str, list[object]] = {}
     with suppress(OSError, ValueError):
         bekend = json.loads(bestand.read_text())
-    opstellingen = _opstellingen(core)
+    opstellingen = _opstellingen(core, toegestaan)
     kandidaten = []
     fout: RuntimeError | None = None
     for apparaten, apparaat, opties in opstellingen:
@@ -309,7 +343,7 @@ def _beste_opstelling(
         if sleutel in bekend:
             # De onthouden opstelling werkt niet meer (nieuwe driver?): opnieuw meten
             bestand.unlink(missing_ok=True)
-            return _beste_opstelling(core, model, naam)
+            return _beste_opstelling(core, model, naam, toegestaan)
         raise RuntimeError(teksten.FOUT_GEEN_CPU) from fout
     duur, apparaten, apparaat, wachtrij = min(kandidaten, key=lambda k: k[0])
     bekend[sleutel] = [apparaat, duur]
@@ -350,18 +384,22 @@ def _meet(wachtrij: ov.AsyncInferQueue) -> float:
 
 
 def _tegels(
-    beeld: Beeld, gebieden: Sequence[Box] | None, heel_beeld: bool = True
+    beeld: Beeld,
+    gebieden: Sequence[Box] | None,
+    heel_beeld: bool = True,
+    maten: tuple[int, ...] = MATEN,
+    max_fijn: int = MAX_FIJN,
 ) -> Iterator[tuple[int, int, Beeld]]:
     """De tegels voor het model: het hele beeld plus de fijne tegels die `gebieden` het meest raken.
 
-    Zonder `gebieden` volgen alle fijne tegels; met gebieden hooguit MAX_FIJN, de drukste eerst.
+    Zonder `gebieden` volgen alle fijne tegels; met gebieden hooguit `max_fijn`, de drukste eerst.
     """
     hoogte, breedte = beeld.shape[:2]
     grootste = max(breedte, hoogte)
     if heel_beeld:
         yield 0, 0, beeld
     fijn: list[tuple[float, int, int, Beeld]] = []
-    for maat in (m for m in MATEN if m < grootste):
+    for maat in (m for m in maten if m < grootste):
         tb, th = min(maat, breedte), min(maat, hoogte)
         for x in _posities(breedte, tb):
             for y in _posities(hoogte, th):
@@ -376,7 +414,7 @@ def _tegels(
                 if score > 0:
                     fijn.append((score, x, y, beeld[y : y + th, x : x + tb]))
     if gebieden is not None:
-        fijn = sorted(fijn, key=lambda t: -t[0])[:MAX_FIJN]
+        fijn = sorted(fijn, key=lambda t: -t[0])[:max_fijn]
     for _, x, y, uitsnede in fijn:
         yield x, y, uitsnede
 

@@ -3,7 +3,8 @@
 import numpy as np
 
 from cloaky.kern.blur import Blurkeuze, Modus, blur_frame, hoofdbox
-from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
+from cloaky.kern.masker import Masker, Vorm
+from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, Persoon
 
 
 def test_persoon_wordt_gepixeld_en_rest_blijft() -> None:
@@ -62,3 +63,49 @@ def test_blur_wint_van_vrijstelling_bij_overlap_in_elke_volgorde() -> None:
     assert np.array_equal(voor, achter)
     # Het stuk van persoon 2 dat over persoon 1 valt is geblurd
     assert not np.array_equal(voor[60:140, 150:170], beeld[60:140, 150:170])
+
+
+def test_masker_blurt_alleen_binnen_zijn_vorm_en_actieve_frames() -> None:
+    beeld, _ = _beeld_en_persoon()
+    masker = Masker(Vorm.RECHTHOEK, {10: ((20, 20), (80, 80))}, van=10, tot=20)
+    keuze = Blurkeuze(maskers=[masker])
+    binnen = blur_frame(beeld, {}, keuze, nummer=15)
+    assert not np.array_equal(binnen[30:70, 30:70], beeld[30:70, 30:70])
+    assert np.array_equal(binnen[:, 100:], beeld[:, 100:])
+    # Buiten het bereik van het masker verandert er niets
+    assert np.array_equal(blur_frame(beeld, {}, keuze, nummer=21), beeld)
+
+
+def test_veelhoekmasker_en_vrijgesteld_masker_bij_omkeren() -> None:
+    beeld, _ = _beeld_en_persoon()
+    driehoek = Masker(Vorm.VEELHOEK, {0: ((20, 20), (100, 20), (20, 100))}, van=0, tot=5)
+    uit = blur_frame(beeld, {}, Blurkeuze(maskers=[driehoek]), nummer=0)
+    # Binnen de driehoek geblurd, de hoek rechtsonder (buiten de vorm) niet
+    assert not np.array_equal(uit[25:45, 25:45], beeld[25:45, 25:45])
+    assert np.array_equal(uit[90:100, 90:100], beeld[90:100, 90:100])
+    vrij = Masker(Vorm.RECHTHOEK, {0: ((150, 50), (250, 150))}, van=0, tot=5, blurren=False)
+    omgekeerd = blur_frame(beeld, {}, Blurkeuze(achtergrond=True, maskers=[vrij]), nummer=0)
+    assert np.array_equal(omgekeerd[60:140, 160:240], beeld[60:140, 160:240])
+    assert not np.array_equal(omgekeerd[:, :100], beeld[:, :100])
+
+
+def test_blur_van_een_persoon_kan_in_een_stuk_van_het_spoor_uit() -> None:
+    beeld, persoon = _beeld_en_persoon()
+    # Uit vanaf frame 10, weer aan vanaf frame 20
+    keuze = Blurkeuze(wissels={1: frozenset({10, 20})})
+    assert [keuze.modus(1, f) for f in (5, 10, 15, 20, 25)] == [
+        Modus.PERSOON,
+        Modus.GEEN,
+        Modus.GEEN,
+        Modus.PERSOON,
+        Modus.PERSOON,
+    ]
+    assert np.array_equal(blur_frame(beeld, {1: persoon}, keuze, nummer=15), beeld)
+    assert not np.array_equal(blur_frame(beeld, {1: persoon}, keuze, nummer=25), beeld)
+
+
+def test_kenteken_wordt_nooit_als_gezicht_geblurd() -> None:
+    keuze = Blurkeuze(standaard=Modus.GEZICHT)
+    assert keuze.modus(PLAAT_BEGIN, 0) is Modus.PERSOON
+    assert keuze.modus(1, 0) is Modus.GEZICHT
+    assert Blurkeuze(standaard=Modus.GEEN).modus(PLAAT_BEGIN, 0) is Modus.GEEN

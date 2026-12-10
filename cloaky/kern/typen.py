@@ -24,6 +24,11 @@ class Box:
         return self.y2 - self.y1
 
     @property
+    def maat(self) -> float:
+        """De grootste afmeting: de hoogte van een persoon, de breedte van een kenteken."""
+        return max(self.breedte, self.hoogte)
+
+    @property
     def midden(self) -> tuple[float, float]:
         return (self.x1 + self.x2) / 2, (self.y1 + self.y2) / 2
 
@@ -81,6 +86,14 @@ class Persoon:
         punten = self.punten.copy()
         punten[:, :2] += (dx, dy)
         return Persoon(self.box.verschuif(dx, dy), punten, self.zekerheid)
+
+
+# Persoon-ids vanaf dit getal zijn kentekens: ze delen de lijst, tracker en blur met personen
+PLAAT_BEGIN = 10_000
+
+
+def is_kenteken(persoon_id: int) -> bool:
+    return persoon_id >= PLAAT_BEGIN
 
 
 # Per frame de personen in beeld, op track-id: de uitkomst van de analyse

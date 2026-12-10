@@ -10,7 +10,7 @@ import numpy as np
 from cloaky.kern.analyse import _verleng, analyseer
 from cloaky.kern.bron import Beeld
 from cloaky.kern.detector import Detector
-from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, Persoon
 from tests.conftest import AANTAL
 
 
@@ -57,3 +57,21 @@ def test_verleng_laat_bewegende_persoon_door_blijven_lopen() -> None:
     # Drie frames eerder had hij 30 px verder terug gestaan, niet stil op zijn eerste plek
     assert uitgebreid[7][1].box.x1 == 100 + 10 * 10 - 30
     assert uitgebreid[17][1].box.x1 == 100 + 10 * 14 + 30
+
+
+def test_kentekens_krijgen_eigen_ids_naast_personen(video: Path) -> None:
+    class NepKenteken(NepDetector):
+        def indienen(
+            self, beeld: Beeld, gebieden: Sequence[Box] | None = None
+        ) -> Future[list[Persoon]]:
+            klaar: Future[list[Persoon]] = Future()
+            klaar.set_result(
+                [Persoon(Box(80, 100, 110, 112), np.zeros((AANTAL_PUNTEN, 3), np.float32), 0.9)]
+            )
+            return klaar
+
+    analyse = analyseer(video, DETECTOR, 2, lambda *_: True, cast(Detector, NepKenteken()))
+    assert analyse is not None
+    # Eén persoon (id 1) en één kenteken (id PLAAT_BEGIN), in elk frame
+    assert set(analyse.bereiken()) == {1, PLAAT_BEGIN}
+    assert set(analyse.per_frame[0]) == {1, PLAAT_BEGIN}

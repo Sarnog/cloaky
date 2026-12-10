@@ -23,14 +23,15 @@ from PySide6.QtWidgets import (
 
 from cloaky import teksten
 from cloaky.gui.over import over_venster
-from cloaky.gui.videoweergave import Videoweergave
+from cloaky.gui.videoweergave import Maskerweergave, Videoweergave
 from cloaky.gui.werker import Werker
 from cloaky.gui.zijpaneel import Zijpaneel
 from cloaky.kern.analyse import Analyse, Voortgang, analyseer
-from cloaky.kern.blur import Modus, blur_frame
+from cloaky.kern.blur import Blurkeuze, Modus, blur_frame
 from cloaky.kern.bron import Beeld, Bron
-from cloaky.kern.detector import gedeelde_detector
+from cloaky.kern.detector import gedeelde_detector, kenteken_detector
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
+from cloaky.kern.masker import Masker, Punt, Vorm
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
 
 
@@ -38,6 +39,8 @@ def _tijd(seconden: float) -> str:
     return f"{int(seconden) // 60}:{int(seconden) % 60:02d}"
 
 
+# Voor een export met alleen handmatige maskers: geen automatisch gevonden personen
+LEGE_ANALYSE = Analyse({}, "-")
 # Wachttijd (ms) na de laatste beweging van de voortgangsbalk voor er gezocht wordt
 ZOEK_VERTRAGING_MS = 40
 
@@ -52,6 +55,18 @@ class Sessie:
     analyse: Analyse | None = None
     # Per persoon-id de eigen blurmodus, voor wie niet de standaard volgt
     afwijkend: dict[int, Modus] = field(default_factory=dict)
+    # Handmatige maskers en het gekozen masker (index)
+    maskers: list[Masker] = field(default_factory=list)
+    # Per persoon-id de frames waar de blur wisselt (zie Blurkeuze.wissels)
+    wissels: dict[int, frozenset[int]] = field(default_factory=dict)
+    # Eigen namen per persoon-id
+    namen: dict[int, str] = field(default_factory=dict)
+    masker: int | None = None
+
+    @property
+    def bewerkt(self) -> bool:
+        """Is er iets om te exporteren: een analyse of handmatige maskers?"""
+        return self.analyse is not None or bool(self.maskers)
 
 
 class Hoofdvenster(QMainWindow):
@@ -72,8 +87,11 @@ class Hoofdvenster(QMainWindow):
         self._snelheid = 0.0
         self._prestatie = teksten.GEEN_PRESTATIE
         self._namen: list[str] = []
+        # Index van het masker waarvan een sleutelframe getekend wordt (None: een nieuw masker)
+        self._tekendoel: int | None = None
 
         self._weergave = Videoweergave()
+        self._weergave.setToolTip(teksten.TIP_ZOOM)
         self._zijpaneel = Zijpaneel()
         self._speel = QPushButton(teksten.SPEEL)
         self._speel.setShortcut(QKeySequence(Qt.Key.Key_Space))
@@ -95,6 +113,17 @@ class Hoofdvenster(QMainWindow):
         self._zoektimer.timeout.connect(lambda: self._zoek(self._schuif.value()))
         self._annuleer.clicked.connect(lambda: self._werker and self._werker.requestInterruption())
         self._weergave.geklikt.connect(self._klik)
+        self._weergave.getekend.connect(self._getekend)
+        paneel = self._zijpaneel
+        paneel.masker_nieuw.connect(self._masker_nieuw)
+        paneel.masker_sleutel.connect(self._masker_sleutel)
+        paneel.masker_begin.connect(lambda: self._masker_bereik(van=True))
+        paneel.masker_einde.connect(lambda: self._masker_bereik(van=False))
+        paneel.masker_verwijder.connect(self._masker_verwijder)
+        paneel.masker_blurren.connect(self._masker_blurren)
+        paneel.masker_gekozen.connect(self._masker_kiezen)
+        paneel.persoon_wissel.connect(self._persoon_wissel)
+        paneel.masker_naam.connect(self._masker_naam)
         self._zijpaneel.gewijzigd.connect(self._teken)
         self._zijpaneel.spring_naar.connect(self._zoek)
         self._zijpaneel.camera_gekozen.connect(self._activeer)
@@ -142,6 +171,16 @@ class Hoofdvenster(QMainWindow):
         bestand.addAction(teksten.MENU_EXPORTEREN, QKeySequence("Ctrl+E"), self._exporteer)
         bestand.addSeparator()
         bestand.addAction(teksten.MENU_AFSLUITEN, self.close)
+        beeld = self.menuBar().addMenu(teksten.MENU_BEELD)
+        beeld.addAction(
+            teksten.MENU_INZOOMEN, QKeySequence("Ctrl+="), lambda: self._weergave.zoom_stap(1)
+        )
+        beeld.addAction(
+            teksten.MENU_UITZOOMEN, QKeySequence("Ctrl+-"), lambda: self._weergave.zoom_stap(-1)
+        )
+        beeld.addAction(
+            teksten.MENU_ZOOM_HERSTEL, QKeySequence("Ctrl+0"), self._weergave.herstel_zoom
+        )
         help_menu = self.menuBar().addMenu(teksten.MENU_HELP)
         help_menu.addAction(teksten.MENU_OVER, lambda: over_venster(self, self._prestatie).exec())
 
@@ -189,12 +228,17 @@ class Hoofdvenster(QMainWindow):
         """Toont een andere camera; keuze en analyse van de vorige blijven bewaard."""
         if self._sessie and self._sessie.analyse:
             self._sessie.afwijkend = self._zijpaneel.afwijkend()
+            self._sessie.namen = self._zijpaneel.namen()
         self._sessie = sessie = self._sessies[nummer]
         self._zijpaneel.kies_camera(nummer)
         self.setWindowTitle(f"{sessie.titel} - {teksten.VENSTERTITEL}")
         self._zijpaneel.leeg()
         if sessie.analyse:
-            self._zijpaneel.vul(sessie.analyse.bereiken(), sessie.bron.fps, sessie.afwijkend)
+            self._zijpaneel.vul(
+                sessie.analyse.bereiken(), sessie.bron.fps, sessie.afwijkend, sessie.namen
+            )
+        self._weergave.herstel_zoom()
+        self._toon_maskers()
         self._schuif.blockSignals(True)
         self._schuif.setRange(0, max(sessie.bron.aantal - 1, 0))
         self._schuif.setValue(0)
@@ -244,25 +288,139 @@ class Hoofdvenster(QMainWindow):
             self._weergave.leeg()
             return
         personen = self._analyse.per_frame.get(self._nummer, {}) if self._analyse else {}
-        keuze = self._zijpaneel.keuze()
+        keuze = self._keuze()
         beeld = (
-            blur_frame(self._beeld, personen, keuze)
+            blur_frame(self._beeld, personen, keuze, self._nummer)
             if self._zijpaneel.voorvertoning
             else self._beeld
         )
         # Een kader is rood als die persoon geblurd wordt
         kaders = (
-            [(p.box, keuze.modus(i) is not Modus.GEEN) for i, p in personen.items()]
+            [
+                (p.box, keuze.modus(i, self._nummer) is not Modus.GEEN, self._zijpaneel.naam_van(i))
+                for i, p in personen.items()
+            ]
             if self._zijpaneel.kaders
             else []
         )
-        self._weergave.toon(beeld, kaders)
+        self._weergave.toon(beeld, kaders, self._maskers_in_beeld())
         self._tijd.setText(
             teksten.TIJD.format(
                 nu=_tijd(self._nummer / self._bron.fps),
                 totaal=_tijd(self._bron.aantal / self._bron.fps),
             )
         )
+
+    def _keuze(self) -> Blurkeuze:
+        """De blurkeuze uit het zijpaneel, aangevuld met de maskers van de getoonde camera."""
+        keuze = self._zijpaneel.keuze()
+        if not self._sessie:
+            return keuze
+        # Kopieën: de export loopt op een andere thread terwijl de gebruiker verder kan bewerken
+        return replace(
+            keuze, maskers=list(self._sessie.maskers), wissels=dict(self._sessie.wissels)
+        )
+
+    # --- handmatige maskers ---------------------------------------------------------------
+
+    def _maskers_in_beeld(self) -> list[Maskerweergave]:
+        if not self._sessie:
+            return []
+        return [
+            (m.vorm, m.punten_op(self._nummer), m.blurren, i == self._sessie.masker)
+            for i, m in enumerate(self._sessie.maskers)
+            if m.actief(self._nummer)
+        ]
+
+    def _toon_maskers(self) -> None:
+        """Ververst de maskerlijst in het zijpaneel en het beeld."""
+        if not self._sessie or not self._bron:
+            return
+        fps = self._bron.fps
+        regels = [
+            (
+                m.naam,
+                teksten.MASKER_INFO.format(
+                    vorm=m.vorm.value, van=_tijd(m.van / fps), tot=_tijd(m.tot / fps)
+                ),
+                m.blurren,
+            )
+            for i, m in enumerate(self._sessie.maskers)
+        ]
+        self._zijpaneel.vul_maskers(regels, self._sessie.masker)
+        self._zet_status()
+        self._teken()
+
+    def _wijzig_masker(self, wijziging: Callable[[Masker], Masker]) -> None:
+        """Past het gekozen masker aan en ververst."""
+        if self._sessie and self._sessie.masker is not None:
+            i = self._sessie.masker
+            self._sessie.maskers[i] = wijziging(self._sessie.maskers[i])
+            self._toon_maskers()
+
+    def _persoon_wissel(self, persoon_id: int) -> None:
+        """Zet de blur van een persoon vanaf het huidige frame om (of maakt dat ongedaan)."""
+        if self._sessie:
+            huidig = self._sessie.wissels.get(persoon_id, frozenset())
+            self._sessie.wissels[persoon_id] = huidig ^ {self._nummer}
+            self._teken()
+
+    def _masker_nieuw(self, vorm: Vorm) -> None:
+        self._tekendoel = None
+        self._begin_tekenen(vorm)
+
+    def _masker_sleutel(self) -> None:
+        if self._sessie and self._sessie.masker is not None:
+            self._tekendoel = self._sessie.masker
+            self._begin_tekenen(self._sessie.maskers[self._tekendoel].vorm)
+
+    def _begin_tekenen(self, vorm: Vorm) -> None:
+        self._pauzeer()
+        self._weergave.start_tekenen(vorm)
+        self.statusBar().showMessage(
+            teksten.TEKEN_KLIKKEN if vorm is Vorm.VEELHOEK else teksten.TEKEN_SLEPEN
+        )
+
+    def _getekend(self, vorm: Vorm, punten: tuple[Punt, ...]) -> None:
+        """Een voltooide tekening wordt een nieuw masker of een sleutelframe van het gekozen."""
+        if not self._sessie or not self._bron:
+            return
+        if self._tekendoel is None:
+            self._sessie.maskers.append(
+                Masker(vorm, {self._nummer: punten}, self._nummer, self._bron.aantal - 1)
+            )
+            self._sessie.masker = len(self._sessie.maskers) - 1
+            self._toon_maskers()
+        else:
+            self._wijzig_masker(lambda m: m.met_sleutel(self._nummer, punten))
+        self.statusBar().clearMessage()
+
+    def _masker_bereik(self, *, van: bool) -> None:
+        """Laat het gekozen masker op dit frame beginnen (van) of eindigen."""
+        nu = self._nummer
+        if van:
+            self._wijzig_masker(lambda m: replace(m, van=nu, tot=max(m.tot, nu)))
+        else:
+            self._wijzig_masker(lambda m: replace(m, tot=nu, van=min(m.van, nu)))
+
+    def _masker_naam(self, rij: int, naam: str) -> None:
+        # Alleen de naam wijzigt: de lijst niet opnieuw opbouwen, anders verliest het veld de focus
+        if self._sessie and rij < len(self._sessie.maskers):
+            self._sessie.maskers[rij] = replace(self._sessie.maskers[rij], naam=naam)
+
+    def _masker_blurren(self, blurren: bool) -> None:
+        self._wijzig_masker(lambda m: replace(m, blurren=blurren))
+
+    def _masker_kiezen(self, rij: int) -> None:
+        if self._sessie:
+            self._sessie.masker = rij if rij >= 0 else None
+            self._teken()
+
+    def _masker_verwijder(self) -> None:
+        if self._sessie and self._sessie.masker is not None:
+            del self._sessie.maskers[self._sessie.masker]
+            self._sessie.masker = len(self._sessie.maskers) - 1 if self._sessie.maskers else None
+            self._toon_maskers()
 
     def _klik(self, x: float, y: float) -> None:
         if self._analyse and (persoon := self._analyse.id_op(self._nummer, x, y)) is not None:
@@ -274,8 +432,15 @@ class Hoofdvenster(QMainWindow):
         if self._pad is None:
             return
         pad, interval, kwaliteit = self._pad, self._zijpaneel.interval, self._zijpaneel.kwaliteit
+        kentekens = self._zijpaneel.kentekens
         self._taak(
-            lambda voortgang: analyseer(pad, gedeelde_detector(kwaliteit), interval, voortgang),
+            lambda voortgang: analyseer(
+                pad,
+                gedeelde_detector(kwaliteit),
+                interval,
+                voortgang,
+                kenteken_detector() if kentekens else None,
+            ),
             teksten.VOORTGANG_ANALYSE,
             self._analyse_klaar,
         )
@@ -283,6 +448,7 @@ class Hoofdvenster(QMainWindow):
     def _analyse_klaar(self, analyse: Analyse) -> None:
         assert self._sessie is not None
         self._sessie.analyse, self._sessie.afwijkend = analyse, {}
+        self._sessie.wissels, self._sessie.namen = {}, {}
         if self._namen:
             nummer = self._sessies.index(self._sessie)
             self._zijpaneel.markeer_camera(nummer, self._namen[nummer], True)
@@ -294,19 +460,19 @@ class Hoofdvenster(QMainWindow):
         )
 
     def _exporteer(self) -> None:
-        if self._sessie is None or self._sessie.analyse is None:
+        if self._sessie is None or not self._sessie.bewerkt:
             return
         if self._sessie.pad.is_dir():
             self._exporteer_sense()
             return
-        pad, analyse = self._sessie.pad, self._sessie.analyse
+        pad, analyse = self._sessie.pad, self._sessie.analyse or LEGE_ANALYSE
         standaard = pad.with_name(pad.stem + teksten.EXPORT_SUFFIX + ".mp4")
         doel, _ = QFileDialog.getSaveFileName(
             self, teksten.KIES_EXPORT, str(standaard), teksten.FILTER_EXPORT
         )
         if not doel:
             return
-        keuze = self._zijpaneel.keuze()
+        keuze = self._keuze()
         self._taak(
             lambda voortgang: exporteer(pad, Path(doel), analyse, keuze, voortgang),
             teksten.VOORTGANG_EXPORT,
@@ -320,11 +486,20 @@ class Hoofdvenster(QMainWindow):
         self._sessie.afwijkend = self._zijpaneel.afwijkend()
         # Standaard en omkeren gelden voor alle camera's; uitzonderingen per persoon per camera
         taken = [
-            SenseTaak(s.pad, s.analyse, replace(keuze, afwijkend=s.afwijkend))
+            SenseTaak(
+                s.pad,
+                s.analyse or LEGE_ANALYSE,
+                replace(
+                    keuze,
+                    afwijkend=dict(s.afwijkend),
+                    maskers=list(s.maskers),
+                    wissels=dict(s.wissels),
+                ),
+            )
             for s in self._sessies
-            if s.analyse
+            if s.bewerkt
         ]
-        zonder = [naam for s, naam in zip(self._sessies, self._namen, strict=True) if not s.analyse]
+        zonder = [naam for s, naam in zip(self._sessies, self._namen, strict=True) if not s.bewerkt]
         if zonder and (
             QMessageBox.question(
                 self,
@@ -392,7 +567,9 @@ class Hoofdvenster(QMainWindow):
     def _zet_status(self) -> None:
         bezig = self._werker is not None
         self._zijpaneel.zet_status(
-            video_open=self._bron is not None, bezig=bezig, analyse_klaar=self._analyse is not None
+            video_open=self._bron is not None,
+            bezig=bezig,
+            analyse_klaar=bool(self._sessie and self._sessie.bewerkt),
         )
         # Een andere video openen tijdens een taak zou de uitkomst aan de verkeerde video koppelen
         self._actie_openen.setEnabled(not bezig)

@@ -10,11 +10,15 @@ from pytest import MonkeyPatch
 
 from cloaky.kern import detector
 from cloaky.kern.detector import (
+    MATEN_KENTEKEN,
     MAX_FIJN,
+    MAX_FIJN_KENTEKEN,
+    MODEL_KENTEKEN,
     Detector,
     Gemengd,
     Kwaliteit,
     _afgesneden,
+    _kentekens,
     _ontdubbel,
     _posities,
     _tegels,
@@ -141,3 +145,18 @@ def test_gekozen_opstelling_wordt_onthouden(tmp_path: Path, monkeypatch: MonkeyP
     assert bestand.exists()
     # De tweede keer wordt niet opnieuw gemeten: dezelfde meting komt uit het bestand terug
     assert Detector().tegelduur == eerste.tegelduur
+
+
+def test_kentekens_uit_modeluitvoer() -> None:
+    # Per rij: batch x1 y1 x2 y2 klasse zekerheid; onder MIN_KENTEKEN valt weg
+    uit = np.array([[0, 100, 200, 160, 220, 0, 0.8], [0, 10, 10, 20, 20, 0, 0.1]], np.float32)
+    (kenteken,) = _kentekens(uit, schaal=0.5, dx=0, dy=0, b=640, h=640)
+    assert (kenteken.box.x1, kenteken.box.y2) == (200, 440)
+    assert kenteken.zekerheid > 0.7
+
+
+def test_kentekenmodel_heeft_eigen_tegels_en_vindt_een_kenteken() -> None:
+    beeld = np.zeros((1080, 1920, 3), np.uint8)
+    tegels = list(_tegels(beeld, None, True, MATEN_KENTEKEN, MAX_FIJN_KENTEKEN))
+    assert {t.shape[:2] for _, _, t in tegels[1:]} == {(640, 640)}
+    assert detector.Detector(MODEL_KENTEKEN).detecteer(beeld) == []

@@ -94,6 +94,11 @@ BLUR_GEZICHT = "Alleen gezichten"
 BLUR_GEEN = "Niet blurren"
 BLUR_STANDAARD = "Standaard"
 TIP_STANDAARD = "Geldt voor elke persoon die hieronder op Standaard staat."
+KENTEKENS = "Kentekens detecteren en blurren"
+TIP_KENTEKENS = (
+    "Zoekt ook kentekens en blurt ze helemaal. Kost wat extra rekentijd. "
+    "Kentekens verschijnen in de lijst als 'Kenteken 1', 'Kenteken 2'..."
+)
 ACHTERGROND = "Omkeren: ook de achtergrond blurren"
 TIP_ACHTERGROND = (
     "Het hele beeld wordt geblurd. Personen die op Niet blurren staan blijven scherp, personen "
@@ -102,9 +107,40 @@ TIP_ACHTERGROND = (
 VOORVERTONING = "Blur tonen in beeld"
 KADERS = "Kaders om personen tonen"
 LABEL_PERSONEN = "Personen en hun blurmodus"
-PERSOON_REGEL = "Persoon {nr}  ·  {van} tot {tot}"
-KNOP_STANDAARD = "Alle personen op Standaard"
+PERSOON_NAAM = "Persoon {nr}"
+KENTEKEN_NAAM = "Kenteken {nr}"
+TIJDSPAN = "{van} tot {tot}"
+TIP_NAAM = "Klik op de naam om hem te wijzigen."
+KNOP_STANDAARD = "Alles op Standaard"
+KNOP_WISSEL = "Blur hier aan/uit"
+TIP_WISSEL = (
+    "Kies een persoon en klik op het frame waar zijn blur moet stoppen; klik op een later frame "
+    "weer om hem weer te blurren. Het kader wordt grijs waar de blur uit staat."
+)
 TIP_PERSONEN = (
     "Klik een persoon in het beeld om zijn blurmodus te wisselen. Dubbelklik om naar hem te "
     "springen."
 )
+
+# Handmatige maskers en zoomen
+LABEL_MASKERS = "Maskers (handmatig)"
+MASKER_NIEUW = "Nieuw masker"
+MASKER_SLEUTEL = "Sleutelframe hier"
+MASKER_BEGIN = "Begint hier"
+MASKER_EINDE = "Eindigt hier"
+MASKER_VERWIJDER = "Verwijderen"
+MASKER_BLURREN = "Blurren (uit: blijft scherp bij Omkeren)"
+MASKER_NAAM = "Masker {nr}"
+MASKER_INFO = "{vorm}  ·  {van} tot {tot}"
+TIP_MASKERS = (
+    "Een masker blurt een zelfgetekend gebied. Zet op een ander frame een sleutelframe om het "
+    "te laten meebewegen: ertussen schuift de vorm mee."
+)
+VORMEN = {"ellips": "Ellips", "rechthoek": "Rechthoek", "veelhoek": "Veelhoek"}
+TEKEN_SLEPEN = "Sleep in het beeld om het masker te tekenen. Esc stopt."
+TEKEN_KLIKKEN = "Klik de hoekpunten in het beeld; dubbelklik of Enter sluit de vorm. Esc stopt."
+MENU_BEELD = "&Beeld"
+MENU_INZOOMEN = "Inzoomen"
+MENU_UITZOOMEN = "Uitzoomen"
+MENU_ZOOM_HERSTEL = "Zoom herstellen"
+TIP_ZOOM = "Scrollen zoomt, rechter muisknop of middelste knop verschuift het beeld."
