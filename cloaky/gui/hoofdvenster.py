@@ -1,6 +1,7 @@
 """Hoofdvenster: video met voorvertoning, zijpaneel met personen, afspeelbalk en statusbalk."""
 
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
 
@@ -10,7 +11,6 @@ from PySide6.QtGui import QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -30,8 +30,8 @@ from cloaky.kern.analyse import Analyse, Voortgang, analyseer
 from cloaky.kern.blur import blur_frame
 from cloaky.kern.bron import Beeld, Bron
 from cloaky.kern.detector import gedeelde_detector
-from cloaky.kern.export import exporteer
-from cloaky.kern.sense import camera_naam, export_wortel, open_bron, vind_cameras
+from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
+from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
 
 
 def _tijd(seconden: float) -> str:
@@ -42,14 +42,25 @@ def _tijd(seconden: float) -> str:
 ZOEK_VERTRAGING_MS = 40
 
 
+@dataclass
+class Sessie:
+    """Eén geopende video of camera, met zijn eigen analyse en keuze van personen."""
+
+    pad: Path
+    bron: Bron
+    titel: str
+    analyse: Analyse | None = None
+    gekozen: set[int] | None = None
+
+
 class Hoofdvenster(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(teksten.VENSTERTITEL)
         self.resize(1280, 800)
-        self._pad: Path | None = None
-        self._bron: Bron | None = None
-        self._analyse: Analyse | None = None
+        # Alle geopende camera's (bij een gewone video er één) en de getoonde daarvan
+        self._sessies: list[Sessie] = []
+        self._sessie: Sessie | None = None
         # Lopende frames-generator van de afspeler en het getoonde (ongeblurde) frame
         self._stroom: Iterator[tuple[int, Beeld]] | None = None
         self._nummer = 0
@@ -59,6 +70,7 @@ class Hoofdvenster(QMainWindow):
         # Laatst gemeten verwerkingssnelheid van de lopende of laatste taak (frames per seconde)
         self._snelheid = 0.0
         self._prestatie = teksten.GEEN_PRESTATIE
+        self._namen: list[str] = []
 
         self._weergave = Videoweergave()
         self._zijpaneel = Zijpaneel()
@@ -84,9 +96,22 @@ class Hoofdvenster(QMainWindow):
         self._weergave.geklikt.connect(self._klik)
         self._zijpaneel.gewijzigd.connect(self._teken)
         self._zijpaneel.spring_naar.connect(self._zoek)
+        self._zijpaneel.camera_gekozen.connect(self._activeer)
         self._zijpaneel.analyseer_gevraagd.connect(self._analyseer)
         self._zijpaneel.exporteer_gevraagd.connect(self._exporteer)
         self._zet_status()
+
+    @property
+    def _pad(self) -> Path | None:
+        return self._sessie.pad if self._sessie else None
+
+    @property
+    def _bron(self) -> Bron | None:
+        return self._sessie.bron if self._sessie else None
+
+    @property
+    def _analyse(self) -> Analyse | None:
+        return self._sessie.analyse if self._sessie else None
 
     def _bouw_indeling(self) -> None:
         balk = QHBoxLayout()
@@ -129,10 +154,10 @@ class Hoofdvenster(QMainWindow):
             teksten.FILTER_VIDEO,
         )
         if pad:
-            self._laad(Path(pad), Path(pad).name)
+            self._laad([(Path(pad), Path(pad).name)])
 
     def _open_sense(self) -> None:
-        """Opent één camera uit een Sense-export (de hele map met Program en Data kiezen)."""
+        """Opent alle camera's van een Sense-export (de hele map met Program en Data kiezen)."""
         map = QFileDialog.getExistingDirectory(self, teksten.KIES_SENSE)
         if not map:
             return
@@ -140,34 +165,37 @@ class Hoofdvenster(QMainWindow):
         if not cameras:
             QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_GEEN_SENSE)
             return
-        keuzes = {
-            teksten.CAMERA_REGEL.format(naam=c.naam, fragmenten=len(c.fragmenten)): c
-            for c in cameras
-        }
-        gekozen, akkoord = (
-            QInputDialog.getItem(
-                self, teksten.KIES_CAMERA, teksten.KIES_CAMERA_TEKST, list(keuzes), 0, False
-            )
-            if len(cameras) > 1
-            else (next(iter(keuzes)), True)
+        self._laad(
+            [(c.map, f"{export_wortel(c.map).name} · {c.naam}") for c in cameras],
+            [c.naam for c in cameras],
         )
-        if akkoord:
-            camera = keuzes[gekozen]
-            self._laad(camera.map, f"{export_wortel(camera.map).name} · {camera.naam}")
 
-    def _laad(self, pad: Path, titel: str) -> None:
+    def _laad(self, bronnen: list[tuple[Path, str]], namen: list[str] | None = None) -> None:
+        """Opent één of meer bronnen (pad, titel); de eerste wordt getoond."""
         try:
-            bron = open_bron(pad)
+            sessies = [Sessie(pad, open_bron(pad), titel) for pad, titel in bronnen]
         except (av.error.FFmpegError, IndexError, ValueError, OSError) as fout:
             QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_OPENEN.format(reden=fout))
             return
-        if self._bron:
-            self._bron.sluit()
-        self._pad, self._bron, self._analyse = pad, bron, None
-        self.setWindowTitle(f"{titel} - {teksten.VENSTERTITEL}")
+        for oud in self._sessies:
+            oud.bron.sluit()
+        self._sessies, self._sessie = sessies, None
+        self._namen = namen or []
+        self._zijpaneel.zet_cameras(self._namen)
+        self._activeer(0)
+
+    def _activeer(self, nummer: int) -> None:
+        """Toont een andere camera; keuze en analyse van de vorige blijven bewaard."""
+        if self._sessie and self._sessie.analyse:
+            self._sessie.gekozen = self._zijpaneel.geselecteerd()
+        self._sessie = sessie = self._sessies[nummer]
+        self._zijpaneel.kies_camera(nummer)
+        self.setWindowTitle(f"{sessie.titel} - {teksten.VENSTERTITEL}")
         self._zijpaneel.leeg()
+        if sessie.analyse:
+            self._zijpaneel.vul(sessie.analyse.bereiken(), sessie.bron.fps, sessie.gekozen)
         self._schuif.blockSignals(True)
-        self._schuif.setRange(0, max(bron.aantal - 1, 0))
+        self._schuif.setRange(0, max(sessie.bron.aantal - 1, 0))
         self._schuif.setValue(0)
         self._schuif.blockSignals(False)
         self._zoek(0)
@@ -249,9 +277,12 @@ class Hoofdvenster(QMainWindow):
         )
 
     def _analyse_klaar(self, analyse: Analyse) -> None:
-        self._analyse = analyse
-        assert self._bron is not None
-        self._zijpaneel.vul(analyse.bereiken(), self._bron.fps)
+        assert self._sessie is not None
+        self._sessie.analyse, self._sessie.gekozen = analyse, None
+        if self._namen:
+            nummer = self._sessies.index(self._sessie)
+            self._zijpaneel.markeer_camera(nummer, self._namen[nummer], True)
+        self._zijpaneel.vul(analyse.bereiken(), self._sessie.bron.fps)
         self._prestatie = teksten.PRESTATIE.format(apparaat=analyse.apparaat, fps=self._snelheid)
         self._meting.setText(self._prestatie)
         self.statusBar().showMessage(
@@ -259,37 +290,63 @@ class Hoofdvenster(QMainWindow):
         )
 
     def _exporteer(self) -> None:
-        if self._pad is None or self._analyse is None:
+        if self._sessie is None or self._sessie.analyse is None:
             return
-        if self._pad.is_dir():
-            doel = self._kies_sense_doel(self._pad)
-        else:
-            standaard = self._pad.with_name(self._pad.stem + teksten.EXPORT_SUFFIX + ".mp4")
-            doel, _ = QFileDialog.getSaveFileName(
-                self, teksten.KIES_EXPORT, str(standaard), teksten.FILTER_EXPORT
-            )
+        if self._sessie.pad.is_dir():
+            self._exporteer_sense()
+            return
+        pad, analyse = self._sessie.pad, self._sessie.analyse
+        standaard = pad.with_name(pad.stem + teksten.EXPORT_SUFFIX + ".mp4")
+        doel, _ = QFileDialog.getSaveFileName(
+            self, teksten.KIES_EXPORT, str(standaard), teksten.FILTER_EXPORT
+        )
         if not doel:
             return
-        pad, analyse = self._pad, self._analyse
         gekozen, modus = self._zijpaneel.geselecteerd(), self._zijpaneel.modus
         self._taak(
             lambda voortgang: exporteer(pad, Path(doel), analyse, gekozen, modus, voortgang),
             teksten.VOORTGANG_EXPORT,
-            lambda encoder: self.statusBar().showMessage(
-                teksten.KLAAR_EXPORT.format(pad=doel, encoder=encoder, fps=self._snelheid), 15000
-            ),
+            lambda encoder: self._klaar_export(doel, encoder),
         )
 
-    def _kies_sense_doel(self, camera_map: Path) -> str:
-        """Vraagt waar de nieuwe export komt; geeft de nieuwe map terug ('' bij annuleren)."""
-        wortel = export_wortel(camera_map)
-        QMessageBox.information(
-            self,
-            teksten.KIES_EXPORT_MAP,
-            teksten.INFO_SENSE_EXPORT.format(naam=camera_naam(camera_map)),
-        )
+    def _exporteer_sense(self) -> None:
+        """Alle geanalyseerde camera's in één keer naar een nieuwe export."""
+        assert self._sessie
+        self._sessie.gekozen = self._zijpaneel.geselecteerd()
+        taken = [
+            SenseTaak(
+                s.pad,
+                s.analyse,
+                set(s.analyse.bereiken()) if s.gekozen is None else s.gekozen,
+            )
+            for s in self._sessies
+            if s.analyse
+        ]
+        zonder = [naam for s, naam in zip(self._sessies, self._namen, strict=True) if not s.analyse]
+        if zonder and (
+            QMessageBox.question(
+                self,
+                teksten.KIES_EXPORT,
+                teksten.VRAAG_ONGEANALYSEERD.format(namen="\n".join(zonder)),
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        wortel = export_wortel(self._sessie.pad)
         map = QFileDialog.getExistingDirectory(self, teksten.KIES_EXPORT_MAP, str(wortel.parent))
-        return str(Path(map) / (wortel.name + teksten.EXPORT_SENSE_SUFFIX)) if map else ""
+        if not map:
+            return
+        doel, modus = Path(map) / (wortel.name + teksten.EXPORT_SENSE_SUFFIX), self._zijpaneel.modus
+        self._taak(
+            lambda voortgang: exporteer_sense(taken, doel, modus, voortgang),
+            teksten.VOORTGANG_EXPORT,
+            lambda encoder: self._klaar_export(str(doel), encoder),
+        )
+
+    def _klaar_export(self, doel: str, encoder: str) -> None:
+        self.statusBar().showMessage(
+            teksten.KLAAR_EXPORT.format(pad=doel, encoder=encoder, fps=self._snelheid), 15000
+        )
 
     def _taak(
         self,

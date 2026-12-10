@@ -43,13 +43,12 @@ MENU_EXPORTEREN = "Geblurde video &exporteren…"
 MENU_AFSLUITEN = "&Afsluiten"
 KIES_VIDEO = "Kies een video"
 KIES_SENSE = "Kies de map van de Sense-export (de map met Program en Data)"
-KIES_CAMERA = "Kies een camera"
-KIES_CAMERA_TEKST = "Welke camera wil je openen?"
-CAMERA_REGEL = "{naam}  ·  {fragmenten} fragmenten"
 KIES_EXPORT_MAP = "Kies waar de geblurde Sense-export komt te staan"
-INFO_SENSE_EXPORT = (
-    "Alleen {naam} wordt geblurd. Andere camera's worden ongewijzigd meegekopieerd; "
-    "open de nieuwe export opnieuw om ook die te blurren."
+LABEL_CAMERA = "Camera"
+CAMERA_KLAAR = "{naam} ✓"
+VRAAG_ONGEANALYSEERD = (
+    "Deze camera's zijn niet geanalyseerd en worden ongewijzigd (dus niet geblurd) "
+    "meegekopieerd:\n{namen}\n\nDoorgaan?"
 )
 FILTER_VIDEO = "Video's (*.mp4 *.m4v *.mkv *.avi *.mov);;Alle bestanden (*)"
 FILTER_EXPORT = "MP4-video (*.mp4)"

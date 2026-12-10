@@ -32,12 +32,16 @@ class Zijpaneel(QWidget):
     # Selectie, blurmodus of voorvertoning is gewijzigd: het beeld moet opnieuw getekend worden
     gewijzigd = Signal()
     spring_naar = Signal(int)
+    # Index van de gekozen camera (alleen bij een Sense-export met meer camera's)
+    camera_gekozen = Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
         self.setFixedWidth(320)
         self._analyseer = QPushButton(teksten.KNOP_ANALYSEREN)
         self._analyseer.setObjectName("primair")
+        self._camera = QComboBox()
+        self._camera_label = QLabel(teksten.LABEL_CAMERA)
         self._detectie = QComboBox()
         for naam, interval in teksten.DETECTIE_KEUZES:
             self._detectie.addItem(naam, interval)
@@ -67,6 +71,8 @@ class Zijpaneel(QWidget):
         knoppen.addWidget(niets)
         layout = QVBoxLayout(self)
         for widget in (
+            self._camera_label,
+            self._camera,
             self._analyseer,
             QLabel(teksten.LABEL_MODEL),
             self._model,
@@ -83,6 +89,7 @@ class Zijpaneel(QWidget):
         layout.addLayout(knoppen)
         layout.addWidget(self._exporteer)
 
+        self._camera.currentIndexChanged.connect(self.camera_gekozen)
         self._analyseer.clicked.connect(self.analyseer_gevraagd)
         self._exporteer.clicked.connect(self.exporteer_gevraagd)
         self._modus.currentIndexChanged.connect(self.gewijzigd)
@@ -122,8 +129,30 @@ class Zijpaneel(QWidget):
             item.data(PERSOON_ID) for item in items if item.checkState() == Qt.CheckState.Checked
         }
 
-    def vul(self, bereiken: dict[int, tuple[int, int]], fps: float) -> None:
-        """Toont de gevonden personen, standaard aangevinkt (veilig: liever te veel blur)."""
+    def zet_cameras(self, namen: list[str]) -> None:
+        """Toont de camera-keuze bij een export met meer camera's, anders verborgen."""
+        self._camera.blockSignals(True)
+        self._camera.clear()
+        self._camera.addItems(namen)
+        self._camera.blockSignals(False)
+        for widget in (self._camera_label, self._camera):
+            widget.setVisible(len(namen) > 1)
+
+    def kies_camera(self, nummer: int) -> None:
+        self._camera.blockSignals(True)
+        self._camera.setCurrentIndex(nummer)
+        self._camera.blockSignals(False)
+
+    def markeer_camera(self, nummer: int, naam: str, geanalyseerd: bool) -> None:
+        """Zet een vinkje achter de naam van een camera die al geanalyseerd is."""
+        self._camera.setItemText(
+            nummer, teksten.CAMERA_KLAAR.format(naam=naam) if geanalyseerd else naam
+        )
+
+    def vul(
+        self, bereiken: dict[int, tuple[int, int]], fps: float, gekozen: set[int] | None = None
+    ) -> None:
+        """Toont de gevonden personen; standaard aangevinkt (veilig: liever te veel blur)."""
         self._personen.blockSignals(True)
         self._personen.clear()
         for nr, (eerste, laatste) in sorted(bereiken.items()):
@@ -133,7 +162,8 @@ class Zijpaneel(QWidget):
                 )
             )
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(Qt.CheckState.Checked)
+            aan = gekozen is None or nr in gekozen
+            item.setCheckState(Qt.CheckState.Checked if aan else Qt.CheckState.Unchecked)
             item.setData(PERSOON_ID, nr)
             item.setData(EERSTE_FRAME, eerste)
             self._personen.addItem(item)
@@ -152,6 +182,7 @@ class Zijpaneel(QWidget):
                 item.setCheckState(Qt.CheckState.Unchecked if aan else Qt.CheckState.Checked)
 
     def zet_status(self, *, video_open: bool, bezig: bool, analyse_klaar: bool) -> None:
+        self._camera.setEnabled(not bezig)
         self._analyseer.setEnabled(video_open and not bezig)
         self._exporteer.setEnabled(analyse_klaar and not bezig)
 

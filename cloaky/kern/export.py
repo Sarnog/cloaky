@@ -4,7 +4,7 @@ import shutil
 from collections.abc import Iterator
 from fractions import Fraction
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 import av
 from av.video.codeccontext import VideoCodecContext
@@ -52,11 +52,8 @@ def exporteer(
 ) -> str | None:
     """Schrijft de video met de geselecteerde personen geblurd; geeft de gebruikte encoder terug.
 
-    Een camera-map uit een Sense-export geeft een complete nieuwe export (`pad_uit` is dan de
-    nieuwe map). Bij annuleren wordt het onvolledige resultaat verwijderd en is de uitkomst None.
+    Bij annuleren wordt het onvolledige bestand verwijderd en is de uitkomst None.
     """
-    if pad_in.is_dir():
-        return _exporteer_sense(pad_in, pad_uit, analyse, geselecteerd, modus, voortgang)
     # Schrijven naar het bronbestand (ook via een hardlink) wist het origineel voor het gelezen is
     if pad_uit.exists() and pad_uit.samefile(pad_in):
         raise ValueError(teksten.FOUT_EXPORT_ZELFDE)
@@ -108,22 +105,30 @@ def _open_uitvoer(
     raise RuntimeError(teksten.FOUT_GEEN_ENCODER)
 
 
-def _exporteer_sense(
-    camera_map: Path,
-    uit: Path,
-    analyse: Analyse,
-    geselecteerd: set[int],
-    modus: Modus,
-    voortgang: Voortgang,
+class SenseTaak(NamedTuple):
+    """Eén camera van een Sense-export die geblurd moet worden."""
+
+    camera_map: Path
+    analyse: Analyse
+    geselecteerd: set[int]
+
+
+def exporteer_sense(
+    taken: list[SenseTaak], uit: Path, modus: Modus, voortgang: Voortgang
 ) -> str | None:
-    """Kopieert de export naar `uit` en vervangt de beelden van deze camera door geblurde."""
-    camera = Camera(camera_map, tuple(sorted(camera_map.glob("*/*.Video.data"))))
-    wortel = export_wortel(camera_map)
+    """Schrijft een complete nieuwe Sense-export in `uit`: de camera's in `taken` met geblurde
+    beelden, al het andere (ook andere camera's en de SensePlayer) ongewijzigd meegekopieerd.
+
+    Bij annuleren wordt de nieuwe map verwijderd en is de uitkomst None.
+    """
+    wortel = export_wortel(taken[0].camera_map)
     if uit.exists() or uit.resolve().is_relative_to(wortel.resolve()):
         raise ValueError(teksten.FOUT_EXPORT_BESTAAT)
+    brons = [SenseBron(Camera.van_map(taak.camera_map)) for taak in taken]
     vervangen = {
         p.resolve()
-        for f in camera.fragmenten
+        for bron in brons
+        for f in bron.camera.fragmenten
         for p in (f, f.with_name(f.name.replace(".data", ".index")))
     }
     shutil.copytree(
@@ -131,24 +136,34 @@ def _exporteer_sense(
         uit,
         ignore=lambda map, namen: [n for n in namen if (Path(map) / n).resolve() in vervangen],
     )
-    nieuw = uit / camera_map.relative_to(wortel)
+    totaal, gedaan = sum(bron.aantal for bron in brons), 0
     try:
-        with SenseBron(camera) as bron, bron.vooruit() as frames:
-            if not _schrijf_camera(bron, frames, nieuw, analyse, geselecteerd, modus, voortgang):
+        for taak, bron in zip(taken, brons, strict=True):
+            nieuw = uit / taak.camera_map.relative_to(wortel)
+            with bron, bron.vooruit() as frames:
+                klaar = _schrijf_camera(
+                    bron, frames, nieuw, taak, modus, _deel(voortgang, gedaan, totaal)
+                )
+            if not klaar:
                 shutil.rmtree(uit)
                 return None
+            gedaan += bron.aantal
     except BaseException:
         shutil.rmtree(uit, ignore_errors=True)
         raise
     return SENSE_ENCODER
 
 
+def _deel(voortgang: Voortgang, begin: int, totaal: int) -> Voortgang:
+    """Voortgang van één camera, opgeteld bij wat de eerdere camera's al klaar hadden."""
+    return lambda gedaan, _: voortgang(begin + gedaan, totaal)
+
+
 def _schrijf_camera(
     bron: SenseBron,
     frames: Iterator[tuple[int, Beeld]],
     nieuw: Path,
-    analyse: Analyse,
-    geselecteerd: set[int],
+    taak: SenseTaak,
     modus: Modus,
     voortgang: Voortgang,
 ) -> bool:
@@ -158,36 +173,47 @@ def _schrijf_camera(
     fragment = -1
     schrijver: FragmentSchrijver | None = None
     encoder: VideoCodecContext | None = None
-    for nummer, beeld in frames:
-        # Een nieuw fragment krijgt zijn eigen bestand en encoder: het begint met een sleutelframe
-        if fragment < 0 or nummer >= bron.begin[fragment + 1]:
-            if schrijver and encoder:
-                _leeg(encoder, schrijver)
-                schrijver.sluit()
-            fragment += 1
-            kop, opnamen = fragmenten[fragment]
-            pad = nieuw / bron.camera.fragmenten[fragment].relative_to(bron.camera.map)
-            pad.parent.mkdir(parents=True, exist_ok=True)
-            schrijver = FragmentSchrijver(pad, kop, opnamen)
-            encoder = _sense_encoder(bron)
-            groottes[pad.parent.name + "/" + pad.name.removesuffix(".Video.data")] = 0
+    try:
+        for nummer, beeld in frames:
+            # Een nieuw fragment krijgt zijn eigen bestand en encoder: het begint met een
+            # sleutelframe
+            if fragment < 0 or nummer >= bron.begin[fragment + 1]:
+                if schrijver and encoder:
+                    _leeg(encoder, schrijver)
+                    schrijver.sluit()
+                fragment += 1
+                kop, opnamen = fragmenten[fragment]
+                pad = nieuw / bron.camera.fragmenten[fragment].relative_to(bron.camera.map)
+                pad.parent.mkdir(parents=True, exist_ok=True)
+                schrijver = FragmentSchrijver(pad, kop, opnamen)
+                encoder = _sense_encoder(bron)
+                groottes[pad.parent.name + "/" + pad.name.removesuffix(".Video.data")] = 0
+            assert schrijver and encoder
+            personen = [
+                p
+                for i, p in taak.analyse.per_frame.get(nummer, {}).items()
+                if i in taak.geselecteerd
+            ]
+            frame = av.VideoFrame.from_ndarray(
+                blur_frame(beeld, personen, modus)[: bron.hoogte // 2 * 2, : bron.breedte // 2 * 2],
+                format="bgr24",
+            )
+            frame.pts = nummer - bron.begin[fragment]
+            # Sleutelframes staan vast in de kop van elk record: de encoder volgt het origineel
+            if fragmenten[fragment][1][nummer - bron.begin[fragment]].sleutel:
+                frame.pict_type = PictureType.I
+            for pakket in encoder.encode(frame):
+                schrijver.schrijf(bytes(pakket), pakket.is_keyframe)
+            if not voortgang(nummer + 1, bron.aantal):
+                schrijver.afbreken()
+                return False
         assert schrijver and encoder
-        personen = [p for i, p in analyse.per_frame.get(nummer, {}).items() if i in geselecteerd]
-        frame = av.VideoFrame.from_ndarray(
-            blur_frame(beeld, personen, modus)[: bron.hoogte // 2 * 2, : bron.breedte // 2 * 2],
-            format="bgr24",
-        )
-        frame.pts = nummer - bron.begin[fragment]
-        # Sleutelframes staan vast in de kop van elk record: de encoder volgt het origineel
-        if fragmenten[fragment][1][nummer - bron.begin[fragment]].sleutel:
-            frame.pict_type = PictureType.I
-        for pakket in encoder.encode(frame):
-            schrijver.schrijf(bytes(pakket), pakket.is_keyframe)
-        if not voortgang(nummer + 1, bron.aantal):
-            return False
-    assert schrijver and encoder
-    _leeg(encoder, schrijver)
-    schrijver.sluit()
+        _leeg(encoder, schrijver)
+        schrijver.sluit()
+    except BaseException:
+        if schrijver:
+            schrijver.afbreken()
+        raise
     for naam in groottes:
         groottes[naam] = (nieuw / (naam + ".Video.data")).stat().st_size
     pas_blokken_aan(nieuw / "blocks.index", groottes)
