@@ -89,7 +89,7 @@ class Persoon:
 
 
 # Persoon-ids vanaf dit getal zijn kentekens: ze delen de lijst, tracker en blur met personen
-PLAAT_BEGIN = 10_000
+PLAAT_BEGIN = 1_000_000
 
 
 def is_kenteken(persoon_id: int) -> bool:
