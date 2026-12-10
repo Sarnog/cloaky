@@ -297,7 +297,7 @@ def _beste_opstelling(
         if onthouden and onthouden[0] != apparaat:
             continue
         try:
-            wachtrij = ov.AsyncInferQueue(core.compile_model(model, apparaat, opties))
+            wachtrij = _compileer(core, model, apparaat, opties)
         except RuntimeError as uitzondering:
             # Defecte of ontbrekende driver: deze opstelling valt af
             fout = uitzondering
@@ -317,6 +317,19 @@ def _beste_opstelling(
         bestand.parent.mkdir(parents=True, exist_ok=True)
         bestand.write_text(json.dumps(bekend))
     return duur, apparaten, wachtrij
+
+
+def _compileer(
+    core: ov.Core, model: ov.Model, apparaat: str, opties: dict[str, str]
+) -> ov.AsyncInferQueue:
+    """Compileert het model; lukt dat niet met meerdere parallelle stromen (te weinig geheugen of
+    kernen), dan met de standaardinstelling van het apparaat: langzamer, maar werkend."""
+    try:
+        return ov.AsyncInferQueue(core.compile_model(model, apparaat, opties))
+    except RuntimeError:
+        if not opties:
+            raise
+        return ov.AsyncInferQueue(core.compile_model(model, apparaat, {}))
 
 
 def _meet(wachtrij: ov.AsyncInferQueue) -> float:
