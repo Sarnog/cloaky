@@ -24,6 +24,15 @@ BLOKKEN = 6
 BLOKKEN_ACHTERGROND = 40
 
 
+class Sterkte(Enum):
+    """Hoe grof er geblurd wordt: het aantal blokken over de grootste afmeting (0 = zwart)."""
+
+    FIJN = 12
+    NORMAAL = BLOKKEN
+    STERK = 3
+    ZWART = 0
+
+
 class Modus(Enum):
     GEEN = "geen"
     GEZICHT = "gezicht"
@@ -40,6 +49,7 @@ class Blurkeuze:
     achtergrond: bool = False
     # Handmatige maskers, voor wat het model niet automatisch vindt
     maskers: Sequence[Masker] = ()
+    sterkte: Sterkte = Sterkte.NORMAAL
 
     # Per persoon-id de frames waar de blur wisselt: aan, uit bij het eerste frame, weer aan bij het
     # tweede, enzovoort. Zo houdt een persoon een stuk zonder blur terwijl het spoor doorloopt.
@@ -118,12 +128,13 @@ def blur_frame(
         for gebied in vrij:
             _toepas(resultaat, beeld, gebied, None)
     for gebied in blur:
-        _toepas(resultaat, beeld, gebied, BLOKKEN)
+        _toepas(resultaat, beeld, gebied, keuze.sterkte.value)
     return resultaat
 
 
 def _toepas(doel: Beeld, bron: Beeld, gebied: _Gebied, blokken: int | None) -> None:
-    """Zet het gebied uit `bron` in `doel`: grof gepixeld, of ongewijzigd bij `blokken` None."""
+    """Zet het gebied uit `bron` in `doel`: grof gepixeld, zwart bij 0 blokken, of ongewijzigd
+    bij `blokken` None."""
     hoogte, breedte = bron.shape[:2]
     ruim = gebied.box.vergroot(gebied.marge).begrens(breedte, hoogte)
     x1, y1, x2, y2 = round(ruim.x1), round(ruim.y1), round(ruim.x2), round(ruim.y2)
@@ -131,7 +142,9 @@ def _toepas(doel: Beeld, bron: Beeld, gebied: _Gebied, blokken: int | None) -> N
         return
     pixels: np.ndarray = bron[y1:y2, x1:x2]
     h, b = pixels.shape[:2]
-    if blokken:
+    if blokken == 0:
+        pixels = np.zeros_like(pixels)
+    elif blokken:
         blok = max(1, max(h, b) // blokken)
         klein = cv2.resize(
             pixels, (max(1, b // blok), max(1, h // blok)), interpolation=cv2.INTER_AREA

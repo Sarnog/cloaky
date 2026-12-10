@@ -92,3 +92,23 @@ def test_verbind_plakt_nooit_een_kenteken_aan_een_persoon() -> None:
     per_frame = {0: {1: persoon(0)}, 1: {1: persoon(10)}, 6: {PLAAT_BEGIN: persoon(60)}}
     verbonden = verbind(per_frame, max_gat=10, fps=10)
     assert set(verbonden[6]) == {PLAAT_BEGIN} and sorted(verbonden) == [0, 1, 6]
+
+
+def _kleur(*waarden: float) -> np.ndarray:
+    kleur = np.zeros(8, np.float32)
+    kleur[: len(waarden)] = waarden
+    return kleur / kleur.sum()
+
+
+def test_verbind_wijst_andere_kleding_af_en_herkent_terugkomer() -> None:
+    # Spoor 1 eindigt; 2 (andere kleding) begint ernaast; 3 (zelfde kleding) komt 50 frames later
+    per_frame = {
+        0: {1: persoon(0)},
+        5: {2: persoon(10)},
+        60: {3: persoon(900)},
+    }
+    uiterlijk = {1: _kleur(1, 0), 2: _kleur(0, 1), 3: _kleur(1, 0.01)}
+    verbonden = verbind(per_frame, max_gat=10, fps=10, uiterlijk=uiterlijk, herken_gat=100)
+    # 2 blijft een eigen persoon (kleding wijkt af); 3 krijgt het id van 1 zonder gat te vullen
+    assert set(verbonden[5]) == {2} and set(verbonden[60]) == {1}
+    assert sorted(verbonden) == [0, 5, 60]

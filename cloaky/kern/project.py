@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from cloaky.kern.analyse import Analyse
-from cloaky.kern.blur import Modus
+from cloaky.kern.blur import Modus, Sterkte
 from cloaky.kern.masker import Masker, Vorm
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, PersonenPerFrame, Persoon
 
@@ -40,6 +40,7 @@ class Project:
     camera_namen: list[str] = field(default_factory=list)
     standaard: Modus = Modus.PERSOON
     achtergrond: bool = False
+    sterkte: Sterkte = Sterkte.NORMAAL
 
 
 def bewaar(project: Project, pad: Path) -> None:
@@ -49,6 +50,7 @@ def bewaar(project: Project, pad: Path) -> None:
         "camera_namen": project.camera_namen,
         "standaard": project.standaard.value,
         "achtergrond": project.achtergrond,
+        "sterkte": project.sterkte.name,
         "werken": [_naar_json(w) for w in project.werken],
     }
     arrays: dict[str, np.ndarray] = {"meta": np.array(json.dumps(meta))}
@@ -78,7 +80,12 @@ def laad(pad: Path) -> Project:
     except (KeyError, OSError, ValueError) as fout:
         raise ValueError(f"{pad.name} is geen geldig Cloaky-project") from fout
     return Project(
-        werken, meta["camera_namen"], Modus(meta["standaard"]), bool(meta["achtergrond"])
+        werken,
+        meta["camera_namen"],
+        Modus(meta["standaard"]),
+        bool(meta["achtergrond"]),
+        # Projecten uit versie 1.1 kennen de blurkracht nog niet
+        Sterkte[meta.get("sterkte", "NORMAAL")],
     )
 
 
