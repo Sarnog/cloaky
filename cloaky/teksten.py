@@ -88,13 +88,23 @@ TIP_MODEL = (
     "Snel: klein model. Nauwkeurig: groot model, vindt meer verre personen maar is ruim twee "
     "keer trager. Gemengd: het kleine model overal, het grote waar beweging of een persoon is."
 )
-LABEL_BLUR = "Blurren"
-MODUS_GEZICHT = "Gezichten"
-MODUS_PERSOON = "Hele personen"
+LABEL_BLUR = "Blurren (standaard voor iedereen)"
+BLUR_PERSOON = "Hele personen"
+BLUR_GEZICHT = "Alleen gezichten"
+BLUR_GEEN = "Niet blurren"
+BLUR_STANDAARD = "Standaard"
+TIP_STANDAARD = "Geldt voor elke persoon die hieronder op Standaard staat."
+ACHTERGROND = "Omkeren: ook de achtergrond blurren"
+TIP_ACHTERGROND = (
+    "Het hele beeld wordt geblurd. Personen die op Niet blurren staan blijven scherp, personen "
+    "op Alleen gezichten blijven scherp met een geblurd gezicht."
+)
 VOORVERTONING = "Blur tonen in beeld"
 KADERS = "Kaders om personen tonen"
-LABEL_PERSONEN = "Personen (aangevinkt = geblurd)"
+LABEL_PERSONEN = "Personen en hun blurmodus"
 PERSOON_REGEL = "Persoon {nr}  ·  {van} tot {tot}"
-KNOP_ALLES = "Alles"
-KNOP_NIETS = "Niets"
-TIP_PERSONEN = "Klik een persoon in het beeld of vink hem aan. Dubbelklik om naar hem te springen."
+KNOP_STANDAARD = "Alle personen op Standaard"
+TIP_PERSONEN = (
+    "Klik een persoon in het beeld om zijn blurmodus te wisselen. Dubbelklik om naar hem te "
+    "springen."
+)

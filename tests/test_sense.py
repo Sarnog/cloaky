@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from cloaky.kern.analyse import Analyse
-from cloaky.kern.blur import Modus
+from cloaky.kern.blur import Blurkeuze
 from cloaky.kern.export import SenseTaak, exporteer_sense
 from cloaky.kern.sense import (
     BLOK,
@@ -59,8 +59,8 @@ def test_exporteer_schrijft_complete_nieuwe_export(export: Path, tmp_path: Path)
     (camera,) = vind_cameras(export)
     uit = tmp_path / "uit"
     analyse = Analyse({}, "test")
-    taken = [SenseTaak(camera.map, analyse, set())]
-    assert exporteer_sense(taken, uit, Modus.PERSOON, lambda g, t: True) == "libx264"
+    taken = [SenseTaak(camera.map, analyse, Blurkeuze())]
+    assert exporteer_sense(taken, uit, lambda g, t: True) == "libx264"
     # Alles buiten de camera is meegekopieerd, het origineel is onaangeroerd
     assert (uit / "Program" / "SensePlayer.exe").read_bytes() == b"speler"
     (nieuw,) = vind_cameras(uit)
@@ -82,23 +82,23 @@ def test_exporteer_schrijft_complete_nieuwe_export(export: Path, tmp_path: Path)
 def test_exporteer_annuleren_ruimt_op(export: Path, tmp_path: Path) -> None:
     (camera,) = vind_cameras(export)
     uit = tmp_path / "uit"
-    taken = [SenseTaak(camera.map, Analyse({}, "t"), set())]
-    assert exporteer_sense(taken, uit, Modus.PERSOON, lambda g, t: False) is None
+    taken = [SenseTaak(camera.map, Analyse({}, "t"), Blurkeuze())]
+    assert exporteer_sense(taken, uit, lambda g, t: False) is None
     assert not uit.exists()
 
 
 def test_export_naar_bestaande_map_geweigerd(export: Path, tmp_path: Path) -> None:
     (camera,) = vind_cameras(export)
     with pytest.raises(ValueError):
-        taken = [SenseTaak(camera.map, Analyse({}, "t"), set())]
-        exporteer_sense(taken, tmp_path, Modus.PERSOON, lambda g, t: True)
+        taken = [SenseTaak(camera.map, Analyse({}, "t"), Blurkeuze())]
+        exporteer_sense(taken, tmp_path, lambda g, t: True)
 
 
 def test_exporteer_meerdere_camera_s_in_een_keer(export: Path, tmp_path: Path) -> None:
     eerste = vind_cameras(export)[0]
     tweede = eerste.map.with_name("DivaStore_002")
     shutil.copytree(eerste.map, tweede)
-    taken = [SenseTaak(c.map, Analyse({}, "t"), set()) for c in vind_cameras(export)]
+    taken = [SenseTaak(c.map, Analyse({}, "t"), Blurkeuze()) for c in vind_cameras(export)]
     gemeld: list[tuple[int, int]] = []
 
     def voortgang(gedaan: int, totaal: int) -> bool:
@@ -106,7 +106,7 @@ def test_exporteer_meerdere_camera_s_in_een_keer(export: Path, tmp_path: Path) -
         return True
 
     uit = tmp_path / "uit"
-    assert exporteer_sense(taken, uit, Modus.PERSOON, voortgang)
+    assert exporteer_sense(taken, uit, voortgang)
     assert len(vind_cameras(uit)) == 2
     # De voortgang loopt over beide camera's door: 2 x 40 frames
     assert gemeld[-1] == (80, 80) and gemeld[0][1] == 80

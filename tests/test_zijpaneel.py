@@ -1,0 +1,23 @@
+"""Zijpaneel: standaardmodus, afwijkende modus per persoon en omkeren."""
+
+from pytestqt.qtbot import QtBot
+
+from cloaky.gui.zijpaneel import Zijpaneel
+from cloaky.kern.blur import Modus
+
+
+def test_standaard_en_afwijkende_modus_per_persoon(qtbot: QtBot) -> None:
+    paneel = Zijpaneel()
+    qtbot.addWidget(paneel)
+    paneel.vul({1: (0, 50), 2: (10, 80)}, fps=25)
+    # Zonder keuzes volgt iedereen de standaard (hele personen)
+    assert paneel.keuze().standaard is Modus.PERSOON and paneel.keuze().afwijkend == {}
+    # Een klik wisselt door: Standaard > Hele personen > Alleen gezichten > Niet blurren
+    for _ in range(3):
+        paneel.wissel(2)
+    keuze = paneel.keuze()
+    assert keuze.afwijkend == {2: Modus.GEEN}
+    assert keuze.modus(1) is Modus.PERSOON and keuze.modus(2) is Modus.GEEN
+    # Terug naar standaard en de keuzes blijven bewaard bij opnieuw vullen
+    paneel.vul({1: (0, 50), 2: (10, 80)}, fps=25, afwijkend={1: Modus.GEZICHT})
+    assert paneel.afwijkend() == {1: Modus.GEZICHT}

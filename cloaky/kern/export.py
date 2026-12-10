@@ -13,7 +13,7 @@ from av.video.stream import VideoStream
 
 from cloaky import teksten
 from cloaky.kern.analyse import Analyse, Voortgang
-from cloaky.kern.blur import Modus, blur_frame
+from cloaky.kern.blur import Blurkeuze, blur_frame
 from cloaky.kern.bron import Beeld, Videobron
 from cloaky.kern.sense import (
     Camera,
@@ -46,11 +46,10 @@ def exporteer(
     pad_in: Path,
     pad_uit: Path,
     analyse: Analyse,
-    geselecteerd: set[int],
-    modus: Modus,
+    keuze: Blurkeuze,
     voortgang: Voortgang,
 ) -> str | None:
-    """Schrijft de video met de geselecteerde personen geblurd; geeft de gebruikte encoder terug.
+    """Schrijft de video geblurd volgens de keuze; geeft de gebruikte encoder terug.
 
     Bij annuleren wordt het onvolledige bestand verwijderd en is de uitkomst None.
     """
@@ -65,11 +64,9 @@ def exporteer(
         afgebroken = False
         try:
             for teller, (nummer, beeld) in enumerate(frames):
-                personen = [
-                    p for i, p in analyse.per_frame.get(nummer, {}).items() if i in geselecteerd
-                ]
+                personen = analyse.per_frame.get(nummer, {})
                 frame = av.VideoFrame.from_ndarray(
-                    blur_frame(beeld, personen, modus)[:hoogte, :breedte], format="bgr24"
+                    blur_frame(beeld, personen, keuze)[:hoogte, :breedte], format="bgr24"
                 )
                 frame.pts = teller
                 uit.mux(stroom.encode(frame))
@@ -110,12 +107,10 @@ class SenseTaak(NamedTuple):
 
     camera_map: Path
     analyse: Analyse
-    geselecteerd: set[int]
+    keuze: Blurkeuze
 
 
-def exporteer_sense(
-    taken: list[SenseTaak], uit: Path, modus: Modus, voortgang: Voortgang
-) -> str | None:
+def exporteer_sense(taken: list[SenseTaak], uit: Path, voortgang: Voortgang) -> str | None:
     """Schrijft een complete nieuwe Sense-export in `uit`: de camera's in `taken` met geblurde
     beelden, al het andere (ook andere camera's en de SensePlayer) ongewijzigd meegekopieerd.
 
@@ -141,9 +136,7 @@ def exporteer_sense(
         for taak, bron in zip(taken, brons, strict=True):
             nieuw = uit / taak.camera_map.relative_to(wortel)
             with bron, bron.vooruit() as frames:
-                klaar = _schrijf_camera(
-                    bron, frames, nieuw, taak, modus, _deel(voortgang, gedaan, totaal)
-                )
+                klaar = _schrijf_camera(bron, frames, nieuw, taak, _deel(voortgang, gedaan, totaal))
             if not klaar:
                 shutil.rmtree(uit)
                 return None
@@ -164,7 +157,6 @@ def _schrijf_camera(
     frames: Iterator[tuple[int, Beeld]],
     nieuw: Path,
     taak: SenseTaak,
-    modus: Modus,
     voortgang: Voortgang,
 ) -> bool:
     """Blurt alle frames en schrijft ze per fragment; False als de gebruiker annuleert."""
@@ -189,13 +181,11 @@ def _schrijf_camera(
                 encoder = _sense_encoder(bron)
                 groottes[pad.parent.name + "/" + pad.name.removesuffix(".Video.data")] = 0
             assert schrijver and encoder
-            personen = [
-                p
-                for i, p in taak.analyse.per_frame.get(nummer, {}).items()
-                if i in taak.geselecteerd
-            ]
+            personen = taak.analyse.per_frame.get(nummer, {})
             frame = av.VideoFrame.from_ndarray(
-                blur_frame(beeld, personen, modus)[: bron.hoogte // 2 * 2, : bron.breedte // 2 * 2],
+                blur_frame(beeld, personen, taak.keuze)[
+                    : bron.hoogte // 2 * 2, : bron.breedte // 2 * 2
+                ],
                 format="bgr24",
             )
             frame.pts = nummer - bron.begin[fragment]
