@@ -60,7 +60,35 @@ KLAAR_EXPORT = "Opgeslagen als {pad} ({encoder}, {fps:.1f} fps)."
 EXPORT_SENSE_SUFFIX = "_geblurd"
 SPEEL = "▶"
 PAUZE = "⏸"
-TIJD = "{nu} / {totaal}"
+TIJD = "{nu} / {totaal} · frame {frame} / {frames}"
+# Afspeelbalk: (knoptekst, tip) per knop, en de afspeelsnelheden
+TIP_BEGIN = "Naar het begin (Home)"
+TIP_TERUG_GROOT = "10 seconden terug (Shift+Pijl links)"
+TIP_TERUG = "Een frame terug (Pijl links)"
+TIP_VOORUIT = "Een frame vooruit (Pijl rechts)"
+TIP_VOORUIT_GROOT = "10 seconden vooruit (Shift+Pijl rechts)"
+TIP_EINDE = "Naar het einde (End)"
+TIP_SPEEL = "Afspelen of pauzeren (spatie)"
+TIP_SNELHEID = "Afspeelsnelheid ([ langzamer, ] sneller)"
+SNELHEDEN = (
+    (0.1, "0,1x"),
+    (0.25, "0,25x"),
+    (0.5, "0,5x"),
+    (1.0, "1x"),
+    (2.0, "2x"),
+    (4.0, "4x"),
+    (8.0, "8x"),
+)
+MENU_AFSPELEN = "&Afspelen"
+MENU_SPRING_TIJD = "Ga naar tijd…"
+MENU_SPRING_FRAME = "Ga naar frame…"
+SPRING_TIJD_TITEL = "Ga naar tijd"
+SPRING_TIJD_VRAAG = "Tijd (uu:mm:ss, mm:ss of seconden):"
+SPRING_FRAME_TITEL = "Ga naar frame"
+SPRING_FRAME_VRAAG = "Framenummer (1 tot {frames}):"
+MENU_LUS = "Herhalen"
+MENU_SNELHEID_OMHOOG = "Sneller"
+MENU_SNELHEID_OMLAAG = "Langzamer"
 MODEL_LADEN = "Model laden…"
 VOORTGANG_ANALYSE = "Analyseren: frame {gedaan} van {totaal} · {fps:.1f} fps"
 VOORTGANG_EXPORT = "Exporteren: frame {gedaan} van {totaal} · {fps:.1f} fps"

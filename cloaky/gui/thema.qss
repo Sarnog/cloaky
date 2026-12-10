@@ -24,3 +24,9 @@ Zijpaneel QLabel {
     margin-top: 6px;
     font-weight: bold;
 }
+
+/* Knoppen onder het beeld: compact, zodat de hele afspeelbalk past */
+QPushButton#transport {
+    padding: 4px 8px;
+    min-width: 20px;
+}

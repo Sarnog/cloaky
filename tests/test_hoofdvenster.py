@@ -8,7 +8,7 @@ from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
 from cloaky import teksten
-from cloaky.gui.hoofdvenster import Hoofdvenster
+from cloaky.gui.hoofdvenster import Hoofdvenster, _lees_tijd
 from cloaky.kern.masker import Vorm
 from tests.conftest import AANTAL
 
@@ -60,7 +60,7 @@ def test_sense_export_toont_alle_camera_s(
     venster = Hoofdvenster()
     qtbot.addWidget(venster)
     venster._open_sense()
-    keuze = venster.findChild(QComboBox)
+    keuze = venster._zijpaneel.findChild(QComboBox)
     assert keuze is not None and keuze.count() == 2
     # Omschakelen laadt de andere camera in het venster
     venster._zijpaneel.camera_gekozen.emit(1)
@@ -90,3 +90,33 @@ def test_masker_tekenen_wordt_geblurd_en_exporteerbaar(
     assert venster._sessie.maskers[0].tot == 5
     venster._masker_verwijder()
     assert venster._sessie.maskers == [] and not venster._sessie.bewerkt
+
+
+def test_frame_voor_frame_zoeken_en_snelheid(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._laad([(video, video.name)])
+    venster._spring_relatief(3)
+    assert venster._nummer == 3
+    venster._spring_relatief(-1)
+    assert venster._nummer == 2
+    # Niet voorbij begin of einde
+    venster._spring_relatief(-1000)
+    assert venster._nummer == 0
+    venster._spring_relatief(1000)
+    assert venster._nummer == venster._laatste_frame
+    assert "frame" in venster._tijd.text()
+    # Acht keer zo snel: de timer blijft op ~30 Hz en er worden frames overgeslagen
+    venster._snelheid_keuze.setCurrentIndex(venster._snelheid_keuze.findData(8.0))
+    venster._wissel_afspelen()
+    assert venster._stap > 1 or venster._timer.interval() >= 33
+    venster._pauzeer()
+
+
+def test_tijd_lezen() -> None:
+    assert _lees_tijd("1:30") == 90
+    assert _lees_tijd("0:01:05,5") == 65.5
+    assert _lees_tijd("12") == 12
+    assert _lees_tijd("abc") is None

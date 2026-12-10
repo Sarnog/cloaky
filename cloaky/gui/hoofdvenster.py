@@ -9,8 +9,10 @@ import av
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -39,10 +41,23 @@ def _tijd(seconden: float) -> str:
     return f"{int(seconden) // 60}:{int(seconden) % 60:02d}"
 
 
+def _lees_tijd(tekst: str) -> float | None:
+    """Leest "uu:mm:ss", "mm:ss" of "seconden"; None als het geen tijd is."""
+    try:
+        seconden = 0.0
+        for deel in tekst.strip().replace(",", ".").split(":"):
+            seconden = seconden * 60 + float(deel)
+    except ValueError:
+        return None
+    return seconden
+
+
 # Voor een export met alleen handmatige maskers: geen automatisch gevonden personen
 LEGE_ANALYSE = Analyse({}, "-")
 # Wachttijd (ms) na de laatste beweging van de voortgangsbalk voor er gezocht wordt
 ZOEK_VERTRAGING_MS = 40
+# Het afspelen tekent hooguit zo vaak per seconde
+MIN_INTERVAL_MS = 33
 
 
 @dataclass
@@ -94,7 +109,15 @@ class Hoofdvenster(QMainWindow):
         self._weergave.setToolTip(teksten.TIP_ZOOM)
         self._zijpaneel = Zijpaneel()
         self._speel = QPushButton(teksten.SPEEL)
+        self._speel.setToolTip(teksten.TIP_SPEEL)
         self._speel.setShortcut(QKeySequence(Qt.Key.Key_Space))
+        self._snelheid_keuze = QComboBox()
+        self._snelheid_keuze.setToolTip(teksten.TIP_SNELHEID)
+        for factor, naam in teksten.SNELHEDEN:
+            self._snelheid_keuze.addItem(naam, factor)
+        self._snelheid_keuze.setCurrentIndex(self._snelheid_keuze.findData(1.0))
+        # Op hoge snelheid slaat het afspelen frames over om de timer niet te overbelasten
+        self._stap = 1
         self._schuif = QSlider(Qt.Orientation.Horizontal)
         self._tijd = QLabel()
         self._voortgang = QProgressBar()
@@ -110,6 +133,7 @@ class Hoofdvenster(QMainWindow):
         self._timer.timeout.connect(self._volgend)
         self._speel.clicked.connect(self._wissel_afspelen)
         self._schuif.valueChanged.connect(self._balk_verplaatst)
+        self._snelheid_keuze.currentIndexChanged.connect(self._pas_snelheid_toe)
         self._zoektimer.timeout.connect(lambda: self._zoek(self._schuif.value()))
         self._annuleer.clicked.connect(lambda: self._werker and self._werker.requestInterruption())
         self._weergave.geklikt.connect(self._klik)
@@ -145,7 +169,21 @@ class Hoofdvenster(QMainWindow):
 
     def _bouw_indeling(self) -> None:
         balk = QHBoxLayout()
+        # Naar begin, 10 s terug, 1 frame terug, afspelen, 1 frame vooruit, 10 s vooruit, einde
+        for tekst, tip, actie in (
+            ("⏮", teksten.TIP_BEGIN, lambda: self._spring_relatief(-self._nummer)),
+            ("⏪", teksten.TIP_TERUG_GROOT, lambda: self._spring_seconden(-10)),
+            ("◀|", teksten.TIP_TERUG, lambda: self._spring_relatief(-1)),
+        ):
+            balk.addWidget(self._transportknop(tekst, tip, actie))
         balk.addWidget(self._speel)
+        for tekst, tip, actie in (
+            ("|▶", teksten.TIP_VOORUIT, lambda: self._spring_relatief(1)),
+            ("⏩", teksten.TIP_VOORUIT_GROOT, lambda: self._spring_seconden(10)),
+            ("⏭", teksten.TIP_EINDE, lambda: self._spring_relatief(self._laatste_frame)),
+        ):
+            balk.addWidget(self._transportknop(tekst, tip, actie))
+        balk.addWidget(self._snelheid_keuze)
         balk.addWidget(self._schuif, stretch=1)
         balk.addWidget(self._tijd)
         links = QVBoxLayout()
@@ -181,8 +219,41 @@ class Hoofdvenster(QMainWindow):
         beeld.addAction(
             teksten.MENU_ZOOM_HERSTEL, QKeySequence("Ctrl+0"), self._weergave.herstel_zoom
         )
+        self._bouw_afspeelmenu()
         help_menu = self.menuBar().addMenu(teksten.MENU_HELP)
         help_menu.addAction(teksten.MENU_OVER, lambda: over_venster(self, self._prestatie).exec())
+
+    def _bouw_afspeelmenu(self) -> None:
+        """Sneltoetsen voor het zoeken: zelfde acties als de knoppen onder het beeld."""
+        menu = self.menuBar().addMenu(teksten.MENU_AFSPELEN)
+        for tekst, toets, actie in (
+            (teksten.TIP_TERUG, "Left", lambda: self._spring_relatief(-1)),
+            (teksten.TIP_VOORUIT, "Right", lambda: self._spring_relatief(1)),
+            (teksten.TIP_TERUG_GROOT, "Shift+Left", lambda: self._spring_seconden(-10)),
+            (teksten.TIP_VOORUIT_GROOT, "Shift+Right", lambda: self._spring_seconden(10)),
+            (teksten.TIP_BEGIN, "Home", lambda: self._spring_relatief(-self._nummer)),
+            (teksten.TIP_EINDE, "End", lambda: self._spring_relatief(self._laatste_frame)),
+            (teksten.MENU_SNELHEID_OMLAAG, "[", lambda: self._wissel_snelheid(-1)),
+            (teksten.MENU_SNELHEID_OMHOOG, "]", lambda: self._wissel_snelheid(1)),
+        ):
+            menu.addAction(tekst, QKeySequence(toets), actie)
+        menu.addSeparator()
+        menu.addAction(teksten.MENU_SPRING_TIJD, QKeySequence("Ctrl+G"), self._vraag_tijd)
+        menu.addAction(teksten.MENU_SPRING_FRAME, QKeySequence("Ctrl+Shift+G"), self._vraag_frame)
+        self._lus = menu.addAction(teksten.MENU_LUS)
+        self._lus.setCheckable(True)
+
+    @staticmethod
+    def _transportknop(tekst: str, tip: str, actie: Callable[[], None]) -> QPushButton:
+        knop = QPushButton(tekst)
+        knop.setToolTip(tip)
+        knop.setObjectName("transport")
+        knop.clicked.connect(actie)
+        return knop
+
+    @property
+    def _laatste_frame(self) -> int:
+        return self._bron.aantal - 1 if self._bron else 0
 
     # --- video openen en afspelen -------------------------------------------------------
 
@@ -258,9 +329,67 @@ class Hoofdvenster(QMainWindow):
         self._stroom = self._bron.frames(nummer)
         self._volgend()
 
+    def _spring_relatief(self, frames: int) -> None:
+        """Springt `frames` frames vooruit of terug, binnen de video."""
+        if self._bron is not None:
+            self._zoek(min(max(self._nummer + frames, 0), self._laatste_frame))
+
+    def _spring_seconden(self, seconden: float) -> None:
+        if self._bron is not None:
+            self._spring_relatief(round(seconden * self._bron.fps))
+
+    def _vraag_tijd(self) -> None:
+        if self._bron is None:
+            return
+        tekst, ok = QInputDialog.getText(
+            self,
+            teksten.SPRING_TIJD_TITEL,
+            teksten.SPRING_TIJD_VRAAG,
+            text=_tijd(self._nummer / self._bron.fps),
+        )
+        if ok and (seconden := _lees_tijd(tekst)) is not None:
+            self._zoek(min(round(seconden * self._bron.fps), self._laatste_frame))
+
+    def _vraag_frame(self) -> None:
+        if self._bron is None:
+            return
+        nummer, ok = QInputDialog.getInt(
+            self,
+            teksten.SPRING_FRAME_TITEL,
+            teksten.SPRING_FRAME_VRAAG.format(frames=self._bron.aantal),
+            self._nummer + 1,
+            1,
+            self._bron.aantal,
+        )
+        if ok:
+            self._zoek(nummer - 1)
+
+    def _wissel_snelheid(self, richting: int) -> None:
+        keuze = self._snelheid_keuze
+        keuze.setCurrentIndex(min(max(keuze.currentIndex() + richting, 0), keuze.count() - 1))
+
+    def _pas_snelheid_toe(self) -> None:
+        """Zet timer en frame-overslag voor de gekozen snelheid (ook tijdens het afspelen)."""
+        if self._bron is None:
+            return
+        gewenst = 1000 / (self._bron.fps * self._snelheid_keuze.currentData())
+        # Sneller dan ~30 beelden per seconde tekenen heeft geen zin: dan frames overslaan
+        interval = max(gewenst, MIN_INTERVAL_MS)
+        self._stap = max(round(interval / gewenst), 1)
+        self._timer.setInterval(round(interval))
+
     def _volgend(self) -> None:
-        volgend = next(self._stroom, None) if self._stroom else None
+        if self._stroom is None or self._bron is None:
+            return
+        volgend = next(self._stroom, None)
+        # Frames overslaan bij hoge snelheid
+        for _ in range(self._stap - 1 if self._timer.isActive() else 0):
+            volgend = next(self._stroom, None) or volgend
         if volgend is None:
+            if self._lus.isChecked() and self._timer.isActive():
+                self._stroom = self._bron.frames(0)
+                self._volgend()
+                return
             self._pauzeer()
             return
         self._nummer, self._beeld = volgend
@@ -275,7 +404,8 @@ class Hoofdvenster(QMainWindow):
         if self._timer.isActive():
             self._pauzeer()
         else:
-            self._timer.start(round(1000 / self._bron.fps))
+            self._pas_snelheid_toe()
+            self._timer.start()
             self._speel.setText(teksten.PAUZE)
 
     def _pauzeer(self) -> None:
@@ -308,6 +438,8 @@ class Hoofdvenster(QMainWindow):
             teksten.TIJD.format(
                 nu=_tijd(self._nummer / self._bron.fps),
                 totaal=_tijd(self._bron.aantal / self._bron.fps),
+                frame=self._nummer + 1,
+                frames=self._bron.aantal,
             )
         )
 
