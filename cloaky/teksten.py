@@ -58,12 +58,20 @@ GEEN_PRESTATIE = "Nog geen analyse"
 # Zijpaneel
 KNOP_ANALYSEREN = "Video analyseren"
 KNOP_EXPORTEREN = "Geblurde video exporteren"
-LABEL_DETECTIE = "Detectie"
+LABEL_DETECTIE = "Detectie-interval"
 DETECTIE_KEUZES = (
     ("Automatisch (aanbevolen)", None),
-    ("Nauwkeurig: elk frame", 1),
-    ("Gebalanceerd: om de 2 frames", 2),
-    ("Snel: om de 4 frames", 4),
+    ("Elk frame", 1),
+    ("Om de 2 frames", 2),
+    ("Om de 4 frames", 4),
+)
+LABEL_MODEL = "Detectiemodel"
+MODEL_GEMENGD = "Gemengd (aanbevolen)"
+MODEL_SNEL = "Snel"
+MODEL_NAUWKEURIG = "Nauwkeurig (trager)"
+TIP_MODEL = (
+    "Snel: klein model. Nauwkeurig: groot model, vindt meer verre personen maar is ruim twee "
+    "keer trager. Gemengd: het kleine model overal, het grote waar beweging of een persoon is."
 )
 LABEL_BLUR = "Blurren"
 MODUS_GEZICHT = "Gezichten"

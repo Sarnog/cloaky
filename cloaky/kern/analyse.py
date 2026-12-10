@@ -9,7 +9,7 @@ from pathlib import Path
 
 from cloaky.kern.beweging import Beweging
 from cloaky.kern.bron import Videobron
-from cloaky.kern.detector import Detector
+from cloaky.kern.detector import Detector, Gemengd
 from cloaky.kern.tracker import Tracker
 from cloaky.kern.typen import PersonenPerFrame, Persoon
 
@@ -57,7 +57,7 @@ class Analyse:
 
 
 def analyseer(
-    pad: Path, detector: Detector, interval: int | None, voortgang: Voortgang
+    pad: Path, detector: Detector | Gemengd, interval: int | None, voortgang: Voortgang
 ) -> Analyse | None:
     """Detecteert om de `interval` frames en volgt daartussen; None bij annuleren.
 

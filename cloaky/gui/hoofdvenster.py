@@ -212,9 +212,9 @@ class Hoofdvenster(QMainWindow):
     def _analyseer(self) -> None:
         if self._pad is None:
             return
-        pad, interval = self._pad, self._zijpaneel.interval
+        pad, interval, kwaliteit = self._pad, self._zijpaneel.interval, self._zijpaneel.kwaliteit
         self._taak(
-            lambda voortgang: analyseer(pad, gedeelde_detector(), interval, voortgang),
+            lambda voortgang: analyseer(pad, gedeelde_detector(kwaliteit), interval, voortgang),
             teksten.VOORTGANG_ANALYSE,
             self._analyse_klaar,
         )
