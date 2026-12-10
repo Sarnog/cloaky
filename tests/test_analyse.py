@@ -7,7 +7,7 @@ from typing import cast
 
 import numpy as np
 
-from cloaky.kern.analyse import analyseer
+from cloaky.kern.analyse import _verleng, analyseer
 from cloaky.kern.bron import Beeld
 from cloaky.kern.detector import Detector
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
@@ -32,6 +32,10 @@ class NepDetector:
         return klaar
 
 
+def _persoon(x: float) -> Persoon:
+    return Persoon(Box(x, 10, x + 40, 130), np.zeros((AANTAL_PUNTEN, 3), np.float32), 0.9)
+
+
 DETECTOR = cast(Detector, NepDetector())
 
 
@@ -45,3 +49,11 @@ def test_alle_frames_krijgen_dezelfde_persoon(video: Path) -> None:
 
 def test_annuleren_geeft_niets_terug(video: Path) -> None:
     assert analyseer(video, DETECTOR, 1, lambda gedaan, _: gedaan < 3) is None
+
+
+def test_verleng_laat_bewegende_persoon_door_blijven_lopen() -> None:
+    per_frame = {f: {1: _persoon(100 + 10 * f)} for f in range(10, 15)}
+    uitgebreid = _verleng(per_frame, marge=3)
+    # Drie frames eerder had hij 30 px verder terug gestaan, niet stil op zijn eerste plek
+    assert uitgebreid[7][1].box.x1 == 100 + 10 * 10 - 30
+    assert uitgebreid[17][1].box.x1 == 100 + 10 * 14 + 30

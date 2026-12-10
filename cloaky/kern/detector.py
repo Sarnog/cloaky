@@ -1,5 +1,6 @@
 """YOLO26-pose via OpenVINO: per frame alle personen met lichaamspunten."""
 
+import json
 import os
 import threading
 from collections.abc import Callable, Iterator, Sequence
@@ -56,20 +57,9 @@ class Detector:
         # Gecompileerde modellen (vooral voor de iGPU, dat is traag) blijven bewaard: de tweede
         # keer starten gaat veel sneller. Het bevat alleen model-code, nooit beeld.
         core.set_property({"CACHE_DIR": str(_cachemap())})
+        naam_model = model
         model = core.read_model(str(files("cloaky.modellen").joinpath(model)))
-        # Elke opstelling (iGPU, CPU, en beide tegelijk) meten met meerdere tegels tegelijk; de
-        # snelste wint. Zo werkt dit op elke pc zonder aannames en valt het terug op de CPU.
-        kandidaten = []
-        for apparaten, naam, opties in _opstellingen(core):
-            try:
-                wachtrij = ov.AsyncInferQueue(core.compile_model(model, naam, opties))
-                kandidaten.append((_meet(wachtrij), apparaten, wachtrij))
-            except RuntimeError:
-                # Defecte of ontbrekende driver: deze opstelling valt af
-                continue
-        if not kandidaten:
-            raise RuntimeError(teksten.FOUT_GEEN_CPU)
-        duur, apparaten, self._wachtrij = min(kandidaten, key=lambda k: k[0])
+        duur, apparaten, self._wachtrij = _beste_opstelling(core, model, naam_model)
         self._wachtrij.set_callback(_klaar)
         # Doorvoer per tegel, voor het kiezen van een detectie-interval
         self.tegelduur = duur
@@ -189,12 +179,19 @@ class Gemengd:
         return samen
 
 
-_LAADSLOT = threading.Lock()
+# Eén slot per model: de voorlaadthread en een analyse laden nooit hetzelfde model dubbel, maar een
+# al geladen model hoeft niet te wachten op een ander
+_SLOTEN = {m: threading.Lock() for m in (MODEL_SNEL, MODEL_NAUWKEURIG)}
+
+
+def _laad(model: str) -> Detector:
+    """Eén detector per model voor de hele app: laden en meten kost seconden."""
+    with _SLOTEN[model]:
+        return _gecached(model)
 
 
 @cache
-def _laad(model: str) -> Detector:
-    """Eén detector per model voor de hele app: laden en meten kost seconden."""
+def _gecached(model: str) -> Detector:
     return Detector(model)
 
 
@@ -212,12 +209,6 @@ def voorlaad() -> None:
 
 
 def gedeelde_detector(kwaliteit: Kwaliteit = Kwaliteit.SNEL) -> Detector | Gemengd:
-    # Het slot voorkomt dat de voorlaadthread en een analyse hetzelfde model tegelijk laden
-    with _LAADSLOT:
-        return _kies(kwaliteit)
-
-
-def _kies(kwaliteit: Kwaliteit) -> Detector | Gemengd:
     if kwaliteit is Kwaliteit.GEMENGD:
         return Gemengd(_laad(MODEL_SNEL), _laad(MODEL_NAUWKEURIG))
     return _laad(MODEL_NAUWKEURIG if kwaliteit is Kwaliteit.NAUWKEURIG else MODEL_SNEL)
@@ -278,6 +269,54 @@ def _personen(uit: np.ndarray, schaal: float, dx: int, dy: int, b: int, h: int) 
 def _invoer(canvas: Beeld) -> np.ndarray:
     """BGR naar RGB, HWC naar NCHW, 0-255 naar 0-1."""
     return canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
+
+
+def _beste_opstelling(
+    core: ov.Core, model: ov.Model, naam: str
+) -> tuple[float, tuple[str, ...], ov.AsyncInferQueue]:
+    """Kiest de snelste opstelling (iGPU, CPU, en beide tegelijk) en onthoudt die per pc.
+
+    Elke opstelling wordt gemeten met meerdere tegels tegelijk; de snelste wint. Zo werkt dit op
+    elke pc zonder aannames en valt het terug op de CPU. De meting kost seconden, dus het
+    resultaat gaat naar de cachemap: de volgende start slaat het meten over.
+    """
+    # Naast (niet in) de modelcache van OpenVINO, die geen vreemde bestanden verwacht
+    bestand = _cachemap().parent / "opstelling.json"
+    # Een nieuwe OpenVINO-versie kan de snelheid veranderen: dan opnieuw meten
+    sleutel = f"{naam}|{ov.get_version()}|" + "|".join(
+        f"{a}:{core.get_property(a, 'FULL_DEVICE_NAME')}" for a in core.available_devices
+    )
+    bekend: dict[str, list[object]] = {}
+    with suppress(OSError, ValueError):
+        bekend = json.loads(bestand.read_text())
+    opstellingen = _opstellingen(core)
+    kandidaten = []
+    fout: RuntimeError | None = None
+    for apparaten, apparaat, opties in opstellingen:
+        onthouden = bekend.get(sleutel)
+        if onthouden and onthouden[0] != apparaat:
+            continue
+        try:
+            wachtrij = ov.AsyncInferQueue(core.compile_model(model, apparaat, opties))
+        except RuntimeError as uitzondering:
+            # Defecte of ontbrekende driver: deze opstelling valt af
+            fout = uitzondering
+            continue
+        if onthouden:
+            return float(onthouden[1]), apparaten, wachtrij  # type: ignore[arg-type]
+        kandidaten.append((_meet(wachtrij), apparaten, apparaat, wachtrij))
+    if not kandidaten:
+        if sleutel in bekend:
+            # De onthouden opstelling werkt niet meer (nieuwe driver?): opnieuw meten
+            bestand.unlink(missing_ok=True)
+            return _beste_opstelling(core, model, naam)
+        raise RuntimeError(teksten.FOUT_GEEN_CPU) from fout
+    duur, apparaten, apparaat, wachtrij = min(kandidaten, key=lambda k: k[0])
+    bekend[sleutel] = [apparaat, duur]
+    with suppress(OSError):
+        bestand.parent.mkdir(parents=True, exist_ok=True)
+        bestand.write_text(json.dumps(bekend))
+    return duur, apparaten, wachtrij
 
 
 def _meet(wachtrij: ov.AsyncInferQueue) -> float:
