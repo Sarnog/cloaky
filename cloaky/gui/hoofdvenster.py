@@ -307,7 +307,10 @@ class Hoofdvenster(QMainWindow):
         keuze = self._zijpaneel.keuze()
         if not self._sessie:
             return keuze
-        return replace(keuze, maskers=self._sessie.maskers, wissels=self._sessie.wissels)
+        # Kopieën: de export loopt op een andere thread terwijl de gebruiker verder kan bewerken
+        return replace(
+            keuze, maskers=list(self._sessie.maskers), wissels=dict(self._sessie.wissels)
+        )
 
     # --- handmatige maskers ---------------------------------------------------------------
 
@@ -464,7 +467,12 @@ class Hoofdvenster(QMainWindow):
             SenseTaak(
                 s.pad,
                 s.analyse or LEGE_ANALYSE,
-                replace(keuze, afwijkend=s.afwijkend, maskers=s.maskers, wissels=s.wissels),
+                replace(
+                    keuze,
+                    afwijkend=dict(s.afwijkend),
+                    maskers=list(s.maskers),
+                    wissels=dict(s.wissels),
+                ),
             )
             for s in self._sessies
             if s.bewerkt
