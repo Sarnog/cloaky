@@ -43,7 +43,7 @@ class Videoweergave(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._beeld: Beeld | None = None
         # (box, aangevinkt) per persoon; aangevinkte personen worden geblurd
-        self._kaders: list[tuple[Box, bool]] = []
+        self._kaders: list[tuple[Box, bool, str]] = []
         self._maskers: list[Maskerweergave] = []
         self._zoom = 1.0
         # Verschuiving van het frame ten opzichte van het midden, in widgetpixels
@@ -55,7 +55,7 @@ class Videoweergave(QWidget):
         self._muis: Punt | None = None
 
     def toon(
-        self, beeld: Beeld, kaders: list[tuple[Box, bool]], maskers: list[Maskerweergave]
+        self, beeld: Beeld, kaders: list[tuple[Box, bool, str]], maskers: list[Maskerweergave]
     ) -> None:
         self._beeld, self._kaders, self._maskers = beeld, kaders, maskers
         self.update()
@@ -146,10 +146,12 @@ class Videoweergave(QWidget):
         def scherm(punt: Punt) -> QPointF:
             return QPointF(rect.x() + punt[0] * schaal, rect.y() + punt[1] * schaal)
 
-        for box, aangevinkt in self._kaders:
+        for box, aangevinkt, naam in self._kaders:
             kleur = palet.highlight().color() if aangevinkt else palet.mid().color()
             painter.setPen(QPen(kleur, 3 if aangevinkt else 1.5))
             painter.drawRect(QRectF(scherm((box.x1, box.y1)), scherm((box.x2, box.y2))))
+            # De naam staat boven het kader, zodat je ziet wie je aanklikt
+            painter.drawText(scherm((box.x1, box.y1)) + QPointF(2, -4), naam)
         for vorm, punten, geblurd, gekozen in self._maskers:
             kleur = palet.highlight().color() if geblurd else palet.mid().color()
             painter.setPen(QPen(kleur, 4 if gekozen else 2, Qt.PenStyle.DashLine))

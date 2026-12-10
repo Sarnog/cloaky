@@ -3,11 +3,13 @@
 from functools import partial
 
 from PySide6.QtCore import Qt, Signal, SignalInstance
+from PySide6.QtGui import QFocusEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMenu,
@@ -20,6 +22,7 @@ from cloaky import teksten
 from cloaky.kern.blur import Blurkeuze, Modus
 from cloaky.kern.detector import Kwaliteit
 from cloaky.kern.masker import Vorm
+from cloaky.kern.typen import PLAAT_BEGIN, is_kenteken
 
 # Het frame waar een persoon voor het eerst in beeld is, voor "spring naar"
 EERSTE_FRAME = Qt.ItemDataRole.UserRole
@@ -32,6 +35,26 @@ BLUR_KEUZES = (
     (teksten.BLUR_GEZICHT, Modus.GEZICHT),
     (teksten.BLUR_GEEN, Modus.GEEN),
 )
+
+
+class _Naamveld(QLineEdit):
+    """Invoerveld voor een eigen naam; meldt ook wanneer er in geklikt wordt (rij kiezen)."""
+
+    focus = Signal()
+
+    def __init__(self, naam: str, standaard: str) -> None:
+        super().__init__(naam)
+        self.setPlaceholderText(standaard)
+        self.setToolTip(teksten.TIP_NAAM)
+
+    def focusInEvent(self, event: QFocusEvent) -> None:
+        super().focusInEvent(event)
+        self.focus.emit()
+
+
+def _volgnummer(persoon_id: int) -> int:
+    """Het nummer voor in de standaardnaam: kentekens tellen apart vanaf 1."""
+    return persoon_id - PLAAT_BEGIN + 1 if is_kenteken(persoon_id) else persoon_id
 
 
 def _tijd(seconden: float) -> str:
@@ -56,6 +79,8 @@ class Zijpaneel(QWidget):
     masker_gekozen = Signal(int)
     # De blur van deze persoon wisselt vanaf het huidige frame (aan <-> uit)
     persoon_wissel = Signal(int)
+    # Een masker kreeg een andere naam: (rij, naam)
+    masker_naam = Signal(int, str)
 
     def __init__(self) -> None:
         super().__init__()
@@ -88,6 +113,8 @@ class Zijpaneel(QWidget):
         self._personen = QListWidget()
         # Per persoon-id de keuzelijst met zijn blurmodus
         self._keuzes: dict[int, QComboBox] = {}
+        # Per persoon-id het naamveld
+        self._namen: dict[int, _Naamveld] = {}
         self._personen.setToolTip(teksten.TIP_PERSONEN)
         standaard_knop = QPushButton(teksten.KNOP_STANDAARD)
         wissel_knop = QPushButton(teksten.KNOP_WISSEL)
@@ -168,19 +195,41 @@ class Zijpaneel(QWidget):
         knop.clicked.connect(signaal)
         return knop
 
-    def vul_maskers(self, regels: list[tuple[str, bool]], gekozen: int | None) -> None:
-        """Toont de maskers (tekst, blurren) en kiest er één; de knoppen volgen de keuze."""
+    def vul_maskers(self, regels: list[tuple[str, str, bool]], gekozen: int | None) -> None:
+        """Toont de maskers (naam, info, blurren) en kiest er één; de knoppen volgen de keuze."""
         self._maskers.blockSignals(True)
         self._maskers.clear()
-        self._maskers.addItems([tekst for tekst, _ in regels])
+        for rij, (naam, info, _) in enumerate(regels):
+            item = QListWidgetItem()
+            veld = _Naamveld(naam, teksten.MASKER_NAAM.format(nr=rij + 1))
+            veld.focus.connect(partial(self._maskers.setCurrentRow, rij))
+            veld.editingFinished.connect(partial(self._masker_hernoemd, rij, veld))
+            self._rij_in_lijst(self._maskers, item, veld, QLabel(info))
         self._masker_blurren.blockSignals(True)
         if gekozen is not None:
             self._maskers.setCurrentRow(gekozen)
-            self._masker_blurren.setChecked(regels[gekozen][1])
+            self._masker_blurren.setChecked(regels[gekozen][2])
         self._masker_blurren.blockSignals(False)
         self._maskers.blockSignals(False)
         for knop in (*self._masker_knoppen, self._masker_blurren):
             knop.setEnabled(gekozen is not None)
+
+    def _masker_hernoemd(self, rij: int, veld: _Naamveld) -> None:
+        self.masker_naam.emit(rij, veld.text().strip())
+
+    @staticmethod
+    def _rij_in_lijst(lijst: QListWidget, item: QListWidgetItem, *widgets: QWidget) -> None:
+        """Zet widgets naast elkaar in één lijstrij; labels laten klikken door naar de lijst."""
+        rij = QWidget()
+        indeling = QHBoxLayout(rij)
+        indeling.setContentsMargins(4, 2, 4, 2)
+        for widget in widgets:
+            if isinstance(widget, QLabel):
+                widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            indeling.addWidget(widget)
+        item.setSizeHint(rij.sizeHint())
+        lijst.addItem(item)
+        lijst.setItemWidget(item, rij)
 
     @property
     def interval(self) -> int | None:
@@ -236,43 +285,48 @@ class Zijpaneel(QWidget):
         bereiken: dict[int, tuple[int, int]],
         fps: float,
         afwijkend: dict[int, Modus] | None = None,
+        namen: dict[int, str] | None = None,
     ) -> None:
-        """Toont de gevonden personen, elk met een keuzelijst voor zijn eigen blurmodus."""
+        """Toont de gevonden personen en kentekens: naam, tijdspan en eigen blurmodus."""
         self._personen.blockSignals(True)
         self._personen.clear()
         self._keuzes.clear()
+        self._namen.clear()
         for nr, (eerste, laatste) in sorted(bereiken.items()):
             item = QListWidgetItem()
             item.setData(EERSTE_FRAME, eerste)
             item.setData(PERSOON_ID, nr)
-            tekst = QLabel(
-                teksten.PERSOON_REGEL.format(
-                    nr=nr, van=_tijd(eerste / fps), tot=_tijd(laatste / fps)
-                )
-            )
-            # Klikken en dubbelklikken moeten bij de lijst aankomen, niet bij het label
-            tekst.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            standaard = teksten.KENTEKEN_NAAM if is_kenteken(nr) else teksten.PERSOON_NAAM
+            veld = _Naamveld((namen or {}).get(nr, ""), standaard.format(nr=_volgnummer(nr)))
+            veld.focus.connect(partial(self._personen.setCurrentItem, item))
+            veld.editingFinished.connect(self.gewijzigd)
+            tijdspan = teksten.TIJDSPAN.format(van=_tijd(eerste / fps), tot=_tijd(laatste / fps))
             keuze = QComboBox()
             keuze.addItem(teksten.BLUR_STANDAARD, None)
             for naam, modus in BLUR_KEUZES:
                 keuze.addItem(naam, modus)
             keuze.setCurrentIndex(keuze.findData((afwijkend or {}).get(nr)))
             keuze.currentIndexChanged.connect(self.gewijzigd)
-            rij = QWidget()
-            indeling = QHBoxLayout(rij)
-            indeling.setContentsMargins(4, 2, 4, 2)
-            indeling.addWidget(tekst, stretch=1)
-            indeling.addWidget(keuze)
-            item.setSizeHint(rij.sizeHint())
-            self._personen.addItem(item)
-            self._personen.setItemWidget(item, rij)
+            self._rij_in_lijst(self._personen, item, veld, QLabel(tijdspan), keuze)
             self._keuzes[nr] = keuze
+            self._namen[nr] = veld
         self._personen.blockSignals(False)
         self.gewijzigd.emit()
+
+    def namen(self) -> dict[int, str]:
+        """De zelf gegeven namen per persoon-id (zonder lege)."""
+        return {i: veld.text().strip() for i, veld in self._namen.items() if veld.text().strip()}
+
+    def naam_van(self, persoon_id: int) -> str:
+        """De naam van een persoon, of de standaardnaam als er geen is gegeven."""
+        if veld := self._namen.get(persoon_id):
+            return veld.text().strip() or veld.placeholderText()
+        return ""
 
     def leeg(self) -> None:
         self._personen.clear()
         self._keuzes.clear()
+        self._namen.clear()
         self.vul_maskers([], None)
 
     def wissel(self, persoon_id: int) -> None:

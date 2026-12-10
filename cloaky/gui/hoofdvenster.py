@@ -59,6 +59,8 @@ class Sessie:
     maskers: list[Masker] = field(default_factory=list)
     # Per persoon-id de frames waar de blur wisselt (zie Blurkeuze.wissels)
     wissels: dict[int, frozenset[int]] = field(default_factory=dict)
+    # Eigen namen per persoon-id
+    namen: dict[int, str] = field(default_factory=dict)
     masker: int | None = None
 
     @property
@@ -121,6 +123,7 @@ class Hoofdvenster(QMainWindow):
         paneel.masker_blurren.connect(self._masker_blurren)
         paneel.masker_gekozen.connect(self._masker_kiezen)
         paneel.persoon_wissel.connect(self._persoon_wissel)
+        paneel.masker_naam.connect(self._masker_naam)
         self._zijpaneel.gewijzigd.connect(self._teken)
         self._zijpaneel.spring_naar.connect(self._zoek)
         self._zijpaneel.camera_gekozen.connect(self._activeer)
@@ -225,12 +228,15 @@ class Hoofdvenster(QMainWindow):
         """Toont een andere camera; keuze en analyse van de vorige blijven bewaard."""
         if self._sessie and self._sessie.analyse:
             self._sessie.afwijkend = self._zijpaneel.afwijkend()
+            self._sessie.namen = self._zijpaneel.namen()
         self._sessie = sessie = self._sessies[nummer]
         self._zijpaneel.kies_camera(nummer)
         self.setWindowTitle(f"{sessie.titel} - {teksten.VENSTERTITEL}")
         self._zijpaneel.leeg()
         if sessie.analyse:
-            self._zijpaneel.vul(sessie.analyse.bereiken(), sessie.bron.fps, sessie.afwijkend)
+            self._zijpaneel.vul(
+                sessie.analyse.bereiken(), sessie.bron.fps, sessie.afwijkend, sessie.namen
+            )
         self._weergave.herstel_zoom()
         self._toon_maskers()
         self._schuif.blockSignals(True)
@@ -290,7 +296,10 @@ class Hoofdvenster(QMainWindow):
         )
         # Een kader is rood als die persoon geblurd wordt
         kaders = (
-            [(p.box, keuze.modus(i, self._nummer) is not Modus.GEEN) for i, p in personen.items()]
+            [
+                (p.box, keuze.modus(i, self._nummer) is not Modus.GEEN, self._zijpaneel.naam_van(i))
+                for i, p in personen.items()
+            ]
             if self._zijpaneel.kaders
             else []
         )
@@ -330,8 +339,9 @@ class Hoofdvenster(QMainWindow):
         fps = self._bron.fps
         regels = [
             (
-                teksten.MASKER_REGEL.format(
-                    nr=i + 1, vorm=m.vorm.value, van=_tijd(m.van / fps), tot=_tijd(m.tot / fps)
+                m.naam,
+                teksten.MASKER_INFO.format(
+                    vorm=m.vorm.value, van=_tijd(m.van / fps), tot=_tijd(m.tot / fps)
                 ),
                 m.blurren,
             )
@@ -393,6 +403,11 @@ class Hoofdvenster(QMainWindow):
         else:
             self._wijzig_masker(lambda m: replace(m, tot=nu, van=min(m.van, nu)))
 
+    def _masker_naam(self, rij: int, naam: str) -> None:
+        # Alleen de naam wijzigt: de lijst niet opnieuw opbouwen, anders verliest het veld de focus
+        if self._sessie and rij < len(self._sessie.maskers):
+            self._sessie.maskers[rij] = replace(self._sessie.maskers[rij], naam=naam)
+
     def _masker_blurren(self, blurren: bool) -> None:
         self._wijzig_masker(lambda m: replace(m, blurren=blurren))
 
@@ -426,7 +441,7 @@ class Hoofdvenster(QMainWindow):
     def _analyse_klaar(self, analyse: Analyse) -> None:
         assert self._sessie is not None
         self._sessie.analyse, self._sessie.afwijkend = analyse, {}
-        self._sessie.wissels = {}
+        self._sessie.wissels, self._sessie.namen = {}, {}
         if self._namen:
             nummer = self._sessies.index(self._sessie)
             self._zijpaneel.markeer_camera(nummer, self._namen[nummer], True)

@@ -83,5 +83,13 @@ class Persoon:
         return Persoon(self.box.verschuif(dx, dy), punten, self.zekerheid)
 
 
+# Persoon-ids vanaf dit getal zijn kentekens: ze delen de lijst, tracker en blur met personen
+PLAAT_BEGIN = 10_000
+
+
+def is_kenteken(persoon_id: int) -> bool:
+    return persoon_id >= PLAAT_BEGIN
+
+
 # Per frame de personen in beeld, op track-id: de uitkomst van de analyse
 PersonenPerFrame = dict[int, dict[int, Persoon]]

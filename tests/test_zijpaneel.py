@@ -31,3 +31,13 @@ def test_wisselknop_meldt_gekozen_persoon(qtbot: QtBot) -> None:
     with qtbot.waitSignal(paneel.persoon_wissel) as signaal:
         paneel._wissel_gekozen()
     assert signaal.args == [7]
+
+
+def test_namen_worden_bewaard_en_standaardnaam_blijft_anders(qtbot: QtBot) -> None:
+    paneel = Zijpaneel()
+    qtbot.addWidget(paneel)
+    paneel.vul({1: (0, 50), 2: (10, 80)}, fps=25, namen={2: "Buurman"})
+    assert paneel.namen() == {2: "Buurman"}
+    assert paneel.naam_van(1) == "Persoon 1" and paneel.naam_van(2) == "Buurman"
+    paneel._namen[1].setText("  Jan ")
+    assert paneel.namen() == {1: "Jan", 2: "Buurman"}

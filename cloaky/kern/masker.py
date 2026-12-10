@@ -1,7 +1,7 @@
 """Handmatige maskers: een vorm met sleutelframes, voor wat het model niet automatisch vindt."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 Punt = tuple[float, float]
@@ -29,6 +29,8 @@ class Masker:
     tot: int
     # False: het gebied blijft bij Omkeren juist scherp
     blurren: bool = True
+    # Eigen naam voor in de lijst; leeg = "Masker n"
+    naam: str = ""
 
     def actief(self, frame: int) -> bool:
         return self.van <= frame <= self.tot
@@ -56,4 +58,4 @@ class Masker:
 
     def met_sleutel(self, frame: int, punten: tuple[Punt, ...]) -> "Masker":
         """Dezelfde maskers met een nieuwe of vervangen sleutel op dit frame."""
-        return Masker(self.vorm, {**self.sleutels, frame: punten}, self.van, self.tot, self.blurren)
+        return replace(self, sleutels={**self.sleutels, frame: punten})
