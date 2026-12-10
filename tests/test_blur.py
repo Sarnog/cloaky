@@ -87,3 +87,18 @@ def test_veelhoekmasker_en_vrijgesteld_masker_bij_omkeren() -> None:
     omgekeerd = blur_frame(beeld, {}, Blurkeuze(achtergrond=True, maskers=[vrij]), nummer=0)
     assert np.array_equal(omgekeerd[60:140, 160:240], beeld[60:140, 160:240])
     assert not np.array_equal(omgekeerd[:, :100], beeld[:, :100])
+
+
+def test_blur_van_een_persoon_kan_in_een_stuk_van_het_spoor_uit() -> None:
+    beeld, persoon = _beeld_en_persoon()
+    # Uit vanaf frame 10, weer aan vanaf frame 20
+    keuze = Blurkeuze(wissels={1: frozenset({10, 20})})
+    assert [keuze.modus(1, f) for f in (5, 10, 15, 20, 25)] == [
+        Modus.PERSOON,
+        Modus.GEEN,
+        Modus.GEEN,
+        Modus.PERSOON,
+        Modus.PERSOON,
+    ]
+    assert np.array_equal(blur_frame(beeld, {1: persoon}, keuze, nummer=15), beeld)
+    assert not np.array_equal(blur_frame(beeld, {1: persoon}, keuze, nummer=25), beeld)

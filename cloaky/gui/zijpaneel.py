@@ -23,6 +23,7 @@ from cloaky.kern.masker import Vorm
 
 # Het frame waar een persoon voor het eerst in beeld is, voor "spring naar"
 EERSTE_FRAME = Qt.ItemDataRole.UserRole
+PERSOON_ID = Qt.ItemDataRole.UserRole + 1
 
 
 # Blurmodi in de keuzelijsten (standaard voor iedereen en per persoon)
@@ -53,6 +54,8 @@ class Zijpaneel(QWidget):
     masker_verwijder = Signal()
     masker_blurren = Signal(bool)
     masker_gekozen = Signal(int)
+    # De blur van deze persoon wisselt vanaf het huidige frame (aan <-> uit)
+    persoon_wissel = Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
@@ -87,6 +90,8 @@ class Zijpaneel(QWidget):
         self._keuzes: dict[int, QComboBox] = {}
         self._personen.setToolTip(teksten.TIP_PERSONEN)
         standaard_knop = QPushButton(teksten.KNOP_STANDAARD)
+        wissel_knop = QPushButton(teksten.KNOP_WISSEL)
+        wissel_knop.setToolTip(teksten.TIP_WISSEL)
         self._maskers = QListWidget()
         self._maskers.setToolTip(teksten.TIP_MASKERS)
         self._maskers.setMaximumHeight(84)
@@ -123,7 +128,10 @@ class Zijpaneel(QWidget):
         ):
             layout.addWidget(widget)
         layout.addWidget(self._personen, stretch=1)
-        layout.addWidget(standaard_knop)
+        rij = QHBoxLayout()
+        rij.addWidget(standaard_knop)
+        rij.addWidget(wissel_knop)
+        layout.addLayout(rij)
         layout.addWidget(QLabel(teksten.LABEL_MASKERS))
         layout.addWidget(self._maskers)
         rij = QHBoxLayout()
@@ -148,6 +156,7 @@ class Zijpaneel(QWidget):
             lambda item: self.spring_naar.emit(item.data(EERSTE_FRAME))
         )
         standaard_knop.clicked.connect(self._alles_standaard)
+        wissel_knop.clicked.connect(self._wissel_gekozen)
         self._maskers.currentRowChanged.connect(self.masker_gekozen)
         self._masker_blurren.toggled.connect(self.masker_blurren)
         self.zet_cameras([])
@@ -235,6 +244,7 @@ class Zijpaneel(QWidget):
         for nr, (eerste, laatste) in sorted(bereiken.items()):
             item = QListWidgetItem()
             item.setData(EERSTE_FRAME, eerste)
+            item.setData(PERSOON_ID, nr)
             tekst = QLabel(
                 teksten.PERSOON_REGEL.format(
                     nr=nr, van=_tijd(eerste / fps), tot=_tijd(laatste / fps)
@@ -275,6 +285,10 @@ class Zijpaneel(QWidget):
         self._nieuw.setEnabled(video_open and not bezig)
         self._analyseer.setEnabled(video_open and not bezig)
         self._exporteer.setEnabled(analyse_klaar and not bezig)
+
+    def _wissel_gekozen(self) -> None:
+        if item := self._personen.currentItem():
+            self.persoon_wissel.emit(item.data(PERSOON_ID))
 
     def _alles_standaard(self) -> None:
         # Eén melding aan het eind in plaats van één per persoon

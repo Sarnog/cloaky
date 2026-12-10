@@ -103,7 +103,12 @@ VOORVERTONING = "Blur tonen in beeld"
 KADERS = "Kaders om personen tonen"
 LABEL_PERSONEN = "Personen en hun blurmodus"
 PERSOON_REGEL = "Persoon {nr}  ·  {van} tot {tot}"
-KNOP_STANDAARD = "Alle personen op Standaard"
+KNOP_STANDAARD = "Alles op Standaard"
+KNOP_WISSEL = "Blur hier aan/uit"
+TIP_WISSEL = (
+    "Kies een persoon en klik op het frame waar zijn blur moet stoppen; klik op een later frame "
+    "weer om hem weer te blurren. Het kader wordt grijs waar de blur uit staat."
+)
 TIP_PERSONEN = (
     "Klik een persoon in het beeld om zijn blurmodus te wisselen. Dubbelklik om naar hem te "
     "springen."

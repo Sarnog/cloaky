@@ -22,6 +22,7 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 2. Kies het *Detectiemodel* (Snel, Gemengd of Nauwkeurig) en *Video analyseren*: Cloaky vindt de personen en volgt ze. *Gemengd* gebruikt het kleine model overal en het grote model waar beweging of een persoon is.
 3. Kies onder *Blurren* wat er standaard met iedereen gebeurt (hele personen, alleen gezichten of niet blurren). Per persoon kun je daarvan afwijken in de lijst, of door de persoon in het beeld te klikken (wisselt door de modi). Met *Omkeren* wordt ook de achtergrond geblurd: zet dan de personen die zichtbaar moeten blijven op *Niet blurren*.
 4. Mist het model iets (bv. iemand ver weg)? Teken een **masker**: *Nieuw masker* (ellips, rechthoek of veelhoek) en sleep of klik in het beeld. Ga naar een ander frame en kies *Sleutelframe hier* om de vorm opnieuw te tekenen: ertussen schuift het masker mee. *Begint hier* en *Eindigt hier* begrenzen het masker. Scrollen zoomt in het beeld, de rechter muisknop verschuift het (menu *Beeld*: Ctrl+= , Ctrl+- en Ctrl+0).
+Wil je een automatisch gevonden persoon in een stuk van de video juist niet blurren? Kies hem in de lijst en klik op een frame *Blur hier aan/uit*; op een later frame weer om de blur te hervatten.
 5. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
 
 ### Sense-exports (TKH/VDG)

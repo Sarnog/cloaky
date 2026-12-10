@@ -41,8 +41,14 @@ class Blurkeuze:
     # Handmatige maskers, voor wat het model niet automatisch vindt
     maskers: Sequence[Masker] = ()
 
-    def modus(self, persoon_id: int) -> Modus:
-        return self.afwijkend.get(persoon_id, self.standaard)
+    # Per persoon-id de frames waar de blur wisselt: aan, uit bij het eerste frame, weer aan bij het
+    # tweede, enzovoort. Zo houdt een persoon een stuk zonder blur terwijl het spoor doorloopt.
+    wissels: Mapping[int, frozenset[int]] = field(default_factory=dict)
+
+    def modus(self, persoon_id: int, frame: int) -> Modus:
+        """De blurmodus van een persoon in dit frame (Geen als de blur daar is uitgezet)."""
+        uit = sum(w <= frame for w in self.wissels.get(persoon_id, ())) % 2 == 1
+        return Modus.GEEN if uit else self.afwijkend.get(persoon_id, self.standaard)
 
 
 def hoofdbox(persoon: Persoon) -> Box:
@@ -85,7 +91,7 @@ def blur_frame(
     blur: list[_Gebied] = []
     vrij: list[_Gebied] = []
     for i, persoon in personen.items():
-        modus = keuze.modus(i)
+        modus = keuze.modus(i, nummer)
         lichaam = _Gebied(persoon.box)
         if modus is Modus.PERSOON:
             blur.append(lichaam)

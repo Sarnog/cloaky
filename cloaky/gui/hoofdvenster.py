@@ -57,6 +57,8 @@ class Sessie:
     afwijkend: dict[int, Modus] = field(default_factory=dict)
     # Handmatige maskers en het gekozen masker (index)
     maskers: list[Masker] = field(default_factory=list)
+    # Per persoon-id de frames waar de blur wisselt (zie Blurkeuze.wissels)
+    wissels: dict[int, frozenset[int]] = field(default_factory=dict)
     masker: int | None = None
 
     @property
@@ -118,6 +120,7 @@ class Hoofdvenster(QMainWindow):
         paneel.masker_verwijder.connect(self._masker_verwijder)
         paneel.masker_blurren.connect(self._masker_blurren)
         paneel.masker_gekozen.connect(self._masker_kiezen)
+        paneel.persoon_wissel.connect(self._persoon_wissel)
         self._zijpaneel.gewijzigd.connect(self._teken)
         self._zijpaneel.spring_naar.connect(self._zoek)
         self._zijpaneel.camera_gekozen.connect(self._activeer)
@@ -287,7 +290,7 @@ class Hoofdvenster(QMainWindow):
         )
         # Een kader is rood als die persoon geblurd wordt
         kaders = (
-            [(p.box, keuze.modus(i) is not Modus.GEEN) for i, p in personen.items()]
+            [(p.box, keuze.modus(i, self._nummer) is not Modus.GEEN) for i, p in personen.items()]
             if self._zijpaneel.kaders
             else []
         )
@@ -302,7 +305,9 @@ class Hoofdvenster(QMainWindow):
     def _keuze(self) -> Blurkeuze:
         """De blurkeuze uit het zijpaneel, aangevuld met de maskers van de getoonde camera."""
         keuze = self._zijpaneel.keuze()
-        return replace(keuze, maskers=self._sessie.maskers) if self._sessie else keuze
+        if not self._sessie:
+            return keuze
+        return replace(keuze, maskers=self._sessie.maskers, wissels=self._sessie.wissels)
 
     # --- handmatige maskers ---------------------------------------------------------------
 
@@ -339,6 +344,13 @@ class Hoofdvenster(QMainWindow):
             i = self._sessie.masker
             self._sessie.maskers[i] = wijziging(self._sessie.maskers[i])
             self._toon_maskers()
+
+    def _persoon_wissel(self, persoon_id: int) -> None:
+        """Zet de blur van een persoon vanaf het huidige frame om (of maakt dat ongedaan)."""
+        if self._sessie:
+            huidig = self._sessie.wissels.get(persoon_id, frozenset())
+            self._sessie.wissels[persoon_id] = huidig ^ {self._nummer}
+            self._teken()
 
     def _masker_nieuw(self, vorm: Vorm) -> None:
         self._tekendoel = None
@@ -411,6 +423,7 @@ class Hoofdvenster(QMainWindow):
     def _analyse_klaar(self, analyse: Analyse) -> None:
         assert self._sessie is not None
         self._sessie.analyse, self._sessie.afwijkend = analyse, {}
+        self._sessie.wissels = {}
         if self._namen:
             nummer = self._sessies.index(self._sessie)
             self._zijpaneel.markeer_camera(nummer, self._namen[nummer], True)
@@ -451,7 +464,7 @@ class Hoofdvenster(QMainWindow):
             SenseTaak(
                 s.pad,
                 s.analyse or LEGE_ANALYSE,
-                replace(keuze, afwijkend=s.afwijkend, maskers=s.maskers),
+                replace(keuze, afwijkend=s.afwijkend, maskers=s.maskers, wissels=s.wissels),
             )
             for s in self._sessies
             if s.bewerkt
