@@ -94,6 +94,11 @@ BLUR_GEZICHT = "Alleen gezichten"
 BLUR_GEEN = "Niet blurren"
 BLUR_STANDAARD = "Standaard"
 TIP_STANDAARD = "Geldt voor elke persoon die hieronder op Standaard staat."
+KENTEKENS = "Kentekens detecteren en blurren"
+TIP_KENTEKENS = (
+    "Zoekt ook kentekens en blurt ze helemaal. Kost wat extra rekentijd. "
+    "Kentekens verschijnen in de lijst als 'Kenteken 1', 'Kenteken 2'..."
+)
 ACHTERGROND = "Omkeren: ook de achtergrond blurren"
 TIP_ACHTERGROND = (
     "Het hele beeld wordt geblurd. Personen die op Niet blurren staan blijven scherp, personen "

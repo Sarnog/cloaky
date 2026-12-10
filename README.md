@@ -23,7 +23,8 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 3. Kies onder *Blurren* wat er standaard met iedereen gebeurt (hele personen, alleen gezichten of niet blurren). Per persoon kun je daarvan afwijken in de lijst, of door de persoon in het beeld te klikken (wisselt door de modi). Met *Omkeren* wordt ook de achtergrond geblurd: zet dan de personen die zichtbaar moeten blijven op *Niet blurren*.
 4. Mist het model iets (bv. iemand ver weg)? Teken een **masker**: *Nieuw masker* (ellips, rechthoek of veelhoek) en sleep of klik in het beeld. Ga naar een ander frame en kies *Sleutelframe hier* om de vorm opnieuw te tekenen: ertussen schuift het masker mee. *Begint hier* en *Eindigt hier* begrenzen het masker. Scrollen zoomt in het beeld, de rechter muisknop verschuift het (menu *Beeld*: Ctrl+= , Ctrl+- en Ctrl+0).
 Wil je een automatisch gevonden persoon in een stuk van de video juist niet blurren? Kies hem in de lijst en klik op een frame *Blur hier aan/uit*; op een later frame weer om de blur te hervatten.
-5. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
+5. Kentekens worden mee gezocht (uit te zetten met *Kentekens detecteren en blurren*) en staan in de lijst als *Kenteken N*; je kunt ze een naam geven of uitzetten zoals een persoon.
+6. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
 
 ### Sense-exports (TKH/VDG)
 
@@ -34,7 +35,6 @@ Bij *Exporteren* worden alle geanalyseerde camera's in één keer geblurd; de ui
 ## Geplande functies
 
 - Bronnen: MP4, MKV, AVI, MOV en Sense-exports (TKH), tot 8K.
-- Kentekens blurren (open model gevonden, nog niet ingebouwd).
 - Geluid meenemen in de export.
 - Draait op een Intel Core i5 (12e generatie) met geïntegreerde GPU via OpenVINO.
 
@@ -73,7 +73,7 @@ packaging/   # PyInstaller-spec en Inno Setup-script voor de Windows-installer
 
 ## Modellen
 
-Cloaky gebruikt [Ultralytics YOLO26](https://docs.ultralytics.com/models/yolo26/)-pose voor personen en hoofdposities, geëxporteerd naar OpenVINO, plus een re-identificatiemodel uit de OpenVINO Open Model Zoo. Modelbestanden staan niet in de repo; ze worden apart geëxporteerd en met de installer meegeleverd.
+Cloaky gebruikt [Ultralytics YOLO26](https://docs.ultralytics.com/models/yolo26/)-pose voor personen en hoofdposities, geëxporteerd naar OpenVINO, het MIT-gelicentieerde [open-image-models](https://github.com/ankandrew/open-image-models) (YOLOv9-t) voor kentekens, plus een re-identificatiemodel uit de OpenVINO Open Model Zoo. Het kentekenmodel (`cloaky/modellen/kentekens-yolo9-t-640.*`) is het MIT-model naar OpenVINO omgezet. Modelbestanden van de personen staan niet in de repo; ze worden apart geëxporteerd en met de installer meegeleverd.
 
 ## Releases
 

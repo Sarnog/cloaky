@@ -24,6 +24,11 @@ class Box:
         return self.y2 - self.y1
 
     @property
+    def maat(self) -> float:
+        """De grootste afmeting: de hoogte van een persoon, de breedte van een kenteken."""
+        return max(self.breedte, self.hoogte)
+
+    @property
     def midden(self) -> tuple[float, float]:
         return (self.x1 + self.x2) / 2, (self.y1 + self.y2) / 2
 

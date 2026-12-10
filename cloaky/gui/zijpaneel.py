@@ -106,6 +106,9 @@ class Zijpaneel(QWidget):
             self._standaard.addItem(naam, modus)
         self._achtergrond = QCheckBox(teksten.ACHTERGROND)
         self._achtergrond.setToolTip(teksten.TIP_ACHTERGROND)
+        self._kentekens = QCheckBox(teksten.KENTEKENS)
+        self._kentekens.setToolTip(teksten.TIP_KENTEKENS)
+        self._kentekens.setChecked(True)
         self._voorvertoning = QCheckBox(teksten.VOORVERTONING)
         self._voorvertoning.setChecked(True)
         self._kaders = QCheckBox(teksten.KADERS)
@@ -146,6 +149,7 @@ class Zijpaneel(QWidget):
             self._model,
             QLabel(teksten.LABEL_DETECTIE),
             self._detectie,
+            self._kentekens,
             QLabel(teksten.LABEL_BLUR),
             self._standaard,
             self._achtergrond,
@@ -238,6 +242,10 @@ class Zijpaneel(QWidget):
     @property
     def kwaliteit(self) -> Kwaliteit:
         return self._model.currentData()  # type: ignore[no-any-return]
+
+    @property
+    def kentekens(self) -> bool:
+        return self._kentekens.isChecked()
 
     @property
     def voorvertoning(self) -> bool:

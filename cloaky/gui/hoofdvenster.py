@@ -29,7 +29,7 @@ from cloaky.gui.zijpaneel import Zijpaneel
 from cloaky.kern.analyse import Analyse, Voortgang, analyseer
 from cloaky.kern.blur import Blurkeuze, Modus, blur_frame
 from cloaky.kern.bron import Beeld, Bron
-from cloaky.kern.detector import gedeelde_detector
+from cloaky.kern.detector import gedeelde_detector, kenteken_detector
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
 from cloaky.kern.masker import Masker, Punt, Vorm
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
@@ -432,8 +432,15 @@ class Hoofdvenster(QMainWindow):
         if self._pad is None:
             return
         pad, interval, kwaliteit = self._pad, self._zijpaneel.interval, self._zijpaneel.kwaliteit
+        kentekens = self._zijpaneel.kentekens
         self._taak(
-            lambda voortgang: analyseer(pad, gedeelde_detector(kwaliteit), interval, voortgang),
+            lambda voortgang: analyseer(
+                pad,
+                gedeelde_detector(kwaliteit),
+                interval,
+                voortgang,
+                kenteken_detector() if kentekens else None,
+            ),
             teksten.VOORTGANG_ANALYSE,
             self._analyse_klaar,
         )

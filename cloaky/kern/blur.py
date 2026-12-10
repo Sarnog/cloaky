@@ -9,7 +9,7 @@ import numpy as np
 
 from cloaky.kern.bron import Beeld
 from cloaky.kern.masker import Masker, Punt, Vorm
-from cloaky.kern.typen import HOOFDPUNTEN, Box, Persoon
+from cloaky.kern.typen import HOOFDPUNTEN, Box, Persoon, is_kenteken
 
 # Marge rondom het geblurde gebied, als fractie van de afmetingen
 MARGE = 0.15
@@ -48,7 +48,11 @@ class Blurkeuze:
     def modus(self, persoon_id: int, frame: int) -> Modus:
         """De blurmodus van een persoon in dit frame (Geen als de blur daar is uitgezet)."""
         uit = sum(w <= frame for w in self.wissels.get(persoon_id, ())) % 2 == 1
-        return Modus.GEEN if uit else self.afwijkend.get(persoon_id, self.standaard)
+        if uit:
+            return Modus.GEEN
+        modus = self.afwijkend.get(persoon_id, self.standaard)
+        # Van een kenteken is geen gezicht te blurren: alleen blur of niet
+        return Modus.PERSOON if is_kenteken(persoon_id) and modus is Modus.GEZICHT else modus
 
 
 def hoofdbox(persoon: Persoon) -> Box:

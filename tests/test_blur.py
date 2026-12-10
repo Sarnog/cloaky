@@ -4,7 +4,7 @@ import numpy as np
 
 from cloaky.kern.blur import Blurkeuze, Modus, blur_frame, hoofdbox
 from cloaky.kern.masker import Masker, Vorm
-from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, Persoon
 
 
 def test_persoon_wordt_gepixeld_en_rest_blijft() -> None:
@@ -102,3 +102,10 @@ def test_blur_van_een_persoon_kan_in_een_stuk_van_het_spoor_uit() -> None:
     ]
     assert np.array_equal(blur_frame(beeld, {1: persoon}, keuze, nummer=15), beeld)
     assert not np.array_equal(blur_frame(beeld, {1: persoon}, keuze, nummer=25), beeld)
+
+
+def test_kenteken_wordt_nooit_als_gezicht_geblurd() -> None:
+    keuze = Blurkeuze(standaard=Modus.GEZICHT)
+    assert keuze.modus(PLAAT_BEGIN, 0) is Modus.PERSOON
+    assert keuze.modus(1, 0) is Modus.GEZICHT
+    assert Blurkeuze(standaard=Modus.GEEN).modus(PLAAT_BEGIN, 0) is Modus.GEEN

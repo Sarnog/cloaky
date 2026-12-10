@@ -14,7 +14,7 @@ from cloaky.kern.typen import Box, PersonenPerFrame, Persoon
 # Vanaf deze zekerheid mag een detectie een nieuwe persoon starten
 HOOG = 0.45
 # Een detectie hoort bij een persoon als hun middens minder dan dit uit elkaar liggen, als
-# aandeel van de grootste hoogte van de twee, en de hoogtes niet te veel verschillen
+# aandeel van de grootste afmeting van de twee, en de afmetingen niet te veel verschillen
 MAX_AFSTAND = 0.6
 MAX_VERSCHIL = 2.0
 # Zoveel detectierondes mag een persoon gemist worden voor het spoor vervalt
@@ -25,7 +25,7 @@ GLADDING = 0.5
 MIN_TREFFERS = 2
 ZEKER = 0.6
 # Een persoon die zo lang uit beeld of niet gedetecteerd was, kan dezelfde zijn; per seconde gat
-# mag de plek zoveel hoogtes verder liggen (bovenop MAX_AFSTAND)
+# mag de plek zoveel afmetingen verder liggen (bovenop MAX_AFSTAND)
 EXTRA_AFSTAND_PER_S = 0.8
 # Over zoveel frames wordt de snelheid van een persoon bij het begin of einde van zijn spoor bepaald
 SNELHEID_FRAMES = 8
@@ -108,7 +108,7 @@ class Tracker:
 
 def _afstand(a: Box, b: Box) -> float | None:
     """Genormeerde afstand tussen twee boxen, of None als ze niet bij elkaar kunnen horen."""
-    groot, klein = max(a.hoogte, b.hoogte), min(a.hoogte, b.hoogte)
+    groot, klein = max(a.maat, b.maat), min(a.maat, b.maat)
     if klein <= 0 or groot / klein > MAX_VERSCHIL:
         return None
     (xa, ya), (xb, yb) = a.midden, b.midden
@@ -154,7 +154,7 @@ def verbind(per_frame: PersonenPerFrame, max_gat: int, fps: float) -> PersonenPe
             if a == b or not 0 < gat <= max_gat:
                 continue
             p, q = per_frame[einde][a], per_frame[begin][b]
-            groot, klein = max(p.box.hoogte, q.box.hoogte), min(p.box.hoogte, q.box.hoogte)
+            groot, klein = max(p.box.maat, q.box.maat), min(p.box.maat, q.box.maat)
             # Waar zou de eerste persoon nu zijn als hij met dezelfde snelheid doorliep?
             vx, vy = snelheid(per_frame, a, einde - SNELHEID_FRAMES, einde)
             (xa, ya), (xb, yb) = p.box.midden, q.box.midden
