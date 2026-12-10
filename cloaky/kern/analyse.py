@@ -15,7 +15,7 @@ from cloaky.kern.typen import PersonenPerFrame, Persoon
 
 # Een persoon wordt zoveel seconden vóór en na zijn eerste en laatste detectie al geblurd,
 # zodat een gemiste detectie aan de rand van een track niet tot herkenbaar beeld leidt
-TIJDSMARGE_S = 0.5
+TIJDSMARGE_S = 1.0
 
 # Bij automatische keuze wordt er minstens om de zoveel frames gedetecteerd
 MAX_INTERVAL = 6
@@ -24,7 +24,7 @@ OVERHEAD = 1.5
 # Aandeel van de laatste meting in het gemiddelde aantal tegels per detectie
 GLADDING = 0.3
 # Om de zoveel seconden gaat het model over het hele beeld, ook waar niets beweegt
-RONDE_S = 2.0
+RONDE_S = 3.0
 # Marge rondom een bekende persoon waarin het model blijft kijken, als fractie van zijn afmetingen
 MARGE = 0.3
 
