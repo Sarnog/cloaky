@@ -34,6 +34,7 @@ from cloaky.kern.bron import Beeld, Bron
 from cloaky.kern.detector import gedeelde_detector, kenteken_detector
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
 from cloaky.kern.masker import Masker, Punt, Vorm
+from cloaky.kern.maskervolgen import volg_masker
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
 
 
@@ -145,6 +146,7 @@ class Hoofdvenster(QMainWindow):
         paneel = self._zijpaneel
         paneel.masker_nieuw.connect(self._masker_nieuw)
         paneel.masker_sleutel.connect(self._masker_sleutel)
+        paneel.masker_volg.connect(self._masker_volg)
         paneel.masker_begin.connect(lambda: self._masker_bereik(van=True))
         paneel.masker_einde.connect(lambda: self._masker_bereik(van=False))
         paneel.masker_verwijder.connect(self._masker_verwijder)
@@ -530,6 +532,23 @@ class Hoofdvenster(QMainWindow):
         else:
             self._wijzig_masker(lambda m: m.met_sleutel(self._nummer, punten))
         self.statusBar().clearMessage()
+
+    def _masker_volg(self) -> None:
+        """Volgt het gekozen masker automatisch vanaf het huidige frame (op een aparte thread)."""
+        if not self._sessie or self._sessie.masker is None or not self._bron:
+            return
+        sessie, index, begin = self._sessie, self._sessie.masker, self._nummer
+        masker = sessie.maskers[index]
+
+        def klaar(nieuw: Masker) -> None:
+            sessie.maskers[index] = nieuw
+            self._toon_maskers()
+
+        self._taak(
+            lambda voortgang: volg_masker(sessie.bron, masker, begin, voortgang),
+            teksten.VOORTGANG_VOLGEN,
+            klaar,
+        )
 
     def _masker_bereik(self, *, van: bool) -> None:
         """Laat het gekozen masker op dit frame beginnen (van) of eindigen."""

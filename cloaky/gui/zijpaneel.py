@@ -72,6 +72,7 @@ class Zijpaneel(QWidget):
     # Maskers: een nieuw masker van deze vorm, acties op het gekozen masker en de gekozen rij
     masker_nieuw = Signal(Vorm)
     masker_sleutel = Signal()
+    masker_volg = Signal()
     masker_begin = Signal()
     masker_einde = Signal()
     masker_verwijder = Signal()
@@ -132,10 +133,12 @@ class Zijpaneel(QWidget):
         self._nieuw.setMenu(menu)
         self._masker_knoppen = [
             self._knop(teksten.MASKER_SLEUTEL, self.masker_sleutel),
+            self._knop(teksten.MASKER_VOLG, self.masker_volg),
             self._knop(teksten.MASKER_BEGIN, self.masker_begin),
             self._knop(teksten.MASKER_EINDE, self.masker_einde),
             self._knop(teksten.MASKER_VERWIJDER, self.masker_verwijder),
         ]
+        self._masker_knoppen[1].setToolTip(teksten.TIP_MASKER_VOLG)
         self._masker_blurren = QCheckBox(teksten.MASKER_BLURREN)
         self._exporteer = QPushButton(teksten.KNOP_EXPORTEREN)
         self._exporteer.setObjectName("primair")
@@ -166,11 +169,11 @@ class Zijpaneel(QWidget):
         layout.addWidget(QLabel(teksten.LABEL_MASKERS))
         layout.addWidget(self._maskers)
         rij = QHBoxLayout()
-        for knop in (self._nieuw, *self._masker_knoppen[:1]):
+        for knop in (self._nieuw, *self._masker_knoppen[:2]):
             rij.addWidget(knop)
         layout.addLayout(rij)
         rij = QHBoxLayout()
-        for knop in self._masker_knoppen[1:]:
+        for knop in self._masker_knoppen[2:]:
             rij.addWidget(knop)
         layout.addLayout(rij)
         layout.addWidget(self._masker_blurren)
