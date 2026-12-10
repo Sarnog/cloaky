@@ -108,3 +108,17 @@ def test_gemengd_snel_overal_nauwkeurig_op_gebieden() -> None:
     # Volledige ronde: alleen het snelle model
     gemengd.indienen(beeld)
     assert snel.aanroepen[-1] == (None, True) and len(groot.aanroepen) == 1
+
+
+def test_veel_kleine_gebieden_gaan_voor_een_groot_gebied() -> None:
+    beeld = np.zeros((1920, 2560, 3), np.uint8)
+    # Eén groot bewegend gebied (bladeren) links, drie kleine (verre personen) rechtsonder
+    groot = Box(0, 0, 1200, 1200)
+    klein = [Box(2000 + 30 * i, 1500, 2020 + 30 * i, 1560) for i in range(3)]
+    tegels = list(_tegels(beeld, [groot, *klein], heel_beeld=False))
+    # De eerste fijne tegel bevat alle drie de verre personen
+    x, y, uitsnede = tegels[0]
+    assert all(
+        Box(x, y, x + uitsnede.shape[1], y + uitsnede.shape[0]).overlap(k) == k.breedte * k.hoogte
+        for k in klein
+    )

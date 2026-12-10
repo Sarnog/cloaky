@@ -1,8 +1,9 @@
 """Rooktest: het hoofdvenster start met de juiste titel."""
 
+import shutil
 from pathlib import Path
 
-from PySide6.QtWidgets import QFileDialog, QSlider
+from PySide6.QtWidgets import QComboBox, QFileDialog, QSlider
 from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
@@ -46,3 +47,21 @@ def test_balk_slepen_pauzeert_afspelen(qtbot: QtBot, video: Path, monkeypatch: M
     schuif.setValue(0)
     qtbot.waitUntil(lambda: venster._nummer == 0)
     assert not venster._timer.isActive()
+
+
+def test_sense_export_toont_alle_camera_s(
+    qtbot: QtBot, export: Path, monkeypatch: MonkeyPatch
+) -> None:
+    # Tweede camera erbij: kopie van de eerste
+    eerste = next((export / "Data").glob("Export_*/Store/DivaStore_001"))
+    shutil.copytree(eerste, eerste.with_name("DivaStore_002"))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(export))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open_sense()
+    keuze = venster.findChild(QComboBox)
+    assert keuze is not None and keuze.count() == 2
+    # Omschakelen laadt de andere camera in het venster
+    venster._zijpaneel.camera_gekozen.emit(1)
+    assert venster._sessie is venster._sessies[1]
+    assert "Camera 2" in venster.windowTitle()

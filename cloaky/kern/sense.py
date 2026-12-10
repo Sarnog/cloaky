@@ -57,6 +57,10 @@ class Camera:
     map: Path
     fragmenten: tuple[Path, ...]
 
+    @classmethod
+    def van_map(cls, map: Path) -> "Camera":
+        return cls(map, tuple(sorted(map.glob("*/*.Video.data"))))
+
     @property
     def naam(self) -> str:
         return camera_naam(self.map)
@@ -68,12 +72,8 @@ def camera_naam(camera_map: Path) -> str:
 
 def vind_cameras(pad: Path) -> list[Camera]:
     """Alle camera's in een export (of in een map daarbinnen), op volgorde van nummer."""
-    cameras = []
-    for map in sorted(pad.rglob("DivaStore_*")):
-        fragmenten = tuple(sorted(map.glob("*/*.Video.data")))
-        if map.is_dir() and fragmenten:
-            cameras.append(Camera(map, fragmenten))
-    return cameras
+    cameras = (Camera.van_map(map) for map in sorted(pad.rglob("DivaStore_*")) if map.is_dir())
+    return [camera for camera in cameras if camera.fragmenten]
 
 
 def export_wortel(camera_map: Path) -> Path:
@@ -189,7 +189,7 @@ def _decoder(threads: int = 0) -> VideoCodecContext:
 def open_bron(pad: Path) -> Bron:
     """Een videobestand, of een camera-map uit een Sense-export, als bron."""
     if pad.is_dir():
-        return SenseBron(Camera(pad, tuple(sorted(pad.glob("*/*.Video.data")))))
+        return SenseBron(Camera.van_map(pad))
     return Videobron(pad)
 
 
@@ -240,6 +240,9 @@ class FragmentSchrijver:
             self._uit.write(struct.pack("<dI", opname.tijd, len(body)))
         self._uit.write(body)
         self._teller += 1
+
+    def afbreken(self) -> None:
+        self._uit.close()
 
     def sluit(self) -> None:
         """Sluit het bestand en schrijft het .index; elk frame van het origineel moet er zijn."""

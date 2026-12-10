@@ -291,9 +291,12 @@ def _tegels(
         for x in _posities(breedte, tb):
             for y in _posities(hoogte, th):
                 tegel = Box(x, y, x + tb, y + th)
-                # Dekking: aandeel van de tegel dat in een gebied valt (kleine tegels scoren hoger)
+                # Elk bewegend gebied telt, ook een klein ver weg (veel verschillende gebieden
+                # gaan voor één groot, zoals bladeren); dekking beslist bij gelijke stand
                 score = (
-                    1.0 if gebieden is None else sum(g.overlap(tegel) for g in gebieden) / (tb * th)
+                    1.0
+                    if gebieden is None
+                    else sum(1 + g.overlap(tegel) / (tb * th) for g in gebieden if g.overlap(tegel))
                 )
                 if score > 0:
                     fijn.append((score, x, y, beeld[y : y + th, x : x + tb]))

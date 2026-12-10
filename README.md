@@ -25,9 +25,9 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 
 ### Sense-exports (TKH/VDG)
 
-Kies bij *Sense-export openen* de **hele exportmap** (de map met `Program` en `Data`). Heeft de export meer camera's, dan kies je er één. De beelden van een camera staan in `Data\Export_…\Store\DivaStore_NNN\<datum>\DVR….Video.data`; Cloaky leest alle fragmenten van die camera achter elkaar.
+Kies bij *Sense-export openen* de **hele exportmap** (de map met `Program` en `Data`). Heeft de export meer camera's, dan staan ze in het zijpaneel onder *Camera*: analyseer en corrigeer ze één voor één (✓ = geanalyseerd). De beelden van een camera staan in `Data\Export_…\Store\DivaStore_NNN\<datum>\DVR….Video.data`; Cloaky leest alle fragmenten van die camera achter elkaar.
 
-Het resultaat is weer een complete Sense-export (nieuwe map `…_geblurd`, met de meegeleverde SensePlayer) waarin de beelden van die camera zijn vervangen door geblurde beelden in hetzelfde formaat, met dezelfde tijdstempels. Andere camera's worden ongewijzigd meegekopieerd: open de nieuwe export opnieuw om ook die te blurren. Pauzes in de opname (tijdsprongen) blijven in de uitvoer bestaan, maar tellen in het voorbeeld niet mee.
+Bij *Exporteren* worden alle geanalyseerde camera's in één keer geblurd; de uitvoer is weer een complete Sense-export (nieuwe map `…_geblurd`, met de meegeleverde SensePlayer), met dezelfde tijdstempels. Camera's die je niet analyseerde worden ongewijzigd meegekopieerd (Cloaky vraagt dat eerst). Pauzes in de opname (tijdsprongen) blijven in de uitvoer bestaan, maar tellen in het voorbeeld niet mee.
 
 ## Geplande functies
 
