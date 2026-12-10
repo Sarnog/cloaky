@@ -6,10 +6,12 @@ from typing import Any, cast
 
 import numpy as np
 
+from cloaky.kern import detector
 from cloaky.kern.detector import (
     MAX_FIJN,
     Detector,
     Gemengd,
+    Kwaliteit,
     _afgesneden,
     _ontdubbel,
     _posities,
@@ -122,3 +124,9 @@ def test_veel_kleine_gebieden_gaan_voor_een_groot_gebied() -> None:
         Box(x, y, x + uitsnede.shape[1], y + uitsnede.shape[0]).overlap(k) == k.breedte * k.hoogte
         for k in klein
     )
+
+
+def test_voorladen_en_analyse_delen_dezelfde_detector() -> None:
+    detector.voorlaad()
+    # gedeelde_detector wacht op de achtergrondthread (zelfde slot) en laadt niets dubbel
+    assert detector.gedeelde_detector(Kwaliteit.SNEL) is detector.gedeelde_detector(Kwaliteit.SNEL)
