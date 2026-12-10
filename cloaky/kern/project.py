@@ -13,11 +13,13 @@ import numpy as np
 from cloaky.kern.analyse import Analyse
 from cloaky.kern.blur import Modus, Sterkte
 from cloaky.kern.masker import Masker, Vorm
-from cloaky.kern.typen import AANTAL_PUNTEN, Box, PersonenPerFrame, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, PersonenPerFrame, Persoon
 
 EXTENSIE = ".cloaky"
 # Versie van het bestandsformaat; een nieuwere versie wordt niet half gelezen
-VERSIE = 1
+VERSIE = 2
+# Tot en met versie 1 begonnen kenteken-ids bij 10.000 (nu PLAAT_BEGIN); bij het laden verschoven
+OUD_PLAAT_BEGIN = 10_000
 
 
 @dataclass
@@ -68,13 +70,18 @@ def laad(pad: Path) -> Project:
     try:
         with np.load(pad, allow_pickle=False) as bestand:
             meta = json.loads(str(bestand["meta"]))
-            if meta["versie"] != VERSIE:
+            if not 1 <= meta["versie"] <= VERSIE:
                 raise ValueError(f"onbekende projectversie {meta['versie']}")
+            oud = meta["versie"] == 1
             werken = []
             for i, w in enumerate(meta["werken"]):
                 werk = _uit_json(w)
+                if oud:
+                    _verschuif_kentekens(werk)
                 if w["apparaat"] is not None:
                     arrays = {k: bestand[f"{i}_{k}"] for k in ("f", "id", "box", "zeker", "punten")}
+                    if oud:
+                        arrays["id"] = np.array([_nieuw_id(int(x)) for x in arrays["id"]], np.int64)
                     werk.analyse = Analyse(_uit_arrays(arrays), w["apparaat"])
                 werken.append(werk)
     except (KeyError, OSError, ValueError) as fout:
@@ -87,6 +94,18 @@ def laad(pad: Path) -> Project:
         # Projecten uit versie 1.1 kennen de blurkracht nog niet
         Sterkte[meta.get("sterkte", "NORMAAL")],
     )
+
+
+def _nieuw_id(oud: int) -> int:
+    """Een kenteken-id uit een project van vóór 1.2.1 krijgt zijn huidige plek."""
+    return oud + PLAAT_BEGIN - OUD_PLAAT_BEGIN if OUD_PLAAT_BEGIN <= oud < PLAAT_BEGIN else oud
+
+
+def _verschuif_kentekens(werk: Werk) -> None:
+    """Zet de ids van keuzes en namen van een oud project mee, zodat kentekens kentekens blijven."""
+    werk.afwijkend = {_nieuw_id(i): m for i, m in werk.afwijkend.items()}
+    werk.wissels = {_nieuw_id(i): f for i, f in werk.wissels.items()}
+    werk.namen = {_nieuw_id(i): n for i, n in werk.namen.items()}
 
 
 def _naar_json(werk: Werk) -> dict[str, object]:
