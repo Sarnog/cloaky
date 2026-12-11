@@ -136,6 +136,8 @@ def test_voorladen_en_analyse_delen_dezelfde_detector() -> None:
     detector.voorlaad()
     # gedeelde_detector wacht op de achtergrondthread (zelfde slot) en laadt niets dubbel
     assert detector.gedeelde_detector(Kwaliteit.SNEL) is detector.gedeelde_detector(Kwaliteit.SNEL)
+    # Ook de rest van het voorladen moet klaar zijn, anders meet het door in een volgende test
+    detector.gedeelde_detector(Kwaliteit.GEMENGD)
 
 
 def test_gekozen_opstelling_wordt_onthouden(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:

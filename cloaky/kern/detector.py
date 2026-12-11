@@ -68,6 +68,10 @@ TEGELS_METING = 6
 MAX_FIJN = 3
 
 
+# Eén schrijver tegelijk in opstelling.json
+_BESTAND_SLOT = threading.Lock()
+
+
 class Detector:
     def __init__(self, model: str = MODEL_SNEL, apparaat_keuze: str | None = AUTOMATISCH) -> None:
         core = ov.Core()
@@ -466,11 +470,20 @@ def _beste_opstelling(
         raise RuntimeError(teksten.FOUT_GEEN_CPU) from fout
     duur, apparaten, apparaat, wachtrij = min(kandidaten, key=lambda k: k[0])
     if not vast:
-        bekend[sleutel] = [apparaat, duur]
-        with suppress(OSError):
-            bestand.parent.mkdir(parents=True, exist_ok=True)
-            bestand.write_text(json.dumps(bekend))
+        _onthoud(bestand, sleutel, [apparaat, duur])
     return duur, apparaten, wachtrij
+
+
+def _onthoud(bestand: Path, sleutel: str, waarde: list[object]) -> None:
+    """Voegt één meting toe aan het bestand. Het bestand wordt vlak ervoor opnieuw gelezen: de
+    modellen laden tegelijk en schrijven anders elkaars metingen weg."""
+    with _BESTAND_SLOT, suppress(OSError):
+        bekend: dict[str, list[object]] = {}
+        with suppress(OSError, ValueError):
+            bekend = json.loads(bestand.read_text())
+        bekend[sleutel] = waarde
+        bestand.parent.mkdir(parents=True, exist_ok=True)
+        bestand.write_text(json.dumps(bekend))
 
 
 def _compileer(
