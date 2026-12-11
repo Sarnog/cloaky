@@ -12,7 +12,7 @@ from math import hypot
 
 import numpy as np
 
-from cloaky.kern.typen import Box, PersonenPerFrame, Persoon, is_kenteken
+from cloaky.kern.typen import Box, PersonenPerFrame, Persoon, bereiken, is_kenteken
 from cloaky.kern.uiterlijk import afstand
 
 # Vanaf deze zekerheid mag een detectie een nieuwe persoon starten
@@ -162,44 +162,13 @@ def verbind(
     zeer gelijkende kleding op elke plek ook bij hetzelfde id. Voor dat lange gat blijft de blur
     niet doorlopen: ze delen alleen het id.
     """
-    eerste: dict[int, int] = {}
-    laatste: dict[int, int] = {}
-    for frame, personen in sorted(per_frame.items()):
-        for i in personen:
-            eerste.setdefault(i, frame)
-            laatste[i] = frame
+    bereik = bereiken(per_frame)
     paren = []
-    for a, einde in laatste.items():
-        for b, begin in eerste.items():
-            gat = begin - einde
-            # Een kenteken wordt nooit aan een persoon geplakt, of andersom
-            if (
-                a == b
-                or not 0 < gat <= max(max_gat, herken_gat)
-                or is_kenteken(a) != is_kenteken(b)
-            ):
-                continue
-            kleur = _kleurverschil(uiterlijk, a, b)
-            if gat > max_gat:
-                # Lang weg geweest: alleen als de kleding bijna precies gelijk is
-                if kleur is not None and kleur <= HERKEN_DREMPEL:
-                    paren.append((HERKEN_PRIJS + kleur, a, b))
-                continue
-            if kleur is not None and kleur > MAX_KLEURVERSCHIL:
-                continue
-            p, q = per_frame[einde][a], per_frame[begin][b]
-            groot, klein = max(p.box.maat, q.box.maat), min(p.box.maat, q.box.maat)
-            # Waar zou de eerste persoon nu zijn als hij met dezelfde snelheid doorliep?
-            vx, vy = snelheid(per_frame, a, einde - SNELHEID_FRAMES, einde)
-            (xa, ya), (xb, yb) = p.box.midden, q.box.midden
-            afstand = (
-                min(hypot(xa - xb, ya - yb), hypot(xa + vx * gat - xb, ya + vy * gat - yb)) / groot
-                if klein > 0
-                else None
-            )
-            toegestaan = MAX_AFSTAND + EXTRA_AFSTAND_PER_S * gat / fps
-            if afstand is not None and groot / klein <= MAX_VERSCHIL and afstand <= toegestaan:
-                paren.append((afstand, a, b))
+    for a, (_, einde) in bereik.items():
+        for b, (begin, _) in bereik.items():
+            prijs = _prijs(per_frame, (a, einde), (b, begin), (max_gat, herken_gat), fps, uiterlijk)
+            if prijs is not None:
+                paren.append((prijs, a, b))
     opvolger: dict[int, int] = {}
     voorganger: dict[int, int] = {}
     for _, a, b in sorted(paren):
@@ -207,11 +176,12 @@ def verbind(
             opvolger[a], voorganger[b] = b, a
     verbonden: PersonenPerFrame = {f: dict(p) for f, p in per_frame.items()}
     for a, b in opvolger.items():
-        van, naar = per_frame[laatste[a]][a], per_frame[eerste[b]][b]
-        gat = eerste[b] - laatste[a]
+        laatste, eerste = bereik[a][1], bereik[b][0]
+        van, naar = per_frame[laatste][a], per_frame[eerste][b]
+        gat = eerste - laatste
         # Na een lang gat (iemand die terugkwam) loopt de blur niet door: er is niets te blurren
         for stap in range(1, gat if gat <= max_gat else 1):
-            verbonden.setdefault(laatste[a] + stap, {})[b] = _tussen(van, naar, stap / gat)
+            verbonden.setdefault(laatste + stap, {})[b] = _tussen(van, naar, stap / gat)
     # Elke keten krijgt het id van zijn eerste schakel
     for b in voorganger:
         wortel = b
@@ -221,6 +191,41 @@ def verbind(
             if b in personen:
                 personen[wortel] = personen.pop(b)
     return verbonden
+
+
+def _prijs(
+    per_frame: PersonenPerFrame,
+    einde: tuple[int, int],
+    begin: tuple[int, int],
+    gaten: tuple[int, int],
+    fps: float,
+    uiterlijk: Mapping[int, np.ndarray] | None,
+) -> float | None:
+    """Wat het kost om spoor `einde` (id, laatste frame) aan `begin` (id, eerste frame) te plakken.
+
+    None als ze niet bij elkaar horen; lager is beter. `gaten` is (max_gat, herken_gat).
+    """
+    (a, laatst), (b, eerst) = einde, begin
+    max_gat, herken_gat = gaten
+    gat = eerst - laatst
+    # Een kenteken wordt nooit aan een persoon geplakt, of andersom
+    if a == b or not 0 < gat <= max(max_gat, herken_gat) or is_kenteken(a) != is_kenteken(b):
+        return None
+    kleur = _kleurverschil(uiterlijk, a, b)
+    if gat > max_gat:
+        # Lang weg geweest: alleen als de kleding bijna precies gelijk is
+        return HERKEN_PRIJS + kleur if kleur is not None and kleur <= HERKEN_DREMPEL else None
+    if kleur is not None and kleur > MAX_KLEURVERSCHIL:
+        return None
+    p, q = per_frame[laatst][a], per_frame[eerst][b]
+    groot, klein = max(p.box.maat, q.box.maat), min(p.box.maat, q.box.maat)
+    if klein <= 0 or groot / klein > MAX_VERSCHIL:
+        return None
+    # Waar zou de eerste persoon nu zijn als hij met dezelfde snelheid doorliep?
+    vx, vy = snelheid(per_frame, a, laatst - SNELHEID_FRAMES, laatst)
+    (xa, ya), (xb, yb) = p.box.midden, q.box.midden
+    afstand = min(hypot(xa - xb, ya - yb), hypot(xa + vx * gat - xb, ya + vy * gat - yb)) / groot
+    return afstand if afstand <= MAX_AFSTAND + EXTRA_AFSTAND_PER_S * gat / fps else None
 
 
 def _kleurverschil(uiterlijk: Mapping[int, np.ndarray] | None, a: int, b: int) -> float | None:

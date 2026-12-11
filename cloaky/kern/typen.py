@@ -98,3 +98,12 @@ def is_kenteken(persoon_id: int) -> bool:
 
 # Per frame de personen in beeld, op track-id: de uitkomst van de analyse
 PersonenPerFrame = dict[int, dict[int, Persoon]]
+
+
+def bereiken(per_frame: PersonenPerFrame) -> dict[int, tuple[int, int]]:
+    """Per persoon-id het eerste en laatste frame waarin die voorkomt."""
+    bereik: dict[int, tuple[int, int]] = {}
+    for frame, personen in sorted(per_frame.items()):
+        for i in personen:
+            bereik[i] = (bereik.get(i, (frame, frame))[0], frame)
+    return bereik
