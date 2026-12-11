@@ -29,6 +29,7 @@ PICTOGRAM_PX = 22
 MAX_SNELHEID = 160
 SCHUIF_BREEDTE = 130
 TEKST_BREEDTE = 52
+NORMAAL_BREEDTE = 44
 
 
 def _knop(
@@ -82,6 +83,9 @@ class Afspeelbalk(QWidget):
         self._snelheid_schuif.setRange(-MAX_SNELHEID, MAX_SNELHEID)
         self._snelheid_schuif.setToolTip(teksten.TIP_SNELHEID)
         self._snelheid_schuif.setFixedWidth(SCHUIF_BREEDTE)
+        self._normaal = QPushButton(teksten.KNOP_NORMAAL)
+        self._normaal.setToolTip(teksten.TIP_NORMAAL)
+        self._normaal.setFixedWidth(NORMAAL_BREEDTE)
         self._snelheid_tekst = QLabel()
         self._snelheid_tekst.setObjectName("snelheid")
         self._snelheid_tekst.setMinimumWidth(TEKST_BREEDTE)
@@ -98,6 +102,7 @@ class Afspeelbalk(QWidget):
         self._speel_terug.clicked.connect(lambda: self.wissel_afspelen(-1))
         self._schuif.valueChanged.connect(self._balk_verplaatst)
         self._snelheid_schuif.valueChanged.connect(self._snelheid_gewijzigd)
+        self._normaal.clicked.connect(self._normale_snelheid)
         self._toon_snelheid()
         self._zoektimer.timeout.connect(lambda: self.zoek(self._schuif.value()))
 
@@ -125,6 +130,7 @@ class Afspeelbalk(QWidget):
             balk.addWidget(_knop(soort, tip, actie))
         balk.addWidget(self._snelheid_schuif)
         balk.addWidget(self._snelheid_tekst)
+        balk.addWidget(self._normaal)
         balk.addWidget(self._schuif, stretch=1)
         balk.addWidget(self._tijd)
 
@@ -276,6 +282,13 @@ class Afspeelbalk(QWidget):
             )
             schuif.blockSignals(False)
             self._toon_snelheid()
+
+    def _normale_snelheid(self) -> None:
+        """Terug naar 1x in de huidige richting, en vanaf nu op die snelheid afspelen."""
+        achteruit = self._snelheid_schuif.value() < 0
+        self._snelheid_schuif.setValue(-10 if achteruit else 0)
+        if not self.spelend:
+            self.wissel_afspelen(-1 if achteruit else 1)
 
     def _snelheid_gewijzigd(self) -> None:
         """De schuif is verplaatst: toon de snelheid en pas het afspelen aan, ook van richting."""

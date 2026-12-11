@@ -28,6 +28,8 @@ from cloaky.kern.masker import Vorm
 from cloaky.kern.typen import Soort, standaardnaam
 
 # Het frame waar een persoon voor het eerst in beeld is, voor "spring naar"
+# Zo laag blijft de lijst met personen minstens, ook als het venster klein is
+PERSONEN_MIN_HOOGTE = 110
 EERSTE_FRAME = Qt.ItemDataRole.UserRole
 PERSOON_ID = Qt.ItemDataRole.UserRole + 1
 
@@ -172,6 +174,7 @@ class Zijpaneel(QWidget):
         # Per persoon-id het naamveld
         self._namen: dict[int, _Naamveld] = {}
         self._personen.setToolTip(teksten.TIP_PERSONEN)
+        self._personen.setMinimumHeight(PERSONEN_MIN_HOOGTE)
         # Meerdere personen tegelijk kiezen (Ctrl/Shift), net als in het beeld
         self._personen.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self._standaard_knop = QPushButton(teksten.KNOP_STANDAARD)

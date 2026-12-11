@@ -6,12 +6,15 @@ from datetime import datetime
 from pathlib import Path
 
 import av
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QMainWindow,
     QMessageBox,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -181,7 +184,16 @@ class Hoofdvenster(QMainWindow):
         links.addWidget(self._tijdlijn)
         centraal = QHBoxLayout()
         centraal.addLayout(links, stretch=1)
-        centraal.addWidget(self._zijpaneel)
+        # Past het paneel niet in een laag venster, dan scrolt het: nooit onderdelen over elkaar
+        schuif = QScrollArea()
+        schuif.setWidget(self._zijpaneel)
+        schuif.setWidgetResizable(True)
+        schuif.setFrameShape(QFrame.Shape.NoFrame)
+        schuif.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        schuif.setFixedWidth(
+            self._zijpaneel.width() + schuif.verticalScrollBar().sizeHint().width()
+        )
+        centraal.addWidget(schuif)
         hoofd = QWidget()
         hoofd.setLayout(centraal)
         self.setCentralWidget(hoofd)
