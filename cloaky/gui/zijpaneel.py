@@ -103,6 +103,19 @@ class Zijpaneel(QWidget):
         self.setFixedWidth(320)
         self._analyseer = QPushButton(teksten.KNOP_ANALYSEREN)
         self._analyseer.setObjectName("primair")
+        self._exporteer = QPushButton(teksten.KNOP_EXPORTEREN)
+        self._exporteer.setObjectName("primair")
+        self._maak_analyse_keuzes()
+        self._maak_blur_keuzes()
+        self._maak_personenlijst()
+        self._maak_maskers()
+        self._bouw_indeling()
+        self._verbind()
+        self.zet_cameras([])
+        self.zet_status(video_open=False, bezig=False, analyse_klaar=False)
+
+    def _maak_analyse_keuzes(self) -> None:
+        """Camera, detectie, model, rekenapparaat en het bereik van de analyse."""
         self._camera = QComboBox()
         self._camera_label = QLabel(teksten.LABEL_CAMERA)
         self._detectie = QComboBox()
@@ -119,6 +132,23 @@ class Zijpaneel(QWidget):
         self._apparaat = QComboBox()
         self._apparaat.setToolTip(teksten.TIP_APPARAAT)
         self._apparaat.addItem(teksten.APPARAAT_AUTOMATISCH, None)
+        self._soorten = Soortkeuze()
+        # Bereik van een gedeeltelijke analyse: begin, einde en terug naar de hele video
+        self._stuk_label = QLabel(teksten.STUK_GEEN)
+        self._stuk_knoppen = [
+            self._knop(teksten.STUK_BEGIN, self.stuk_begin),
+            self._knop(teksten.STUK_EINDE, self.stuk_einde),
+            self._knop(teksten.STUK_ALLES, self.stuk_alles),
+        ]
+        self._stuk_rij = QWidget()
+        stuk = QHBoxLayout(self._stuk_rij)
+        stuk.setContentsMargins(0, 0, 0, 0)
+        for knop in self._stuk_knoppen:
+            stuk.addWidget(knop)
+        self._stuk_rij.setToolTip(teksten.TIP_STUK)
+
+    def _maak_blur_keuzes(self) -> None:
+        """Standaardmodus, sterkte, omkeren en wat er in het beeld getoond wordt."""
         self._standaard = QComboBox()
         self._standaard.setToolTip(teksten.TIP_STANDAARD)
         for naam, modus in BLUR_KEUZES:
@@ -127,20 +157,15 @@ class Zijpaneel(QWidget):
         self._sterkte.setToolTip(teksten.TIP_STERKTE)
         for naam, sterkte in STERKTE_KEUZES:
             self._sterkte.addItem(naam, sterkte)
-        # Bereik van een gedeeltelijke analyse: begin, einde en terug naar de hele video
-        self._stuk_label = QLabel(teksten.STUK_GEEN)
-        self._stuk_knoppen = [
-            self._knop(teksten.STUK_BEGIN, self.stuk_begin),
-            self._knop(teksten.STUK_EINDE, self.stuk_einde),
-            self._knop(teksten.STUK_ALLES, self.stuk_alles),
-        ]
         self._achtergrond = QCheckBox(teksten.ACHTERGROND)
         self._achtergrond.setToolTip(teksten.TIP_ACHTERGROND)
-        self._soorten = Soortkeuze()
         self._voorvertoning = QCheckBox(teksten.VOORVERTONING)
         self._voorvertoning.setChecked(True)
         self._kaders = QCheckBox(teksten.KADERS)
         self._kaders.setChecked(True)
+
+    def _maak_personenlijst(self) -> None:
+        """De lijst van gevonden personen en objecten met blurmodus en naam per rij."""
         self._personen = QListWidget()
         # Per persoon-id de keuzelijst met zijn blurmodus
         self._keuzes: dict[int, QComboBox] = {}
@@ -149,9 +174,12 @@ class Zijpaneel(QWidget):
         self._personen.setToolTip(teksten.TIP_PERSONEN)
         # Meerdere personen tegelijk kiezen (Ctrl/Shift), net als in het beeld
         self._personen.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        standaard_knop = QPushButton(teksten.KNOP_STANDAARD)
-        wissel_knop = QPushButton(teksten.KNOP_WISSEL)
-        wissel_knop.setToolTip(teksten.TIP_WISSEL)
+        self._standaard_knop = QPushButton(teksten.KNOP_STANDAARD)
+        self._wissel_knop = QPushButton(teksten.KNOP_WISSEL)
+        self._wissel_knop.setToolTip(teksten.TIP_WISSEL)
+
+    def _maak_maskers(self) -> None:
+        """De lijst met handmatige maskers en de knoppen om ze te bewerken."""
         self._maskers = QListWidget()
         self._maskers.setToolTip(teksten.TIP_MASKERS)
         self._maskers.setMaximumHeight(84)
@@ -169,15 +197,8 @@ class Zijpaneel(QWidget):
         ]
         self._masker_knoppen[1].setToolTip(teksten.TIP_MASKER_VOLG)
         self._masker_blurren = QCheckBox(teksten.MASKER_BLURREN)
-        self._exporteer = QPushButton(teksten.KNOP_EXPORTEREN)
-        self._exporteer.setObjectName("primair")
 
-        self._stuk_rij = QWidget()
-        stuk = QHBoxLayout(self._stuk_rij)
-        stuk.setContentsMargins(0, 0, 0, 0)
-        for knop in self._stuk_knoppen:
-            stuk.addWidget(knop)
-        self._stuk_rij.setToolTip(teksten.TIP_STUK)
+    def _bouw_indeling(self) -> None:
         layout = QVBoxLayout(self)
         for widget in (
             self._camera_label,
@@ -204,8 +225,8 @@ class Zijpaneel(QWidget):
             layout.addWidget(widget)
         layout.addWidget(self._personen, stretch=1)
         rij = QHBoxLayout()
-        rij.addWidget(standaard_knop)
-        rij.addWidget(wissel_knop)
+        rij.addWidget(self._standaard_knop)
+        rij.addWidget(self._wissel_knop)
         layout.addLayout(rij)
         layout.addWidget(QLabel(teksten.LABEL_MASKERS))
         layout.addWidget(self._maskers)
@@ -217,6 +238,8 @@ class Zijpaneel(QWidget):
         layout.addWidget(self._masker_blurren)
         layout.addWidget(self._exporteer)
 
+    def _verbind(self) -> None:
+        """Koppelt de bediening aan de signalen van het paneel."""
         self._apparaat.activated.connect(
             lambda: self.apparaat_gekozen.emit(self._apparaat.currentData())
         )
@@ -232,13 +255,11 @@ class Zijpaneel(QWidget):
         self._personen.itemDoubleClicked.connect(
             lambda item: self.spring_naar.emit(item.data(EERSTE_FRAME))
         )
-        standaard_knop.clicked.connect(self._alles_standaard)
-        wissel_knop.clicked.connect(self._wissel_gekozen)
+        self._standaard_knop.clicked.connect(self._alles_standaard)
+        self._wissel_knop.clicked.connect(self._wissel_gekozen)
         self._personen.itemSelectionChanged.connect(self.selectie_gewijzigd)
         self._maskers.currentRowChanged.connect(self.masker_gekozen)
         self._masker_blurren.toggled.connect(self.masker_blurren)
-        self.zet_cameras([])
-        self.zet_status(video_open=False, bezig=False, analyse_klaar=False)
 
     @staticmethod
     def _knop(tekst: str, signaal: SignalInstance) -> QPushButton:
