@@ -160,3 +160,52 @@ def test_kentekenmodel_heeft_eigen_tegels_en_vindt_een_kenteken() -> None:
     tegels = list(_tegels(beeld, None, True, MATEN_KENTEKEN, MAX_FIJN_KENTEKEN))
     assert {t.shape[:2] for _, _, t in tegels[1:]} == {(640, 640)}
     assert detector.Detector(MODEL_KENTEKEN).detecteer(beeld) == []
+
+
+class _NepCore:
+    """Een OpenVINO-core met vaste apparaten, om de opstellingen te testen zonder GPU."""
+
+    def __init__(self, *apparaten: str) -> None:
+        self.available_devices = list(apparaten)
+
+
+def _namen(core: _NepCore, alleen_cpu: bool = False, keuze: str | None = None) -> list[str]:
+    return [o[1] for o in detector._opstellingen(cast(Any, core), alleen_cpu, keuze)]
+
+
+def test_opstellingen_kennen_een_en_meerdere_gpus() -> None:
+    # Eén GPU: "GPU"; meer dan één: GPU.0, GPU.1 (en een NPU wordt overgeslagen)
+    assert _namen(_NepCore("CPU", "GPU", "NPU")) == ["GPU", "CPU", "AUTO:GPU,CPU"]
+    assert _namen(_NepCore("CPU", "GPU.0", "GPU.1")) == [
+        "GPU.0",
+        "GPU.1",
+        "CPU",
+        "AUTO:GPU.0,GPU.1,CPU",
+    ]
+    assert _namen(_NepCore("CPU")) == ["CPU"]
+
+
+def test_opstellingen_vaste_keuze_en_kentekenmodel() -> None:
+    core = _NepCore("CPU", "GPU.0", "GPU.1")
+    assert _namen(core, keuze="GPU.1") == ["GPU.1"]
+    # Een apparaat dat er niet is, is weer automatisch; het kentekenmodel blijft op de CPU
+    assert len(_namen(core, keuze="GPU.7")) == 4
+    assert _namen(core, alleen_cpu=True, keuze="GPU.1") == ["CPU"]
+
+
+def test_apparaatkeuze_wordt_bewaard_en_gewist(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert detector.apparaat_keuze() is None
+    detector.kies_apparaat("GPU.1")
+    assert detector.apparaat_keuze() == "GPU.1"
+    detector.kies_apparaat(None)
+    assert detector.apparaat_keuze() is None
+
+
+def test_vast_apparaat_wordt_gebruikt_en_niet_onthouden(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    kies = Detector(apparaat_keuze="CPU")
+    assert kies.apparaat.startswith("CPU")
+    assert not (tmp_path / "Cloaky" / "opstelling.json").exists()

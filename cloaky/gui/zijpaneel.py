@@ -77,6 +77,8 @@ class Zijpaneel(QWidget):
     exporteer_gevraagd = Signal()
     # Selectie, blurmodus of voorvertoning is gewijzigd: het beeld moet opnieuw getekend worden
     gewijzigd = Signal()
+    # Het gekozen rekenapparaat (bv. "GPU.1"), of None voor automatisch
+    apparaat_gekozen = Signal(object)
     # De keuze van personen (voor de markering in het beeld) is veranderd
     selectie_gewijzigd = Signal()
     spring_naar = Signal(int)
@@ -118,6 +120,9 @@ class Zijpaneel(QWidget):
             (teksten.MODEL_NAUWKEURIG, Kwaliteit.NAUWKEURIG),
         ):
             self._model.addItem(naam, kwaliteit)
+        self._apparaat = QComboBox()
+        self._apparaat.setToolTip(teksten.TIP_APPARAAT)
+        self._apparaat.addItem(teksten.APPARAAT_AUTOMATISCH, None)
         self._standaard = QComboBox()
         self._standaard.setToolTip(teksten.TIP_STANDAARD)
         for naam, modus in BLUR_KEUZES:
@@ -190,6 +195,8 @@ class Zijpaneel(QWidget):
             self._model,
             QLabel(teksten.LABEL_DETECTIE),
             self._detectie,
+            QLabel(teksten.LABEL_APPARAAT),
+            self._apparaat,
             self._kentekens,
             QLabel(teksten.LABEL_BLUR),
             self._standaard,
@@ -215,6 +222,9 @@ class Zijpaneel(QWidget):
         layout.addWidget(self._masker_blurren)
         layout.addWidget(self._exporteer)
 
+        self._apparaat.activated.connect(
+            lambda: self.apparaat_gekozen.emit(self._apparaat.currentData())
+        )
         self._camera.currentIndexChanged.connect(self.camera_gekozen)
         self._analyseer.clicked.connect(self.analyseer_gevraagd)
         self._exporteer.clicked.connect(self.exporteer_gevraagd)
@@ -418,8 +428,18 @@ class Zijpaneel(QWidget):
             # Eén melding aan het eind in plaats van één per persoon
             self.gewijzigd.emit()
 
+    def zet_apparaten(self, apparaten: dict[str, str], gekozen: str | None) -> None:
+        """Vult de keuzelijst met de gevonden rekenapparaten en toont het vastgezette."""
+        self._apparaat.clear()
+        self._apparaat.addItem(teksten.APPARAAT_AUTOMATISCH, None)
+        for apparaat, naam in apparaten.items():
+            self._apparaat.addItem(f"{apparaat}: {naam}", apparaat)
+        # Een vastgezet apparaat dat er niet meer is, valt terug op Automatisch (index 0)
+        self._apparaat.setCurrentIndex(max(self._apparaat.findData(gekozen), 0))
+
     def zet_status(self, *, video_open: bool, bezig: bool, analyse_klaar: bool) -> None:
         self._camera.setEnabled(not bezig)
+        self._apparaat.setEnabled(not bezig)
         self._nieuw.setEnabled(video_open and not bezig)
         self._analyseer.setEnabled(video_open and not bezig)
         self._exporteer.setEnabled(analyse_klaar and not bezig)

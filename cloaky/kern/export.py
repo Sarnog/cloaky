@@ -25,17 +25,24 @@ from cloaky.kern.sense import (
     pas_blokken_aan,
 )
 
-# Op volgorde van voorkeur, met de kwaliteitsinstelling per encoder: Intel QSV (iGPU) is het
-# snelst; libx264 en mpeg4 werken overal
+# Op volgorde van voorkeur, met de kwaliteitsinstelling per encoder: de hardware-encoders van de
+# GPU (Intel QSV, Nvidia NVENC, AMD AMF) zijn het snelst, en een encoder zonder passende hardware
+# valt bij het openen af; libx264 en mpeg4 werken overal
 ENCODERS: tuple[tuple[str, dict[str, str]], ...] = (
     ("h264_qsv", {"global_quality": "23"}),
+    ("h264_nvenc", {"rc": "vbr", "cq": "23"}),
+    ("h264_amf", {"rc": "cqp", "qp_i": "23", "qp_p": "23"}),
     ("libx264", {"crf": "20", "preset": "veryfast"}),
     ("mpeg4", {"qscale": "3"}),
 )
 
 
-# Boven 4K kan h264_qsv niet meer (AVC-limiet van de hardware): dan eerst HEVC proberen
-ENCODERS_8K: tuple[tuple[str, dict[str, str]], ...] = (("hevc_qsv", {"global_quality": "23"}),)
+# Boven 4K kunnen de H.264-hardware-encoders niet meer (AVC-limiet): dan eerst HEVC proberen
+ENCODERS_8K: tuple[tuple[str, dict[str, str]], ...] = (
+    ("hevc_qsv", {"global_quality": "23"}),
+    ("hevc_nvenc", {"rc": "vbr", "cq": "23"}),
+    ("hevc_amf", {"rc": "cqp", "qp_i": "23", "qp_p": "23"}),
+)
 # Vanaf zoveel pixels per beeld
 GROOT_BEELD = 4096 * 2304
 

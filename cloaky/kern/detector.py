@@ -47,8 +47,9 @@ OVERLAP = 0.25
 RAND = 10
 # Twee boxen met meer overlap dan dit zijn dezelfde persoon, in twee tegels gevonden
 DUBBEL = 0.5
-# Rekenapparaten in volgorde van voorkeur: eerst de iGPU, dan de CPU
-APPARATEN = ("GPU", "CPU")
+# Cloaky gebruikt de CPU en alle Intel-GPU's (OpenVINO noemt die "GPU" of, bij meer dan één,
+# "GPU.0", "GPU.1", ...); andere apparaten (bv. een NPU) blijven buiten beeld
+AUTOMATISCH = None
 # Een opstelling wordt gemeten met zoveel tegels per gelijktijdig verzoek (na een opwarmronde)
 TEGELS_METING = 6
 # Meer fijne tegels per beeld dan dit kost meer dan het oplevert; de rest wacht op de volgende ronde
@@ -60,7 +61,7 @@ MAX_FIJN_KENTEKEN = 2
 
 
 class Detector:
-    def __init__(self, model: str = MODEL_SNEL) -> None:
+    def __init__(self, model: str = MODEL_SNEL, apparaat_keuze: str | None = AUTOMATISCH) -> None:
         core = ov.Core()
         # Gecompileerde modellen (vooral voor de iGPU, dat is traag) blijven bewaard: de tweede
         # keer starten gaat veel sneller. Het bevat alleen model-code, nooit beeld.
@@ -73,7 +74,7 @@ class Detector:
         self._max_fijn = MAX_FIJN_KENTEKEN if self._kenteken else MAX_FIJN
         model = core.read_model(str(files("cloaky.modellen").joinpath(model)))
         duur, apparaten, self._wachtrij = _beste_opstelling(
-            core, model, naam_model, ("CPU",) if self._kenteken else APPARATEN
+            core, model, naam_model, self._kenteken, apparaat_keuze
         )
         self._wachtrij.set_callback(_klaar)
         # Doorvoer per tegel, voor het kiezen van een detectie-interval
@@ -203,12 +204,46 @@ _SLOTEN = {m: threading.Lock() for m in (MODEL_SNEL, MODEL_NAUWKEURIG, MODEL_KEN
 def _laad(model: str) -> Detector:
     """Eén detector per model voor de hele app: laden en meten kost seconden."""
     with _SLOTEN[model]:
-        return _gecached(model)
+        return _gecached(model, apparaat_keuze())
 
 
 @cache
-def _gecached(model: str) -> Detector:
-    return Detector(model)
+def _gecached(model: str, keuze: str | None) -> Detector:
+    return Detector(model, keuze)
+
+
+def _keuzebestand() -> Path:
+    # Naast de modelcache, net als de gemeten opstelling
+    return _cachemap().parent / "apparaat.txt"
+
+
+def apparaat_keuze() -> str | None:
+    """Het rekenapparaat dat de gebruiker vastgezet heeft (bv. "GPU.1"), of None: automatisch."""
+    with suppress(OSError):
+        return _keuzebestand().read_text().strip() or AUTOMATISCH
+    return AUTOMATISCH
+
+
+def kies_apparaat(keuze: str | None) -> None:
+    """Zet het rekenapparaat vast, of terug op automatisch (None), voor de volgende detector."""
+    with suppress(OSError):
+        if keuze:
+            _keuzebestand().parent.mkdir(parents=True, exist_ok=True)
+            _keuzebestand().write_text(keuze)
+        else:
+            _keuzebestand().unlink(missing_ok=True)
+    # Geladen modellen blijven niet staan: de volgende analyse laadt ze op het gekozen apparaat
+    _gecached.cache_clear()
+
+
+def rekenapparaten() -> dict[str, str]:
+    """Id en volledige naam van elk rekenapparaat dat Cloaky kan gebruiken (CPU en GPU's)."""
+    core = ov.Core()
+    return {
+        a: core.get_property(a, "FULL_DEVICE_NAME")
+        for a in core.available_devices
+        if a == "CPU" or a.startswith("GPU")
+    }
 
 
 def voorlaad() -> None:
@@ -238,16 +273,36 @@ def _cachemap() -> Path:
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "Cloaky" / "modelcache"
 
 
-def _opstellingen(core: ov.Core, apparaten: tuple[str, ...]) -> list[Opstelling]:
-    """Te meten opstellingen: elk toegestaan apparaat alleen, en iGPU + CPU samen."""
-    beschikbaar = tuple(a for a in apparaten if a in core.available_devices)
+def _opstellingen(core: ov.Core, alleen_cpu: bool, keuze: str | None) -> list[Opstelling]:
+    """Te meten opstellingen: elk apparaat alleen (iedere GPU en de CPU), en alles samen.
+
+    Met een vaste `keuze` blijft alleen dat apparaat over (bestaat het niet meer, dan is het
+    weer automatisch).
+    """
+    apparaten = tuple(
+        sorted(
+            (
+                a
+                for a in core.available_devices
+                if a == "CPU" or (a.startswith("GPU") and not alleen_cpu)
+            ),
+            # GPU's voor de CPU
+            key=lambda a: a == "CPU",
+        )
+    )
+    if keuze in apparaten:
+        apparaten = (keuze,)
     opstellingen: list[Opstelling] = [
-        ((a,), a, {"PERFORMANCE_HINT": "THROUGHPUT"}) for a in beschikbaar
+        ((a,), a, {"PERFORMANCE_HINT": "THROUGHPUT"}) for a in apparaten
     ]
-    if len(beschikbaar) > 1:
-        # AUTO met deze hint verdeelt het werk over beide apparaten
+    if len(apparaten) > 1:
+        # AUTO met deze hint verdeelt het werk over alle apparaten tegelijk
         opstellingen.append(
-            (beschikbaar, "AUTO:GPU,CPU", {"PERFORMANCE_HINT": "CUMULATIVE_THROUGHPUT"})
+            (
+                apparaten,
+                "AUTO:" + ",".join(apparaten),
+                {"PERFORMANCE_HINT": "CUMULATIVE_THROUGHPUT"},
+            )
         )
     return opstellingen
 
@@ -306,9 +361,9 @@ def _invoer(canvas: Beeld) -> np.ndarray:
 
 
 def _beste_opstelling(
-    core: ov.Core, model: ov.Model, naam: str, toegestaan: tuple[str, ...] = APPARATEN
+    core: ov.Core, model: ov.Model, naam: str, alleen_cpu: bool, keuze: str | None
 ) -> tuple[float, tuple[str, ...], ov.AsyncInferQueue]:
-    """Kiest de snelste opstelling (iGPU, CPU, en beide tegelijk) en onthoudt die per pc.
+    """Kiest de snelste opstelling (elke GPU, de CPU, en alles tegelijk) en onthoudt die per pc.
 
     Elke opstelling wordt gemeten met meerdere tegels tegelijk; de snelste wint. Zo werkt dit op
     elke pc zonder aannames en valt het terug op de CPU. De meting kost seconden, dus het
@@ -323,7 +378,11 @@ def _beste_opstelling(
     bekend: dict[str, list[object]] = {}
     with suppress(OSError, ValueError):
         bekend = json.loads(bestand.read_text())
-    opstellingen = _opstellingen(core, toegestaan)
+    opstellingen = _opstellingen(core, alleen_cpu, keuze)
+    # Een vaste keuze wordt niet vergeleken en ook niet onthouden: dat is de keuze van de gebruiker
+    vast = keuze is not None and len(opstellingen) == 1 and opstellingen[0][1] == keuze
+    if vast:
+        bekend = {}
     kandidaten = []
     fout: RuntimeError | None = None
     for apparaten, apparaat, opties in opstellingen:
@@ -343,13 +402,17 @@ def _beste_opstelling(
         if sleutel in bekend:
             # De onthouden opstelling werkt niet meer (nieuwe driver?): opnieuw meten
             bestand.unlink(missing_ok=True)
-            return _beste_opstelling(core, model, naam, toegestaan)
+            return _beste_opstelling(core, model, naam, alleen_cpu, keuze)
+        if vast:
+            # Het vastgezette apparaat werkt niet: terug naar automatisch kiezen
+            return _beste_opstelling(core, model, naam, alleen_cpu, AUTOMATISCH)
         raise RuntimeError(teksten.FOUT_GEEN_CPU) from fout
     duur, apparaten, apparaat, wachtrij = min(kandidaten, key=lambda k: k[0])
-    bekend[sleutel] = [apparaat, duur]
-    with suppress(OSError):
-        bestand.parent.mkdir(parents=True, exist_ok=True)
-        bestand.write_text(json.dumps(bekend))
+    if not vast:
+        bekend[sleutel] = [apparaat, duur]
+        with suppress(OSError):
+            bestand.parent.mkdir(parents=True, exist_ok=True)
+            bestand.write_text(json.dumps(bekend))
     return duur, apparaten, wachtrij
 
 

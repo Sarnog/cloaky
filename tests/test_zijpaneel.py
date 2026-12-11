@@ -58,3 +58,18 @@ def test_selectie_kiest_wisselt_en_wist_meerdere_personen(qtbot: QtBot) -> None:
     assert paneel.afwijkend() == {2: Modus.PERSOON, 3: Modus.PERSOON}
     paneel.selecteer(set())
     assert paneel.geselecteerd() == set()
+
+
+def test_rekenapparaat_keuze_vult_zich_en_meldt_de_keuze(qtbot: QtBot) -> None:
+    paneel = Zijpaneel()
+    qtbot.addWidget(paneel)
+    paneel.zet_apparaten({"CPU": "Intel i5", "GPU.0": "Iris Xe", "GPU.1": "Arc"}, "GPU.1")
+    keuze = paneel._apparaat
+    assert keuze.count() == 4 and keuze.currentData() == "GPU.1"
+    # Een apparaat dat er niet meer is: terug op Automatisch
+    paneel.zet_apparaten({"CPU": "Intel i5"}, "GPU.1")
+    assert keuze.currentData() is None
+    with qtbot.waitSignal(paneel.apparaat_gekozen) as signaal:
+        keuze.setCurrentIndex(1)
+        keuze.activated.emit(1)
+    assert signaal.args == ["CPU"]

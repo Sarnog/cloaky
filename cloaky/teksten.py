@@ -162,6 +162,16 @@ TIP_MODEL = (
     "Snel: klein model. Nauwkeurig: groot model, vindt meer verre personen maar is ruim twee "
     "keer trager. Gemengd: het kleine model overal, het grote waar beweging of een persoon is."
 )
+LABEL_APPARAAT = "Rekenapparaat"
+APPARAAT_AUTOMATISCH = "Automatisch (aanbevolen)"
+APPARAAT_GEKOZEN = (
+    "Rekenapparaat gewijzigd; de modellen worden opnieuw geladen voor de volgende analyse."
+)
+TIP_APPARAAT = (
+    "Automatisch meet Cloaky de processor en alle (Intel-)videokaarten en kiest de snelste, "
+    "ook alles samen. Kies hier een vast apparaat om dat te forceren; dat geldt vanaf de "
+    "volgende analyse."
+)
 LABEL_BLUR = "Blurren (standaard voor iedereen)"
 BLUR_PERSOON = "Hele personen"
 BLUR_GEZICHT = "Alleen gezichten"

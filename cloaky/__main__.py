@@ -38,6 +38,8 @@ def main() -> int:
     venster.show()
     # Modellen laden terwijl de gebruiker een video kiest, zodat de eerste analyse direct start
     voorlaad()
+    # De lijst met rekenapparaten komt op de achtergrond binnen
+    venster.laad_apparaten()
     return app.exec()
 
 
