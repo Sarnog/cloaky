@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -206,14 +207,11 @@ class Zijpaneel(QWidget):
         layout.addLayout(rij)
         layout.addWidget(QLabel(teksten.LABEL_MASKERS))
         layout.addWidget(self._maskers)
-        rij = QHBoxLayout()
-        for knop in (self._nieuw, *self._masker_knoppen[:2]):
-            rij.addWidget(knop)
-        layout.addLayout(rij)
-        rij = QHBoxLayout()
-        for knop in self._masker_knoppen[2:]:
-            rij.addWidget(knop)
-        layout.addLayout(rij)
+        # Twee kolommen van gelijke breedte, zodat de tekst op elke knop past
+        raster = QGridLayout()
+        for nummer, knop in enumerate((self._nieuw, *self._masker_knoppen)):
+            raster.addWidget(knop, nummer // 2, nummer % 2)
+        layout.addLayout(raster)
         layout.addWidget(self._masker_blurren)
         layout.addWidget(self._exporteer)
 

@@ -102,9 +102,6 @@ FOUT_OPENEN = "Deze video kan niet geopend worden:\n{reden}"
 FOUT_TITEL = "Er ging iets mis"
 KLAAR_EXPORT = "Opgeslagen als {pad} ({encoder}, {fps:.1f} fps)."
 EXPORT_SENSE_SUFFIX = "_geblurd"
-SPEEL = "▶"
-PAUZE = "⏸"
-SPEEL_TERUG = "◀"
 TIJD = "{nu} / {totaal} · frame {frame} / {frames}"
 # Afspeelbalk: (knoptekst, tip) per knop, en de afspeelsnelheden
 TIP_BEGIN = "Naar het begin (Home)"
@@ -124,6 +121,7 @@ SNELHEDEN = (
     (2.0, "2x"),
     (4.0, "4x"),
     (8.0, "8x"),
+    (16.0, "16x"),
 )
 MENU_AFSPELEN = "&Afspelen"
 MENU_SPRING_TIJD = "Ga naar tijd…"

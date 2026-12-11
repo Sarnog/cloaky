@@ -163,7 +163,7 @@ class SenseBron(Bron):
         if context:
             yield from context.decode(None)
 
-    def frames(self, start: int = 0) -> Iterator[tuple[int, Beeld]]:
+    def frames(self, start: int = 0, stap: int = 1) -> Iterator[tuple[int, Beeld]]:
         """Levert (nummer, beeld) vanaf `start`; begint bij het sleutelframe ervoor."""
         if not 0 <= start < self.aantal:
             return
@@ -175,7 +175,7 @@ class SenseBron(Bron):
             # framenummers van de H.264-stroom lopen tussen fragmenten niet door
             nummer = self.begin[nr] + (eerste if nr == fragment else 0)
             for frame in self._decodeer(nr, eerste if nr == fragment else 0):
-                if nummer >= start:
+                if nummer >= start and (nummer - start) % stap == 0:
                     yield nummer, np.asarray(frame.to_ndarray(format="bgr24"), np.uint8)
                 nummer += 1
 

@@ -168,7 +168,7 @@ class Videoweergave(QWidget):
             painter.setPen(QPen(kleur, 4 if gekozen else 3 if aangevinkt else 1.5))
             painter.drawRect(vak)
             if naam:
-                self._teken_naam(painter, vak, naam, kleur, rect.top())
+                self._teken_naam(painter, vak, naam, kleur, max(rect.top(), 0))
         for vorm, punten, geblurd, gekozen in self._maskers:
             kleur = palet.highlight().color() if geblurd else palet.mid().color()
             painter.setPen(QPen(kleur, 4 if gekozen else 2, Qt.PenStyle.DashLine))

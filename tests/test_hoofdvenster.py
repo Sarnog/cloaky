@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtWidgets import QComboBox, QFileDialog, QSlider
+from PySide6.QtWidgets import QComboBox, QFileDialog, QPushButton, QSlider
 from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
@@ -208,7 +208,7 @@ def test_achteruit_afspelen_loopt_terug_en_stopt_bij_begin(
     venster._open()
     venster._zoek(8)
     venster._wissel_afspelen(-1)
-    assert venster._timer.isActive() and venster._speel_terug.text() == teksten.PAUZE
+    assert venster._timer.isActive() and venster._speel_terug.property("pauze")
     qtbot.waitUntil(lambda: not venster._timer.isActive(), timeout=5000)
     # Het begin is bereikt; daarna kan het weer vooruit
     assert venster._nummer == 0
@@ -272,3 +272,37 @@ def test_taak_stoppen_toont_knop_en_ruimt_netjes_op(qtbot: QtBot) -> None:
     assert not venster._annuleer.isEnabled()
     qtbot.waitUntil(lambda: venster._werker is None, timeout=5000)
     assert klaar == [] and not venster._annuleer.isVisible()
+
+
+def test_snelheid_achteruit_negatief_en_16x_slaat_frames_over(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    keuze = venster._snelheid_keuze
+    assert keuze.itemText(keuze.findData(2.0)) == "2x"
+    keuze.setCurrentIndex(keuze.findData(16.0))
+    venster._zoek(AANTAL - 1)
+    venster._wissel_afspelen(-1)
+    # Achteruit staan alle snelheden negatief, tot -16x
+    assert [keuze.itemText(i) for i in range(keuze.count())][-2:] == ["-8x", "-16x"]
+    assert venster._stap > 1
+    qtbot.waitUntil(lambda: not venster._timer.isActive(), timeout=5000)
+    assert (
+        venster._nummer < AANTAL - 1
+        and venster._nummer % venster._stap == (AANTAL - 1) % venster._stap
+    )
+    venster._wissel_afspelen(1)
+    assert keuze.itemText(keuze.findData(1.0)) == "1x"
+    venster._pauzeer()
+
+
+def test_afspeelknoppen_zijn_even_groot(qtbot: QtBot) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster.show()
+    knoppen = [b for b in venster.findChildren(QPushButton) if b.objectName() == "transport"]
+    assert len(knoppen) == 8
+    assert len({(k.width(), k.height()) for k in knoppen}) == 1
