@@ -52,31 +52,10 @@ from cloaky.kern.rapport import maak_rapport
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
 
 
-def _tijd(seconden: float) -> str:
-    return f"{int(seconden) // 60}:{int(seconden) % 60:02d}"
-
-
-def _lees_tijd(tekst: str) -> float | None:
-    """Leest "uu:mm:ss", "mm:ss" of "seconden"; None als het geen tijd is."""
-    try:
-        seconden = 0.0
-        for deel in tekst.strip().replace(",", ".").split(":"):
-            seconden = seconden * 60 + float(deel)
-    except ValueError:
-        return None
-    return seconden
-
-
 # Voor een export met alleen handmatige maskers: geen automatisch gevonden personen
 LEGE_ANALYSE = Analyse({}, "-")
-# Wachttijd (ms) na de laatste beweging van de voortgangsbalk voor er gezocht wordt
-ZOEK_VERTRAGING_MS = 40
-# Het afspelen tekent hooguit zo vaak per seconde
-MIN_INTERVAL_MS = 33
 # Een muisbeweging kleiner dan dit (in beeldpixels) telt als klik, niet als kader om personen
 MIN_KADER = 4.0
-# Grootte van de pictogrammen op de afspeelknoppen (de knoppen zelf: thema.qss)
-PICTOGRAM_PX = 22
 # Marge (links, boven, rechts, onder) van de onderbalk, in pixels
 STATUS_MARGE = (12, 4, 18, 8)
 
@@ -132,19 +111,8 @@ class Hoofdvenster(QMainWindow):
         # Alle geopende camera's (bij een gewone video er één) en de getoonde daarvan
         self._sessies: list[Sessie] = []
         self._sessie: Sessie | None = None
-        # Lopende frames-generator van de afspeler en het getoonde (ongeblurde) frame
-        self._stroom: Iterator[tuple[int, Beeld]] | None = None
         # Achtergrondthread die de rekenapparaten ophaalt (zie laad_apparaten)
         self._apparaten_taak: Werker | None = None
-        # Afspeelrichting van die generator: 1 vooruit, -1 achteruit
-        self._richting = 1
-        self._nummer = 0
-        self._beeld: Beeld | None = None
-        self._werker: Werker | None = None
-        self._start = 0.0
-        # Laatst gemeten verwerkingssnelheid van de lopende of laatste taak (frames per seconde)
-        self._snelheid = 0.0
-        self._prestatie = teksten.GEEN_PRESTATIE
         self._namen: list[str] = []
         # Index van het masker waarvan een sleutelframe getekend wordt (None: een nieuw masker)
         self._tekendoel: int | None = None
@@ -152,39 +120,13 @@ class Hoofdvenster(QMainWindow):
         self._weergave = Videoweergave()
         self._weergave.setToolTip(teksten.TIP_ZOOM)
         self._zijpaneel = Zijpaneel()
-        self._speel = self._transportknop(Pictogram.SPEEL, teksten.TIP_SPEEL, None)
-        self._speel.setShortcut(QKeySequence(Qt.Key.Key_Space))
-        self._speel_terug = self._transportknop(Pictogram.ACHTERUIT, teksten.TIP_SPEEL_TERUG, None)
-        self._speel_terug.setShortcut(QKeySequence("Shift+Space"))
-        self._snelheid_keuze = QComboBox()
-        self._snelheid_keuze.setToolTip(teksten.TIP_SNELHEID)
-        for factor, naam in teksten.SNELHEDEN:
-            self._snelheid_keuze.addItem(naam, factor)
-        self._snelheid_keuze.setMinimumWidth(80)
-        self._snelheid_keuze.setCurrentIndex(self._snelheid_keuze.findData(1.0))
-        # Op hoge snelheid slaat het afspelen frames over om de timer niet te overbelasten
-        self._stap = 1
-        self._schuif = QSlider(Qt.Orientation.Horizontal)
-        self._tijd = QLabel()
-        self._voortgang = QProgressBar()
-        self._annuleer = QPushButton(teksten.ANNULEREN)
-        self._annuleer.setToolTip(teksten.TIP_ANNULEREN)
-        self._annuleer.setShortcut(QKeySequence(Qt.Key.Key_Escape))
-        self._meting = QLabel(self._prestatie)
-        self._timer = QTimer(self)
-        # Tijdens slepen van de balk wordt pas gezocht als de muis even stilstaat, anders
-        # decodeert elke tussenstap een heel stuk video en loopt de balk achter de muis aan
-        self._zoektimer = QTimer(self, singleShot=True, interval=ZOEK_VERTRAGING_MS)
+        self._balk = Afspeelbalk()
+        self._taken = Taken(self)
         self._bouw_indeling()
         self._bouw_menu()
 
-        self._timer.timeout.connect(self._volgend)
-        self._speel.clicked.connect(lambda: self._wissel_afspelen(1))
-        self._speel_terug.clicked.connect(lambda: self._wissel_afspelen(-1))
-        self._schuif.valueChanged.connect(self._balk_verplaatst)
-        self._snelheid_keuze.currentIndexChanged.connect(self._pas_snelheid_toe)
-        self._zoektimer.timeout.connect(lambda: self._zoek(self._schuif.value()))
-        self._annuleer.clicked.connect(self._stop_taak)
+        self._balk.frame_getoond.connect(self._teken)
+        self._taken.veranderd.connect(self._taken_veranderd)
         self._weergave.gekozen.connect(self._kies_personen)
         self._weergave.dubbelgeklikt.connect(self._zijpaneel.wissel_selectie)
         self._weergave.getekend.connect(self._getekend)
@@ -210,7 +152,7 @@ class Hoofdvenster(QMainWindow):
         self._zijpaneel.stuk_begin.connect(lambda: self._zet_stuk(begin=True))
         self._zijpaneel.stuk_einde.connect(lambda: self._zet_stuk(begin=False))
         self._zijpaneel.stuk_alles.connect(self._wis_stuk)
-        self._zijpaneel.spring_naar.connect(self._zoek)
+        self._zijpaneel.spring_naar.connect(self._balk.zoek)
         self._zijpaneel.camera_gekozen.connect(self._activeer)
         self._zijpaneel.analyseer_gevraagd.connect(self._analyseer)
         self._zijpaneel.exporteer_gevraagd.connect(self._exporteer)
@@ -229,32 +171,9 @@ class Hoofdvenster(QMainWindow):
         return self._sessie.analyse if self._sessie else None
 
     def _bouw_indeling(self) -> None:
-        balk = QHBoxLayout()
-        # Naar begin, 10 s terug, 1 frame terug, afspelen, 1 frame vooruit, 10 s vooruit, einde
-        for soort, tip, actie in (
-            (Pictogram.BEGIN, teksten.TIP_BEGIN, lambda: self._spring_relatief(-self._nummer)),
-            (Pictogram.TERUG_GROOT, teksten.TIP_TERUG_GROOT, lambda: self._spring_seconden(-10)),
-            (Pictogram.STAP_TERUG, teksten.TIP_TERUG, lambda: self._spring_relatief(-1)),
-        ):
-            balk.addWidget(self._transportknop(soort, tip, actie))
-        balk.addWidget(self._speel_terug)
-        balk.addWidget(self._speel)
-        for soort, tip, actie in (
-            (Pictogram.STAP_VOORUIT, teksten.TIP_VOORUIT, lambda: self._spring_relatief(1)),
-            (Pictogram.VOORUIT_GROOT, teksten.TIP_VOORUIT_GROOT, lambda: self._spring_seconden(10)),
-            (
-                Pictogram.EINDE,
-                teksten.TIP_EINDE,
-                lambda: self._spring_relatief(self._laatste_frame),
-            ),
-        ):
-            balk.addWidget(self._transportknop(soort, tip, actie))
-        balk.addWidget(self._snelheid_keuze)
-        balk.addWidget(self._schuif, stretch=1)
-        balk.addWidget(self._tijd)
         links = QVBoxLayout()
         links.addWidget(self._weergave, stretch=1)
-        links.addLayout(balk)
+        links.addWidget(self._balk)
         centraal = QHBoxLayout()
         centraal.addLayout(links, stretch=1)
         centraal.addWidget(self._zijpaneel)
@@ -265,12 +184,6 @@ class Hoofdvenster(QMainWindow):
         # Ruimte rondom de onderbalk en geen sleepvakje in de hoek: alles blijft binnen de marge
         status.setSizeGripEnabled(False)
         status.setContentsMargins(*STATUS_MARGE)
-        # Vaste widgets: gewone statusbalk-widgets verdwijnen zodra er een melding getoond wordt,
-        # en dan zou de voortgang en de knop Annuleren tijdens een taak onzichtbaar zijn
-        status.addPermanentWidget(self._voortgang, stretch=1)
-        status.addPermanentWidget(self._annuleer)
-        status.addPermanentWidget(self._meting)
-
     def _bouw_menu(self) -> None:
         bestand = self.menuBar().addMenu(teksten.MENU_BESTAND)
         self._actie_openen = bestand.addAction(
