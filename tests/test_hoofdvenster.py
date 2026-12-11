@@ -332,3 +332,20 @@ def test_normale_snelheid_knop_speelt_direct_op_1x_in_dezelfde_richting(
     balk._normaal.click()
     assert balk._snelheid_schuif.value() == -10 and balk._richting == -1 and balk.spelend
     balk.pauzeer()
+
+
+def test_voortgangsbalk_laat_ruimte_voor_de_melding(qtbot: QtBot) -> None:
+    from cloaky.gui.taken import VOORTGANG_BREEDTE
+
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster.resize(1000, 400)
+    venster.show()
+    taken = venster._taken
+    taken._werker = object()  # type: ignore[assignment]
+    taken._zet_zichtbaar()
+    venster.statusBar().showMessage("Analyseren: frame 1 van 2")
+    # De balk is smal en staat rechts; de melding links wordt er niet door bedekt
+    assert taken._voortgang.width() == VOORTGANG_BREEDTE
+    assert taken._voortgang.x() > venster.width() // 2
+    taken._werker = None
