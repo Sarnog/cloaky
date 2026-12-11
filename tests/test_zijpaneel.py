@@ -85,3 +85,10 @@ def test_soorten_zijn_apart_in_te_stellen(qtbot: QtBot) -> None:
     paneel.zet_blur(Modus.PERSOON, False, paneel.keuze().sterkte, frozenset({Soort.FIETS}))
     assert paneel.soorten == {Soort.PERSOON, Soort.FIETS}
     assert paneel.keuze().soorten[Soort.FIETS] and not paneel.keuze().soorten[Soort.AUTO]
+
+
+def test_soortvinkje_ververst_het_beeld(qtbot: QtBot) -> None:
+    paneel = Zijpaneel()
+    qtbot.addWidget(paneel)
+    with qtbot.waitSignal(paneel.gewijzigd):
+        paneel._soorten._vinkjes[next(iter(paneel._soorten._vinkjes))].toggle()

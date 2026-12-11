@@ -557,9 +557,9 @@ def _afgesneden(box: Box, x: int, y: int, tb: int, th: int, breedte: int, hoogte
 
 
 def _ontdubbel(personen: list[Persoon]) -> list[Persoon]:
-    """Houdt van twee overlappende boxen (zelfde persoon in twee tegels) de zekerste."""
+    """Houdt van overlappende boxen van dezelfde soort de zekerste."""
     behouden: list[Persoon] = []
     for persoon in sorted(personen, key=lambda p: -p.zekerheid):
-        if all(persoon.box.iou(p.box) < DUBBEL for p in behouden):
+        if all(persoon.soort is not p.soort or persoon.box.iou(p.box) < DUBBEL for p in behouden):
             behouden.append(persoon)
     return behouden
