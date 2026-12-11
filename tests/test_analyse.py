@@ -75,3 +75,11 @@ def test_kentekens_krijgen_eigen_ids_naast_personen(video: Path) -> None:
     # Eén persoon (id 1) en één kenteken (id PLAAT_BEGIN), in elk frame
     assert set(analyse.bereiken()) == {1, PLAAT_BEGIN}
     assert set(analyse.per_frame[0]) == {1, PLAAT_BEGIN}
+
+
+def test_stuk_analyseren_geeft_het_stuk_plus_tijdsmarge(video: Path) -> None:
+    analyse = analyseer(video, DETECTOR, 1, lambda *_: True, bereik=(5, 12))
+    assert analyse is not None
+    # De persoon staat in frame 5 tot en met 12 en loopt 1 s (10 frames) langer door
+    assert analyse.bereiken()[1] == (0, 22)
+    assert all(1 in analyse.per_frame[f] for f in range(5, 13))
