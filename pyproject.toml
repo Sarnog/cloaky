@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cloaky"
-version = "1.4.0"
+version = "1.4.2"
 description = "Maakt gezichten en personen in opgenomen camerabeelden onherkenbaar, volledig offline."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -45,7 +45,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 # Pyflakes, pycodestyle, isort, pyupgrade, bugbear, vereenvoudigingen en ruff-eigen regels
-select = ["F", "E", "W", "I", "UP", "B", "SIM", "RUF"]
+select = ["F", "E", "W", "I", "UP", "B", "SIM", "RUF", "A"]
 
 [tool.mypy]
 strict = true

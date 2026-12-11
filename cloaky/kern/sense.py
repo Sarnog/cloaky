@@ -58,8 +58,8 @@ class Camera:
     fragmenten: tuple[Path, ...]
 
     @classmethod
-    def van_map(cls, map: Path) -> "Camera":
-        return cls(map, tuple(sorted(map.glob("*/*.Video.data"))))
+    def van_map(cls, pad: Path) -> "Camera":
+        return cls(pad, tuple(sorted(pad.glob("*/*.Video.data"))))
 
     @property
     def naam(self) -> str:
@@ -72,7 +72,7 @@ def camera_naam(camera_map: Path) -> str:
 
 def vind_cameras(pad: Path) -> list[Camera]:
     """Alle camera's in een export (of in een map daarbinnen), op volgorde van nummer."""
-    cameras = (Camera.van_map(map) for map in sorted(pad.rglob("DivaStore_*")) if map.is_dir())
+    cameras = (Camera.van_map(m) for m in sorted(pad.rglob("DivaStore_*")) if m.is_dir())
     return [camera for camera in cameras if camera.fragmenten]
 
 

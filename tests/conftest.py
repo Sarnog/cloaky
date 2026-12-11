@@ -80,14 +80,14 @@ def _maak_fragment(pad: Path, aantal: int, begin: float) -> None:
 def export(tmp_path: Path) -> Path:
     """Een export met één camera van twee fragmenten (25 en 15 frames)."""
     wortel = tmp_path / "SenseExport_test"
-    map = wortel / "Data" / "Export_test" / "Store" / "DivaStore_001"
+    camera_map = wortel / "Data" / "Export_test" / "Store" / "DivaStore_001"
     (wortel / "Program").mkdir(parents=True)
     (wortel / "Program" / "SensePlayer.exe").write_bytes(b"speler")
     namen = ["2026-10-26/DVR20261026-100000000", "2026-10-26/DVR20261026-100100000"]
-    _maak_fragment(map / (namen[0] + ".Video.data"), 25, START)
-    _maak_fragment(map / (namen[1] + ".Video.data"), 15, START + 1)
+    _maak_fragment(camera_map / (namen[0] + ".Video.data"), 25, START)
+    _maak_fragment(camera_map / (namen[1] + ".Video.data"), 15, START + 1)
     blokken = struct.pack("<I", 1)
     for naam, ruimte in zip(namen, (65536, 65536), strict=True):
         blokken += BLOK.pack(naam.encode(), START, 0, ruimte)
-    (map / "blocks.index").write_bytes(blokken)
+    (camera_map / "blocks.index").write_bytes(blokken)
     return wortel

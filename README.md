@@ -2,7 +2,7 @@
 
 Cloaky is een Windows 11-app die gezichten of complete personen in opgenomen camerabeelden onherkenbaar maakt. Je kiest wie geblurd wordt; Cloaky volgt die personen over alle frames en exporteert een nieuwe video. Het origineel blijft onaangeroerd.
 
-> **Status:** eerste werkende versie (0.3.0): video openen, personen automatisch vinden en volgen, kiezen wie geblurd wordt, voorvertoning en export naar een geblurde MP4. Het geluid wordt (nog) niet meegenomen in de export.
+> **Status:** in ontwikkeling: video openen, personen automatisch vinden en volgen, kiezen wie geblurd wordt, voorvertoning en export naar een geblurde MP4. Het geluid wordt (nog) niet meegenomen in de export.
 
 ## Installeren
 

@@ -160,7 +160,9 @@ def exporteer_sense(taken: list[SenseTaak], uit: Path, voortgang: Voortgang) -> 
     shutil.copytree(
         wortel,
         uit,
-        ignore=lambda map, namen: [n for n in namen if (Path(map) / n).resolve() in vervangen],
+        ignore=lambda submap, namen: [
+            n for n in namen if (Path(submap) / n).resolve() in vervangen
+        ],
     )
     totaal, gedaan = sum(bron.aantal for bron in brons), 0
     try:
