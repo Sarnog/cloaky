@@ -365,10 +365,10 @@ class Hoofdvenster(QMainWindow):
 
     def _open_sense(self) -> None:
         """Opent alle camera's van een Sense-export (de hele map met Program en Data kiezen)."""
-        map = QFileDialog.getExistingDirectory(self, teksten.KIES_SENSE)
-        if not map:
+        gekozen = QFileDialog.getExistingDirectory(self, teksten.KIES_SENSE)
+        if not gekozen:
             return
-        cameras = vind_cameras(Path(map))
+        cameras = vind_cameras(Path(gekozen))
         if not cameras:
             QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_GEEN_SENSE)
             return
@@ -965,10 +965,12 @@ class Hoofdvenster(QMainWindow):
         ):
             return
         wortel = export_wortel(self._sessie.pad)
-        map = QFileDialog.getExistingDirectory(self, teksten.KIES_EXPORT_MAP, str(wortel.parent))
-        if not map:
+        gekozen = QFileDialog.getExistingDirectory(
+            self, teksten.KIES_EXPORT_MAP, str(wortel.parent)
+        )
+        if not gekozen:
             return
-        doel = Path(map) / (wortel.name + teksten.EXPORT_SENSE_SUFFIX)
+        doel = Path(gekozen) / (wortel.name + teksten.EXPORT_SENSE_SUFFIX)
         rapport = "\n".join(
             self._rapport(s, s.titel, doel.name, replace(keuze, afwijkend=dict(s.afwijkend)))
             for s in self._sessies
