@@ -312,3 +312,23 @@ def test_afspeelknoppen_zijn_even_groot(qtbot: QtBot) -> None:
     knoppen = [b for b in venster.findChildren(QPushButton) if b.objectName() == "transport"]
     assert len(knoppen) == 8
     assert len({(k.width(), k.height()) for k in knoppen}) == 1
+
+
+def test_normale_snelheid_knop_speelt_direct_op_1x_in_dezelfde_richting(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    balk = venster._balk
+    balk._snelheid_schuif.setValue(80)
+    balk._normaal.click()
+    assert balk._snelheid_schuif.value() == 0 and balk.spelend and balk._richting == 1
+    # Achteruit blijft achteruit, op -1x
+    balk.pauzeer()
+    balk.zoek(AANTAL - 1)
+    balk._snelheid_schuif.setValue(-80)
+    balk._normaal.click()
+    assert balk._snelheid_schuif.value() == -10 and balk._richting == -1 and balk.spelend
+    balk.pauzeer()
