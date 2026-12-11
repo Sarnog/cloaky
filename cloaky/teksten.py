@@ -48,6 +48,8 @@ KLAAR_PROJECT = "Project opgeslagen als {pad}."
 FOUT_PROJECT = "Dit project kan niet geopend worden:\n{reden}"
 MENU_BEWERKEN = "&Bewerken"
 MENU_ONGEDAAN = "Ongedaan maken"
+MENU_BLUR_SELECTIE = "Blur van selectie wisselen"
+MENU_SELECTIE_WIS = "Selectie opheffen"
 MENU_OPNIEUW = "Opnieuw"
 MENU_VOLGENDE = "Volgende gebeurtenis"
 MENU_VORIGE = "Vorige gebeurtenis"
@@ -102,6 +104,7 @@ KLAAR_EXPORT = "Opgeslagen als {pad} ({encoder}, {fps:.1f} fps)."
 EXPORT_SENSE_SUFFIX = "_geblurd"
 SPEEL = "▶"
 PAUZE = "⏸"
+SPEEL_TERUG = "◀"
 TIJD = "{nu} / {totaal} · frame {frame} / {frames}"
 # Afspeelbalk: (knoptekst, tip) per knop, en de afspeelsnelheden
 TIP_BEGIN = "Naar het begin (Home)"
@@ -111,6 +114,7 @@ TIP_VOORUIT = "Een frame vooruit (Pijl rechts)"
 TIP_VOORUIT_GROOT = "10 seconden vooruit (Shift+Pijl rechts)"
 TIP_EINDE = "Naar het einde (End)"
 TIP_SPEEL = "Afspelen of pauzeren (spatie)"
+TIP_SPEEL_TERUG = "Achteruit afspelen of pauzeren (Shift+spatie)"
 TIP_SNELHEID = "Afspeelsnelheid ([ langzamer, ] sneller)"
 SNELHEDEN = (
     (0.1, "0,1x"),
@@ -188,8 +192,9 @@ TIP_WISSEL = (
     "weer om hem weer te blurren. Het kader wordt grijs waar de blur uit staat."
 )
 TIP_PERSONEN = (
-    "Klik een persoon in het beeld om zijn blurmodus te wisselen. Dubbelklik om naar hem te "
-    "springen."
+    "Klik een persoon in het beeld of trek een kader om meerdere personen te kiezen (Ctrl of "
+    "Shift voegt toe). Dubbelklik in het beeld of druk op B om de blurmodus van de keuze te "
+    "wisselen. Dubbelklik in deze lijst om naar de persoon te springen."
 )
 
 # Handmatige maskers en zoomen

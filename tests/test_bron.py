@@ -3,6 +3,10 @@
 import threading
 from pathlib import Path
 
+import numpy as np
+from pytest import MonkeyPatch
+
+from cloaky.kern import bron as bron_module
 from cloaky.kern.bron import Videobron
 from tests.conftest import AANTAL, FPS
 
@@ -47,3 +51,17 @@ def test_terug_naar_het_begin_begint_echt_bij_frame_0(video: Path) -> None:
         assert next(bron.frames())[0] == 0
         assert next(bron.frames(12))[0] == 12
         assert next(bron.frames(0))[0] == 0
+
+
+def test_achteruit_levert_alle_frames_omgekeerd(video: Path, monkeypatch: MonkeyPatch) -> None:
+    # Kleine brokken, zodat het wisselen tussen brokken ook getest wordt
+    monkeypatch.setattr(bron_module, "MIN_BROK", 1)
+    monkeypatch.setattr(bron_module, "MAX_BROK", 7)
+    with Videobron(video) as bron:
+        assert [n for n, _ in bron.achteruit(AANTAL - 1)] == list(range(AANTAL - 1, -1, -1))
+        assert [n for n, _ in bron.achteruit(10)] == list(range(10, -1, -1))
+        assert list(bron.achteruit(-1)) == []
+        # Achteruit en vooruit geven hetzelfde beeld
+        achter = dict(bron.achteruit(12))[12]
+        vooruit = bron.frame(12)
+        assert vooruit is not None and np.array_equal(achter, vooruit)

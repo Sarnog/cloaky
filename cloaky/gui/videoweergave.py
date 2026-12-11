@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
+    QColor,
     QImage,
     QKeyEvent,
     QMouseEvent,
@@ -29,12 +30,13 @@ Maskerweergave = tuple[Vorm, tuple[Punt, ...], bool, bool]
 
 
 class Videoweergave(QWidget):
-    # Klikpunt in pixels van het frame (niet van het widget)
-    geklikt = Signal(float, float)
+    # Een klik of opgetrokken kader in pixels van het frame (niet van het widget): x1, y1, x2, y2
+    # (bij een klik vallen begin en eind samen) en of het aan de keuze wordt toegevoegd (Ctrl/Shift)
+    gekozen = Signal(float, float, float, float, bool)
+    # Dubbelklik op het beeld
+    dubbelgeklikt = Signal()
     # Een voltooide tekening: de vorm en de hoekpunten in pixels van het frame
     getekend = Signal(Vorm, tuple)
-    # Het gekozen masker is met de muis verplaatst: de nieuwe hoekpunten in pixels van het frame
-    verplaatst = Signal(tuple)
     # Het gekozen masker is met de muis verplaatst: de nieuwe hoekpunten in pixels van het frame
     verplaatst = Signal(tuple)
 
@@ -46,8 +48,8 @@ class Videoweergave(QWidget):
         self.setMinimumSize(640, 360)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._beeld: Beeld | None = None
-        # (box, aangevinkt) per persoon; aangevinkte personen worden geblurd
-        self._kaders: list[tuple[Box, bool, str]] = []
+        # (box, geblurd, naam, gekozen) per persoon
+        self._kaders: list[tuple[Box, bool, str, bool]] = []
         self._maskers: list[Maskerweergave] = []
         self._zoom = 1.0
         # Verschuiving van het frame ten opzichte van het midden, in widgetpixels
@@ -57,13 +59,15 @@ class Videoweergave(QWidget):
         self._tekenvorm: Vorm | None = None
         self._tekenpunten: list[Punt] = []
         self._muis: Punt | None = None
+        # Waar een kader om personen begon (muis ingedrukt op leeg beeld)
+        self._kader_vanaf: Punt | None = None
         # Slepen van het gekozen masker: waar de muis begon en welk masker (index in _maskers)
         self._sleep_vanaf: Punt | None = None
         self._sleep_index = 0
         self._sleep_oorspronkelijk: tuple[Punt, ...] = ()
 
     def toon(
-        self, beeld: Beeld, kaders: list[tuple[Box, bool, str]], maskers: list[Maskerweergave]
+        self, beeld: Beeld, kaders: list[tuple[Box, bool, str, bool]], maskers: list[Maskerweergave]
     ) -> None:
         self._beeld, self._kaders, self._maskers = beeld, kaders, maskers
         self.update()
@@ -154,16 +158,24 @@ class Videoweergave(QWidget):
         def scherm(punt: Punt) -> QPointF:
             return QPointF(rect.x() + punt[0] * schaal, rect.y() + punt[1] * schaal)
 
-        for box, aangevinkt, naam in self._kaders:
+        for box, aangevinkt, naam, gekozen in self._kaders:
             kleur = palet.highlight().color() if aangevinkt else palet.mid().color()
-            painter.setPen(QPen(kleur, 3 if aangevinkt else 1.5))
-            painter.drawRect(QRectF(scherm((box.x1, box.y1)), scherm((box.x2, box.y2))))
+            vak = QRectF(scherm((box.x1, box.y1)), scherm((box.x2, box.y2)))
+            if gekozen:
+                # Gekozen personen vallen op: gele dikke rand met lichte vulling
+                painter.fillRect(vak, QColor(255, 200, 0, 50))
+                kleur = QColor(255, 200, 0)
+            painter.setPen(QPen(kleur, 4 if gekozen else 3 if aangevinkt else 1.5))
+            painter.drawRect(vak)
             # De naam staat boven het kader, zodat je ziet wie je aanklikt
             painter.drawText(scherm((box.x1, box.y1)) + QPointF(2, -4), naam)
         for vorm, punten, geblurd, gekozen in self._maskers:
             kleur = palet.highlight().color() if geblurd else palet.mid().color()
             painter.setPen(QPen(kleur, 4 if gekozen else 2, Qt.PenStyle.DashLine))
             self._teken_vorm(painter, vorm, [scherm(p) for p in punten])
+        if self._kader_vanaf is not None and self._muis:
+            painter.setPen(QPen(palet.highlight().color(), 1, Qt.PenStyle.DashLine))
+            painter.drawRect(QRectF(scherm(self._kader_vanaf), scherm(self._muis)).normalized())
         if self._tekenvorm is not None and self._tekenpunten:
             painter.setPen(QPen(palet.highlight().color(), 2, Qt.PenStyle.DotLine))
             huidig = [scherm(p) for p in self._tekenpunten]
@@ -202,7 +214,7 @@ class Videoweergave(QWidget):
                 self._sleep_vanaf, self._sleep_index = punt, index
                 self._sleep_oorspronkelijk = self._maskers[index][1]
             else:
-                self.geklikt.emit(*punt)
+                self._kader_vanaf = self._muis = punt
         elif self._tekenvorm is Vorm.VEELHOEK:
             self._tekenpunten.append(punt)
             self.update()
@@ -228,12 +240,26 @@ class Videoweergave(QWidget):
             verschoven = tuple((px + dx, py + dy) for px, py in self._sleep_oorspronkelijk)
             self._maskers[self._sleep_index] = (vorm, verschoven, blurren, gekozen)
             self.update()
-        elif self._tekenvorm is not None and self._beeld is not None:
+        elif (
+            self._tekenvorm is not None or self._kader_vanaf is not None
+        ) and self._beeld is not None:
             self._muis = self._naar_beeld(event.position())
             self.update()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self._pan_vanaf = None
+        if (
+            self._kader_vanaf is not None
+            and self._muis
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            toevoegen = bool(
+                event.modifiers()
+                & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+            )
+            self.gekozen.emit(*self._kader_vanaf, *self._muis, toevoegen)
+            self._kader_vanaf = None
+            self.update()
         if self._sleep_vanaf is not None:
             self._sleep_vanaf = None
             nieuw = self._maskers[self._sleep_index][1]
@@ -254,8 +280,11 @@ class Videoweergave(QWidget):
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
         # Dubbelklik sluit een veelhoek (de eerste klik van het paar telde al als punt)
-        sluit = self._tekenvorm is Vorm.VEELHOEK and len(self._tekenpunten) >= 3
-        if sluit and event.button() == Qt.MouseButton.LeftButton:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        if self._tekenvorm is None:
+            self.dubbelgeklikt.emit()
+        elif self._tekenvorm is Vorm.VEELHOEK and len(self._tekenpunten) >= 3:
             self._rond_af()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:

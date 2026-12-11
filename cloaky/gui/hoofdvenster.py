@@ -1,6 +1,6 @@
 """Hoofdvenster: video met voorvertoning, zijpaneel met personen, afspeelbalk en statusbalk."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -65,6 +65,8 @@ LEGE_ANALYSE = Analyse({}, "-")
 ZOEK_VERTRAGING_MS = 40
 # Het afspelen tekent hooguit zo vaak per seconde
 MIN_INTERVAL_MS = 33
+# Een muisbeweging kleiner dan dit (in beeldpixels) telt als klik, niet als kader om personen
+MIN_KADER = 4.0
 
 
 @dataclass(frozen=True)
@@ -120,6 +122,8 @@ class Hoofdvenster(QMainWindow):
         self._sessie: Sessie | None = None
         # Lopende frames-generator van de afspeler en het getoonde (ongeblurde) frame
         self._stroom: Iterator[tuple[int, Beeld]] | None = None
+        # Afspeelrichting van die generator: 1 vooruit, -1 achteruit
+        self._richting = 1
         self._nummer = 0
         self._beeld: Beeld | None = None
         self._werker: Werker | None = None
@@ -137,6 +141,10 @@ class Hoofdvenster(QMainWindow):
         self._speel = QPushButton(teksten.SPEEL)
         self._speel.setToolTip(teksten.TIP_SPEEL)
         self._speel.setShortcut(QKeySequence(Qt.Key.Key_Space))
+        self._speel_terug = QPushButton(teksten.SPEEL_TERUG)
+        self._speel_terug.setToolTip(teksten.TIP_SPEEL_TERUG)
+        self._speel_terug.setObjectName("transport")
+        self._speel_terug.setShortcut(QKeySequence("Shift+Space"))
         self._snelheid_keuze = QComboBox()
         self._snelheid_keuze.setToolTip(teksten.TIP_SNELHEID)
         for factor, naam in teksten.SNELHEDEN:
@@ -157,12 +165,14 @@ class Hoofdvenster(QMainWindow):
         self._bouw_menu()
 
         self._timer.timeout.connect(self._volgend)
-        self._speel.clicked.connect(self._wissel_afspelen)
+        self._speel.clicked.connect(lambda: self._wissel_afspelen(1))
+        self._speel_terug.clicked.connect(lambda: self._wissel_afspelen(-1))
         self._schuif.valueChanged.connect(self._balk_verplaatst)
         self._snelheid_keuze.currentIndexChanged.connect(self._pas_snelheid_toe)
         self._zoektimer.timeout.connect(lambda: self._zoek(self._schuif.value()))
         self._annuleer.clicked.connect(lambda: self._werker and self._werker.requestInterruption())
-        self._weergave.geklikt.connect(self._klik)
+        self._weergave.gekozen.connect(self._kies_personen)
+        self._weergave.dubbelgeklikt.connect(self._zijpaneel.wissel_selectie)
         self._weergave.getekend.connect(self._getekend)
         # Verplaatsen is een nieuw sleutelframe op dit frame, net als opnieuw tekenen
         self._weergave.verplaatst.connect(
@@ -180,6 +190,7 @@ class Hoofdvenster(QMainWindow):
         paneel.persoon_wissel.connect(self._persoon_wissel)
         paneel.masker_naam.connect(self._masker_naam)
         self._zijpaneel.gewijzigd.connect(self._teken)
+        self._zijpaneel.selectie_gewijzigd.connect(self._teken)
         self._zijpaneel.gewijzigd.connect(self._leg_vast)
         self._zijpaneel.stuk_begin.connect(lambda: self._zet_stuk(begin=True))
         self._zijpaneel.stuk_einde.connect(lambda: self._zet_stuk(begin=False))
@@ -211,6 +222,7 @@ class Hoofdvenster(QMainWindow):
             ("◀|", teksten.TIP_TERUG, lambda: self._spring_relatief(-1)),
         ):
             balk.addWidget(self._transportknop(tekst, tip, actie))
+        balk.addWidget(self._speel_terug)
         balk.addWidget(self._speel)
         for tekst, tip, actie in (
             ("|▶", teksten.TIP_VOORUIT, lambda: self._spring_relatief(1)),
@@ -259,6 +271,15 @@ class Hoofdvenster(QMainWindow):
         )
         bewerken.addAction(
             teksten.MENU_OPNIEUW, QKeySequence.StandardKey.Redo, lambda: self._stap_terug(1)
+        )
+        bewerken.addSeparator()
+        bewerken.addAction(
+            teksten.MENU_BLUR_SELECTIE, QKeySequence("B"), self._zijpaneel.wissel_selectie
+        )
+        bewerken.addAction(
+            teksten.MENU_SELECTIE_WIS,
+            QKeySequence("Ctrl+D"),
+            lambda: self._zijpaneel.selecteer(set()),
         )
         beeld = self.menuBar().addMenu(teksten.MENU_BEELD)
         beeld.addAction(
@@ -392,6 +413,8 @@ class Hoofdvenster(QMainWindow):
         except (av.error.FFmpegError, IndexError, ValueError, OSError) as fout:
             QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_OPENEN.format(reden=fout))
             return
+        self._pauzeer()
+        self._stop_stroom()
         for oud in self._sessies:
             oud.bron.sluit()
         for sessie, werk in zip(sessies, werken or [], strict=False):
@@ -445,8 +468,22 @@ class Hoofdvenster(QMainWindow):
         if self._bron is None:
             return
         self._pauzeer()
-        self._stroom = self._bron.frames(nummer)
+        self._zet_stroom(nummer, 1)
         self._volgend()
+
+    def _stop_stroom(self) -> None:
+        """Sluit de lopende generator: achteruit heeft een thread die de bron nog gebruikt."""
+        if isinstance(self._stroom, Generator):
+            self._stroom.close()
+        self._stroom = None
+
+    def _zet_stroom(self, nummer: int, richting: int) -> None:
+        """Laat het afspelen verder gaan vanaf `nummer` (dat zelf als eerste komt, bij `zoek`)."""
+        if self._bron is None:
+            return
+        self._stop_stroom()
+        self._richting = richting
+        self._stroom = self._bron.frames(nummer) if richting > 0 else self._bron.achteruit(nummer)
 
     def _spring_gebeurtenis(self, richting: int) -> None:
         """Naar het volgende of vorige moment waarop iemand of iets begint of eindigt."""
@@ -552,7 +589,7 @@ class Hoofdvenster(QMainWindow):
             volgend = next(self._stroom, None) or volgend
         if volgend is None:
             if self._lus.isChecked() and self._timer.isActive():
-                self._stroom = self._bron.frames(0)
+                self._zet_stroom(0 if self._richting > 0 else self._laatste_frame, self._richting)
                 self._volgend()
                 return
             self._pauzeer()
@@ -563,19 +600,28 @@ class Hoofdvenster(QMainWindow):
         self._schuif.blockSignals(False)
         self._teken()
 
-    def _wissel_afspelen(self) -> None:
+    def _wissel_afspelen(self, richting: int = 1) -> None:
+        """Speelt af in `richting` (1 vooruit, -1 achteruit); dezelfde knop nog eens pauzeert."""
         if self._bron is None:
             return
-        if self._timer.isActive():
+        spelend = self._timer.isActive()
+        if spelend and richting == self._richting:
             self._pauzeer()
-        else:
-            self._pas_snelheid_toe()
-            self._timer.start()
-            self._speel.setText(teksten.PAUZE)
+            return
+        if richting != self._richting:
+            # Het getoonde frame is al geweest: de generator begint bij het frame ernaast
+            self._zet_stroom(self._nummer + richting, richting)
+        self._pas_snelheid_toe()
+        self._timer.start()
+        (self._speel if richting > 0 else self._speel_terug).setText(teksten.PAUZE)
+        (self._speel_terug if richting > 0 else self._speel).setText(
+            teksten.SPEEL_TERUG if richting > 0 else teksten.SPEEL
+        )
 
     def _pauzeer(self) -> None:
         self._timer.stop()
         self._speel.setText(teksten.SPEEL)
+        self._speel_terug.setText(teksten.SPEEL_TERUG)
 
     def _teken(self) -> None:
         """Toont het huidige frame met kaders en (optioneel) de blur van aangevinkte personen."""
@@ -584,6 +630,7 @@ class Hoofdvenster(QMainWindow):
             return
         personen = self._analyse.per_frame.get(self._nummer, {}) if self._analyse else {}
         keuze = self._keuze()
+        gekozen = self._zijpaneel.geselecteerd()
         beeld = (
             blur_frame(self._beeld, personen, keuze, self._nummer)
             if self._zijpaneel.voorvertoning
@@ -592,7 +639,12 @@ class Hoofdvenster(QMainWindow):
         # Een kader is rood als die persoon geblurd wordt
         kaders = (
             [
-                (p.box, keuze.modus(i, self._nummer) is not Modus.GEEN, self._zijpaneel.naam_van(i))
+                (
+                    p.box,
+                    keuze.modus(i, self._nummer) is not Modus.GEEN,
+                    self._zijpaneel.naam_van(i),
+                    i in gekozen,
+                )
                 for i, p in personen.items()
             ]
             if self._zijpaneel.kaders
@@ -739,9 +791,24 @@ class Hoofdvenster(QMainWindow):
             self._sessie.masker = len(self._sessie.maskers) - 1 if self._sessie.maskers else None
             self._toon_maskers()
 
-    def _klik(self, x: float, y: float) -> None:
-        if self._analyse and (persoon := self._analyse.id_op(self._nummer, x, y)) is not None:
-            self._zijpaneel.wissel(persoon)
+    def _kies_personen(self, x1: float, y1: float, x2: float, y2: float, toevoegen: bool) -> None:
+        """Kiest de persoon op een klik, of alle personen die een opgetrokken kader raken."""
+        if not self._analyse:
+            return
+        links, rechts, boven, onder = min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)
+        if rechts - links < MIN_KADER and onder - boven < MIN_KADER:
+            gevonden = self._analyse.id_op(self._nummer, x1, y1)
+            ids = set() if gevonden is None else {gevonden}
+        else:
+            ids = {
+                i
+                for i, p in self._analyse.per_frame.get(self._nummer, {}).items()
+                if p.box.x1 <= rechts
+                and p.box.x2 >= links
+                and p.box.y1 <= onder
+                and p.box.y2 >= boven
+            }
+        self._zijpaneel.selecteer(ids, wissel=toevoegen)
 
     # --- analyse en export op een aparte thread -----------------------------------------
 
@@ -1020,4 +1087,5 @@ class Hoofdvenster(QMainWindow):
         if self._werker:
             self._werker.requestInterruption()
             self._werker.wait()
+        self._stop_stroom()
         super().closeEvent(event)

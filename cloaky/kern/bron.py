@@ -4,6 +4,7 @@ import queue
 import threading
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
@@ -16,6 +17,10 @@ import numpy.typing as npt
 Beeld = npt.NDArray[np.uint8]
 # Zoveel frames leest de decodeerthread vooruit
 VOORUIT = 6
+# Achteruit afspelen decodeert brokken van zoveel frames tegelijk; het geheugen bepaalt de grootte
+BROK_BYTES = 256 * 1024**2
+MIN_BROK = 4
+MAX_BROK = 60
 
 
 class Bron(ABC):
@@ -38,6 +43,33 @@ class Bron(ABC):
     @abstractmethod
     def frames(self, start: int = 0) -> Iterator[tuple[int, Beeld]]:
         """Levert (nummer, beeld) vanaf frame `start`; springt eerst naar de keyframe ervoor."""
+
+    def achteruit(self, start: int) -> Iterator[tuple[int, Beeld]]:
+        """Levert (nummer, beeld) van `start` terug naar frame 0.
+
+        Video decodeert alleen vooruit: daarom wordt telkens een brok frames vooruit gedecodeerd
+        en omgekeerd getoond, terwijl het volgende brok op een eigen thread alvast klaarkomt.
+        Zo loopt achteruit even vloeiend als vooruit. Sluit de generator (`close`) voordat de bron
+        voor iets anders wordt gebruikt: dan stopt die thread.
+        """
+        grootte = min(max(BROK_BYTES // (self.breedte * self.hoogte * 3), MIN_BROK), MAX_BROK)
+
+        def brok(eind: int) -> list[tuple[int, Beeld]]:
+            frames = []
+            for item in self.frames(max(eind - grootte + 1, 0)):
+                if item[0] > eind:
+                    break
+                frames.append(item)
+            return frames[::-1]
+
+        with ThreadPoolExecutor(1) as uitvoerder:
+            eind = min(start, self.aantal - 1)
+            volgende = uitvoerder.submit(brok, eind) if eind >= 0 else None
+            while volgende:
+                huidig = volgende.result()
+                eind = max(eind - grootte + 1, 0) - 1
+                volgende = uitvoerder.submit(brok, eind) if eind >= 0 else None
+                yield from huidig
 
     @contextmanager
     def vooruit(self, start: int = 0) -> Iterator[Iterator[tuple[int, Beeld]]]:
