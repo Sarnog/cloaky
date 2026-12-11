@@ -25,8 +25,17 @@ Zijpaneel QLabel {
     font-weight: bold;
 }
 
-/* Knoppen onder het beeld: compact, zodat de hele afspeelbalk past */
+/* Afspeelknoppen: allemaal precies even groot, met een pictogram erin */
 QPushButton#transport {
-    padding: 4px 8px;
-    min-width: 20px;
+    padding: 0;
+    min-width: 46px;
+    max-width: 46px;
+    min-height: 38px;
+    max-height: 38px;
+}
+
+/* Knoppen in het zijpaneel: genoeg ruimte voor de tekst, allemaal even hoog */
+Zijpaneel QPushButton {
+    padding: 6px 10px;
+    min-height: 20px;
 }

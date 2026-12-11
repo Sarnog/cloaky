@@ -41,11 +41,15 @@ class Bron(ABC):
     def sluit(self) -> None: ...
 
     @abstractmethod
-    def frames(self, start: int = 0) -> Iterator[tuple[int, Beeld]]:
-        """Levert (nummer, beeld) vanaf frame `start`; springt eerst naar de keyframe ervoor."""
+    def frames(self, start: int = 0, stap: int = 1) -> Iterator[tuple[int, Beeld]]:
+        """Levert (nummer, beeld) vanaf frame `start`; springt eerst naar de keyframe ervoor.
 
-    def achteruit(self, start: int) -> Iterator[tuple[int, Beeld]]:
-        """Levert (nummer, beeld) van `start` terug naar frame 0.
+        Bij `stap` > 1 komt alleen elk `stap`-de frame (start, start + stap, ...) terug: de rest
+        wordt wel gedecodeerd maar niet omgezet, wat bij snel afspelen veel tijd scheelt.
+        """
+
+    def achteruit(self, start: int, stap: int = 1) -> Iterator[tuple[int, Beeld]]:
+        """Levert (nummer, beeld) van `start` terug naar frame 0, elk `stap`-de frame.
 
         Video decodeert alleen vooruit: daarom wordt telkens een brok frames vooruit gedecodeerd
         en omgekeerd getoond, terwijl het volgende brok op een eigen thread alvast klaarkomt.
@@ -54,9 +58,14 @@ class Bron(ABC):
         """
         grootte = min(max(BROK_BYTES // (self.breedte * self.hoogte * 3), MIN_BROK), MAX_BROK)
 
+        def eerste(eind: int) -> int:
+            # De te tonen frames van een brok liggen op eind, eind - stap, ...; het laagste is >= 0
+            return max(eind - (grootte - 1) * stap, eind % stap)
+
         def brok(eind: int) -> list[tuple[int, Beeld]]:
+            begin = eerste(eind)
             frames = []
-            for item in self.frames(max(eind - grootte + 1, 0)):
+            for item in self.frames(begin, stap):
                 if item[0] > eind:
                     break
                 frames.append(item)
@@ -67,7 +76,7 @@ class Bron(ABC):
             volgende = uitvoerder.submit(brok, eind) if eind >= 0 else None
             while volgende:
                 huidig = volgende.result()
-                eind = max(eind - grootte + 1, 0) - 1
+                eind = eerste(eind) - stap
                 volgende = uitvoerder.submit(brok, eind) if eind >= 0 else None
                 yield from huidig
 
@@ -137,7 +146,7 @@ class Videobron(Bron):
     def sluit(self) -> None:
         self._container.close()
 
-    def frames(self, start: int = 0) -> Iterator[tuple[int, Beeld]]:
+    def frames(self, start: int = 0, stap: int = 1) -> Iterator[tuple[int, Beeld]]:
         """Levert (nummer, beeld) vanaf frame `start`; springt eerst naar de keyframe ervoor."""
         # Altijd zoeken, ook naar het begin: anders gaat het decoderen verder waar een eerdere
         # aanroep gebleven was en "terug naar het begin" levert het verkeerde frame
@@ -146,5 +155,5 @@ class Videobron(Bron):
         for frame in self._container.decode(self._stroom):
             # Na een sprong bepaalt de tijdstempel waar we zijn; daarna tellen we gewoon door
             nummer = round((frame.time or 0) * self.fps) if nummer is None else nummer + 1
-            if nummer >= start:
+            if nummer >= start and (nummer - start) % stap == 0:
                 yield nummer, np.asarray(frame.to_ndarray(format="bgr24"), np.uint8)

@@ -65,3 +65,12 @@ def test_achteruit_levert_alle_frames_omgekeerd(video: Path, monkeypatch: Monkey
         achter = dict(bron.achteruit(12))[12]
         vooruit = bron.frame(12)
         assert vooruit is not None and np.array_equal(achter, vooruit)
+
+
+def test_stap_slaat_frames_over_vooruit_en_achteruit(video: Path, monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setattr(bron_module, "MIN_BROK", 1)
+    monkeypatch.setattr(bron_module, "MAX_BROK", 3)
+    with Videobron(video) as bron:
+        assert [n for n, _ in bron.frames(2, 5)] == list(range(2, AANTAL, 5))
+        assert [n for n, _ in bron.achteruit(AANTAL - 1, 4)] == list(range(AANTAL - 1, -1, -4))
+        assert [n for n, _ in bron.achteruit(13, 5)] == [13, 8, 3]

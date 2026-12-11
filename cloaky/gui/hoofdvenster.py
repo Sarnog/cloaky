@@ -7,7 +7,7 @@ from pathlib import Path
 from time import perf_counter
 
 import av
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QComboBox,
@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from cloaky import teksten
 from cloaky.gui.over import over_venster
+from cloaky.gui.pictogrammen import Pictogram, pictogram
 from cloaky.gui.videoweergave import Maskerweergave, Videoweergave
 from cloaky.gui.werker import Werker
 from cloaky.gui.zijpaneel import Zijpaneel
@@ -67,6 +68,8 @@ ZOEK_VERTRAGING_MS = 40
 MIN_INTERVAL_MS = 33
 # Een muisbeweging kleiner dan dit (in beeldpixels) telt als klik, niet als kader om personen
 MIN_KADER = 4.0
+# Grootte van de pictogrammen op de afspeelknoppen (de knoppen zelf: thema.qss)
+PICTOGRAM_PX = 22
 
 
 @dataclass(frozen=True)
@@ -138,17 +141,15 @@ class Hoofdvenster(QMainWindow):
         self._weergave = Videoweergave()
         self._weergave.setToolTip(teksten.TIP_ZOOM)
         self._zijpaneel = Zijpaneel()
-        self._speel = QPushButton(teksten.SPEEL)
-        self._speel.setToolTip(teksten.TIP_SPEEL)
+        self._speel = self._transportknop(Pictogram.SPEEL, teksten.TIP_SPEEL, None)
         self._speel.setShortcut(QKeySequence(Qt.Key.Key_Space))
-        self._speel_terug = QPushButton(teksten.SPEEL_TERUG)
-        self._speel_terug.setToolTip(teksten.TIP_SPEEL_TERUG)
-        self._speel_terug.setObjectName("transport")
+        self._speel_terug = self._transportknop(Pictogram.ACHTERUIT, teksten.TIP_SPEEL_TERUG, None)
         self._speel_terug.setShortcut(QKeySequence("Shift+Space"))
         self._snelheid_keuze = QComboBox()
         self._snelheid_keuze.setToolTip(teksten.TIP_SNELHEID)
         for factor, naam in teksten.SNELHEDEN:
             self._snelheid_keuze.addItem(naam, factor)
+        self._snelheid_keuze.setMinimumWidth(80)
         self._snelheid_keuze.setCurrentIndex(self._snelheid_keuze.findData(1.0))
         # Op hoge snelheid slaat het afspelen frames over om de timer niet te overbelasten
         self._stap = 1
@@ -218,20 +219,24 @@ class Hoofdvenster(QMainWindow):
     def _bouw_indeling(self) -> None:
         balk = QHBoxLayout()
         # Naar begin, 10 s terug, 1 frame terug, afspelen, 1 frame vooruit, 10 s vooruit, einde
-        for tekst, tip, actie in (
-            ("⏮", teksten.TIP_BEGIN, lambda: self._spring_relatief(-self._nummer)),
-            ("⏪", teksten.TIP_TERUG_GROOT, lambda: self._spring_seconden(-10)),
-            ("◀|", teksten.TIP_TERUG, lambda: self._spring_relatief(-1)),
+        for soort, tip, actie in (
+            (Pictogram.BEGIN, teksten.TIP_BEGIN, lambda: self._spring_relatief(-self._nummer)),
+            (Pictogram.TERUG_GROOT, teksten.TIP_TERUG_GROOT, lambda: self._spring_seconden(-10)),
+            (Pictogram.STAP_TERUG, teksten.TIP_TERUG, lambda: self._spring_relatief(-1)),
         ):
-            balk.addWidget(self._transportknop(tekst, tip, actie))
+            balk.addWidget(self._transportknop(soort, tip, actie))
         balk.addWidget(self._speel_terug)
         balk.addWidget(self._speel)
-        for tekst, tip, actie in (
-            ("|▶", teksten.TIP_VOORUIT, lambda: self._spring_relatief(1)),
-            ("⏩", teksten.TIP_VOORUIT_GROOT, lambda: self._spring_seconden(10)),
-            ("⏭", teksten.TIP_EINDE, lambda: self._spring_relatief(self._laatste_frame)),
+        for soort, tip, actie in (
+            (Pictogram.STAP_VOORUIT, teksten.TIP_VOORUIT, lambda: self._spring_relatief(1)),
+            (Pictogram.VOORUIT_GROOT, teksten.TIP_VOORUIT_GROOT, lambda: self._spring_seconden(10)),
+            (
+                Pictogram.EINDE,
+                teksten.TIP_EINDE,
+                lambda: self._spring_relatief(self._laatste_frame),
+            ),
         ):
-            balk.addWidget(self._transportknop(tekst, tip, actie))
+            balk.addWidget(self._transportknop(soort, tip, actie))
         balk.addWidget(self._snelheid_keuze)
         balk.addWidget(self._schuif, stretch=1)
         balk.addWidget(self._tijd)
@@ -326,11 +331,15 @@ class Hoofdvenster(QMainWindow):
         self._lus.setCheckable(True)
 
     @staticmethod
-    def _transportknop(tekst: str, tip: str, actie: Callable[[], None]) -> QPushButton:
-        knop = QPushButton(tekst)
+    def _transportknop(soort: Pictogram, tip: str, actie: Callable[[], None] | None) -> QPushButton:
+        """Een afspeelknop met pictogram; alle knoppen hebben dezelfde maat (thema.qss)."""
+        knop = QPushButton()
+        knop.setIcon(pictogram(soort))
+        knop.setIconSize(QSize(PICTOGRAM_PX, PICTOGRAM_PX))
         knop.setToolTip(tip)
         knop.setObjectName("transport")
-        knop.clicked.connect(actie)
+        if actie:
+            knop.clicked.connect(actie)
         return knop
 
     @property
@@ -481,13 +490,22 @@ class Hoofdvenster(QMainWindow):
             self._stroom.close()
         self._stroom = None
 
-    def _zet_stroom(self, nummer: int, richting: int) -> None:
-        """Laat het afspelen verder gaan vanaf `nummer` (dat zelf als eerste komt, bij `zoek`)."""
+    def _zet_stroom(self, nummer: int, richting: int, stap: int = 1) -> None:
+        """Maakt de generator die bij `nummer` begint en telkens `stap` frames verder gaat."""
         if self._bron is None:
             return
         self._stop_stroom()
         self._richting = richting
-        self._stroom = self._bron.frames(nummer) if richting > 0 else self._bron.achteruit(nummer)
+        self._toon_snelheden()
+        self._stroom = (
+            self._bron.frames(nummer, stap) if richting > 0 else self._bron.achteruit(nummer, stap)
+        )
+
+    def _toon_snelheden(self) -> None:
+        """Achteruit staan de snelheden als negatief getal in de keuzelijst (-2x)."""
+        voorteken = "-" if self._richting < 0 else ""
+        for rij, (_, naam) in enumerate(teksten.SNELHEDEN):
+            self._snelheid_keuze.setItemText(rij, voorteken + naam)
 
     def _spring_gebeurtenis(self, richting: int) -> None:
         """Naar het volgende of vorige moment waarop iemand of iets begint of eindigt."""
@@ -581,19 +599,21 @@ class Hoofdvenster(QMainWindow):
         gewenst = 1000 / (self._bron.fps * self._snelheid_keuze.currentData())
         # Sneller dan ~30 beelden per seconde tekenen heeft geen zin: dan frames overslaan
         interval = max(gewenst, MIN_INTERVAL_MS)
-        self._stap = max(round(interval / gewenst), 1)
+        stap = max(round(interval / gewenst), 1)
         self._timer.setInterval(round(interval))
+        if stap != self._stap and self._timer.isActive():
+            # De generator slaat de frames over: bij een andere snelheid een nieuwe maken
+            self._zet_stroom(self._nummer + self._richting * stap, self._richting, stap)
+        self._stap = stap
 
     def _volgend(self) -> None:
         if self._stroom is None or self._bron is None:
             return
         volgend = next(self._stroom, None)
-        # Frames overslaan bij hoge snelheid
-        for _ in range(self._stap - 1 if self._timer.isActive() else 0):
-            volgend = next(self._stroom, None) or volgend
         if volgend is None:
             if self._lus.isChecked() and self._timer.isActive():
-                self._zet_stroom(0 if self._richting > 0 else self._laatste_frame, self._richting)
+                start = 0 if self._richting > 0 else self._laatste_frame
+                self._zet_stroom(start, self._richting, self._stap)
                 self._volgend()
                 return
             self._pauzeer()
@@ -612,20 +632,25 @@ class Hoofdvenster(QMainWindow):
         if spelend and richting == self._richting:
             self._pauzeer()
             return
-        if richting != self._richting:
-            # Het getoonde frame is al geweest: de generator begint bij het frame ernaast
-            self._zet_stroom(self._nummer + richting, richting)
         self._pas_snelheid_toe()
+        # Het getoonde frame is al geweest: de generator begint bij het eerstvolgende
+        self._zet_stroom(self._nummer + richting * self._stap, richting, self._stap)
         self._timer.start()
-        (self._speel if richting > 0 else self._speel_terug).setText(teksten.PAUZE)
-        (self._speel_terug if richting > 0 else self._speel).setText(
-            teksten.SPEEL_TERUG if richting > 0 else teksten.SPEEL
-        )
+        self._zet_speelknoppen(richting)
 
     def _pauzeer(self) -> None:
         self._timer.stop()
-        self._speel.setText(teksten.SPEEL)
-        self._speel_terug.setText(teksten.SPEEL_TERUG)
+        self._zet_speelknoppen(0)
+
+    def _zet_speelknoppen(self, richting: int) -> None:
+        """De knop van de speelrichting wordt een pauzeknop; richting 0 is stilstaan."""
+        for knop, soort, naar in (
+            (self._speel, Pictogram.SPEEL, 1),
+            (self._speel_terug, Pictogram.ACHTERUIT, -1),
+        ):
+            spelend = richting == naar
+            knop.setIcon(pictogram(Pictogram.PAUZE if spelend else soort))
+            knop.setProperty("pauze", spelend)
 
     def _teken(self) -> None:
         """Toont het huidige frame met kaders en (optioneel) de blur van aangevinkte personen."""
