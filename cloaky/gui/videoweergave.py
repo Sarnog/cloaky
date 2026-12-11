@@ -167,8 +167,8 @@ class Videoweergave(QWidget):
                 kleur = QColor(255, 200, 0)
             painter.setPen(QPen(kleur, 4 if gekozen else 3 if aangevinkt else 1.5))
             painter.drawRect(vak)
-            # De naam staat boven het kader, zodat je ziet wie je aanklikt
-            painter.drawText(scherm((box.x1, box.y1)) + QPointF(2, -4), naam)
+            if naam:
+                self._teken_naam(painter, vak, naam, kleur)
         for vorm, punten, geblurd, gekozen in self._maskers:
             kleur = palet.highlight().color() if geblurd else palet.mid().color()
             painter.setPen(QPen(kleur, 4 if gekozen else 2, Qt.PenStyle.DashLine))
@@ -182,6 +182,21 @@ class Videoweergave(QWidget):
             if self._muis:
                 huidig.append(scherm(self._muis))
             self._teken_vorm(painter, self._tekenvorm, huidig, open_lijn=True)
+
+    def _teken_naam(self, painter: QPainter, vak: QRectF, naam: str, kleur: QColor) -> None:
+        """Zet de naam als leesbaar label (kleur van het kader) boven het kader."""
+        lettertype = painter.font()
+        lettertype.setBold(True)
+        painter.setFont(lettertype)
+        label = QRectF(painter.fontMetrics().boundingRect(naam)).adjusted(-4, -2, 4, 2)
+        label.moveBottomLeft(vak.topLeft())
+        # Bovenaan het beeld is er boven het kader geen plek: dan binnen het kader
+        if label.top() < 0:
+            label.moveTopLeft(vak.topLeft())
+        painter.fillRect(label, kleur)
+        # Zwarte of witte letters, wat het best leesbaar is op de kaderkleur
+        painter.setPen(Qt.GlobalColor.black if kleur.lightness() > 128 else Qt.GlobalColor.white)
+        painter.drawText(label, Qt.AlignmentFlag.AlignCenter, naam)
 
     @staticmethod
     def _teken_vorm(

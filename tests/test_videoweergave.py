@@ -7,6 +7,7 @@ from pytestqt.qtbot import QtBot
 
 from cloaky.gui.videoweergave import Videoweergave
 from cloaky.kern.masker import Punt, Vorm
+from cloaky.kern.typen import Box
 
 
 def _weergave(qtbot: QtBot) -> Videoweergave:
@@ -63,3 +64,21 @@ def test_gekozen_masker_slepen_geeft_verschoven_hoekpunten(qtbot: QtBot) -> None
     (x1, y1), (x2, y2) = verplaatst[0]
     assert (round(x2 - x1), round(y2 - y1)) == (100, 80)
     assert round(x1) == 120 and round(y1) == 110
+
+
+def test_namen_staan_als_label_bij_de_kaders(qtbot: QtBot) -> None:
+    weergave = _weergave(qtbot)
+    weergave.toon(
+        np.zeros((360, 640, 3), np.uint8),
+        [
+            (Box(100, 100, 200, 300), True, "Jan", False),
+            (Box(300, 0, 400, 200), False, "Els", True),
+        ],
+        [],
+    )
+    plaatje = weergave.grab().toImage()
+    # Het label ligt boven het kader en heeft de kaderkleur: rond (101, 95) is het niet zwart
+    pixel = plaatje.pixelColor(102, 95)
+    assert (pixel.red(), pixel.green(), pixel.blue()) != (0, 0, 0)
+    # Bovenaan het beeld valt het label binnen het kader (Els staat tegen de bovenrand)
+    assert plaatje.pixelColor(302, 5).red() > 100
