@@ -11,7 +11,8 @@ from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
 from cloaky import teksten
-from cloaky.gui.hoofdvenster import Hoofdvenster, _lees_tijd
+from cloaky.gui.hoofdvenster import Hoofdvenster
+from cloaky.gui.tijd import lees_tijd
 from cloaky.kern.analyse import Analyse
 from cloaky.kern.blur import Modus
 from cloaky.kern.masker import Vorm
@@ -41,19 +42,19 @@ def test_balk_slepen_pauzeert_afspelen(qtbot: QtBot, video: Path, monkeypatch: M
     venster = Hoofdvenster()
     qtbot.addWidget(venster)
     venster._open()
-    venster._wissel_afspelen()
-    assert venster._timer.isActive()
+    venster._balk.wissel_afspelen()
+    assert venster._balk._timer.isActive()
     # Terugslepen naar het begin mag niet automatisch verder afspelen
     schuif = venster.findChild(QSlider)
     assert schuif is not None
     schuif.setValue(0)
     schuif.setValue(5)
-    assert not venster._timer.isActive()
+    assert not venster._balk._timer.isActive()
     # Na de korte vertraging springt het beeld naar de laatst gekozen stand
-    qtbot.waitUntil(lambda: venster._nummer == 5)
+    qtbot.waitUntil(lambda: venster._balk.nummer == 5)
     schuif.setValue(0)
-    qtbot.waitUntil(lambda: venster._nummer == 0)
-    assert not venster._timer.isActive()
+    qtbot.waitUntil(lambda: venster._balk.nummer == 0)
+    assert not venster._balk._timer.isActive()
 
 
 def test_sense_export_toont_alle_camera_s(
@@ -88,7 +89,7 @@ def test_masker_tekenen_wordt_geblurd_en_exporteerbaar(
     (masker,) = venster._sessie.maskers
     assert (masker.van, masker.tot) == (0, AANTAL - 1) and venster._sessie.bewerkt
     # Een sleutelframe op frame 5 verplaatst de vorm vanaf daar; begin en einde zijn aan te passen
-    venster._nummer = 5
+    venster._balk.nummer = 5
     venster._tekendoel = 0
     venster._getekend(Vorm.RECHTHOEK, ((100.0, 10.0), (150.0, 60.0)))
     assert venster._sessie.maskers[0].punten_op(5)[0] == (100.0, 10.0)
@@ -104,28 +105,28 @@ def test_frame_voor_frame_zoeken_en_snelheid(
     venster = Hoofdvenster()
     qtbot.addWidget(venster)
     venster._laad([(video, video.name)])
-    venster._spring_relatief(3)
-    assert venster._nummer == 3
-    venster._spring_relatief(-1)
-    assert venster._nummer == 2
+    venster._balk.spring_relatief(3)
+    assert venster._balk.nummer == 3
+    venster._balk.spring_relatief(-1)
+    assert venster._balk.nummer == 2
     # Niet voorbij begin of einde
-    venster._spring_relatief(-1000)
-    assert venster._nummer == 0
-    venster._spring_relatief(1000)
-    assert venster._nummer == venster._laatste_frame
-    assert "frame" in venster._tijd.text()
+    venster._balk.spring_relatief(-1000)
+    assert venster._balk.nummer == 0
+    venster._balk.spring_relatief(1000)
+    assert venster._balk.nummer == venster._balk.laatste_frame
+    assert "frame" in venster._balk._tijd.text()
     # Acht keer zo snel: de timer blijft op ~30 Hz en er worden frames overgeslagen
-    venster._snelheid_keuze.setCurrentIndex(venster._snelheid_keuze.findData(8.0))
-    venster._wissel_afspelen()
-    assert venster._stap > 1 or venster._timer.interval() >= 33
-    venster._pauzeer()
+    venster._balk._snelheid_keuze.setCurrentIndex(venster._balk._snelheid_keuze.findData(8.0))
+    venster._balk.wissel_afspelen()
+    assert venster._balk._stap > 1 or venster._balk._timer.interval() >= 33
+    venster._balk.pauzeer()
 
 
 def test_tijd_lezen() -> None:
-    assert _lees_tijd("1:30") == 90
-    assert _lees_tijd("0:01:05,5") == 65.5
-    assert _lees_tijd("12") == 12
-    assert _lees_tijd("abc") is None
+    assert lees_tijd("1:30") == 90
+    assert lees_tijd("0:01:05,5") == 65.5
+    assert lees_tijd("12") == 12
+    assert lees_tijd("abc") is None
 
 
 def test_project_opslaan_en_heropenen(qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch) -> None:
@@ -174,17 +175,17 @@ def test_springen_naar_gebeurtenissen_en_stuk_kiezen(qtbot: QtBot, video: Path) 
     venster._masker_nieuw(Vorm.RECHTHOEK)
     venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
     venster._masker_bereik(van=False)
-    venster._spring_relatief(5)
+    venster._balk.spring_relatief(5)
     venster._masker_bereik(van=False)
-    venster._zoek(0)
+    venster._balk.zoek(0)
     venster._spring_gebeurtenis(1)
-    assert venster._nummer == 5
+    assert venster._balk.nummer == 5
     venster._spring_gebeurtenis(-1)
-    assert venster._nummer == 0
+    assert venster._balk.nummer == 0
     # Stuk kiezen: van frame 5 tot 10
-    venster._zoek(5)
+    venster._balk.zoek(5)
     venster._zet_stuk(begin=True)
-    venster._zoek(10)
+    venster._balk.zoek(10)
     venster._zet_stuk(begin=False)
     assert venster._sessie is not None and venster._sessie.stuk == (5, 10)
     venster._wis_stuk()
@@ -206,15 +207,15 @@ def test_achteruit_afspelen_loopt_terug_en_stopt_bij_begin(
     venster = Hoofdvenster()
     qtbot.addWidget(venster)
     venster._open()
-    venster._zoek(8)
-    venster._wissel_afspelen(-1)
-    assert venster._timer.isActive() and venster._speel_terug.property("pauze")
-    qtbot.waitUntil(lambda: not venster._timer.isActive(), timeout=5000)
+    venster._balk.zoek(8)
+    venster._balk.wissel_afspelen(-1)
+    assert venster._balk._timer.isActive() and venster._balk._speel_terug.property("pauze")
+    qtbot.waitUntil(lambda: not venster._balk._timer.isActive(), timeout=5000)
     # Het begin is bereikt; daarna kan het weer vooruit
-    assert venster._nummer == 0
-    venster._wissel_afspelen(1)
-    qtbot.waitUntil(lambda: venster._nummer >= 2, timeout=5000)
-    venster._pauzeer()
+    assert venster._balk.nummer == 0
+    venster._balk.wissel_afspelen(1)
+    qtbot.waitUntil(lambda: venster._balk.nummer >= 2, timeout=5000)
+    venster._balk.pauzeer()
 
 
 def test_kader_trekken_kiest_personen_en_dubbelklik_wisselt_blur(
@@ -235,7 +236,7 @@ def test_kader_trekken_kiest_personen_en_dubbelklik_wisselt_blur(
         "CPU",
     )
     venster._analyse_klaar(analyse)
-    venster._zoek(0)
+    venster._balk.zoek(0)
     # Een klik in persoon 1; een kader over beide met Ctrl voegt persoon 2 toe
     venster._kies_personen(30, 50, 30, 50, False)
     assert venster._zijpaneel.geselecteerd() == {1}
@@ -264,14 +265,14 @@ def test_taak_stoppen_toont_knop_en_ruimt_netjes_op(qtbot: QtBot) -> None:
             time.sleep(0.005)
         return None
 
-    venster._taak(taak, "{gedaan}", klaar.append)
+    venster._taken.start(taak, "{gedaan}", klaar.append)
     # Ook als er een melding in de statusbalk staat blijven voortgang en knop zichtbaar
-    qtbot.waitUntil(lambda: venster._voortgang.maximum() == 1000)
-    assert venster._annuleer.isVisible() and venster._voortgang.isVisible()
-    venster._annuleer.click()
-    assert not venster._annuleer.isEnabled()
-    qtbot.waitUntil(lambda: venster._werker is None, timeout=5000)
-    assert klaar == [] and not venster._annuleer.isVisible()
+    qtbot.waitUntil(lambda: venster._taken._voortgang.maximum() == 1000)
+    assert venster._taken._annuleer.isVisible() and venster._taken._voortgang.isVisible()
+    venster._taken._annuleer.click()
+    assert not venster._taken._annuleer.isEnabled()
+    qtbot.waitUntil(lambda: not venster._taken.bezig, timeout=5000)
+    assert klaar == [] and not venster._taken._annuleer.isVisible()
 
 
 def test_snelheid_achteruit_negatief_en_16x_slaat_frames_over(
@@ -281,20 +282,20 @@ def test_snelheid_achteruit_negatief_en_16x_slaat_frames_over(
     venster = Hoofdvenster()
     qtbot.addWidget(venster)
     venster._open()
-    keuze = venster._snelheid_keuze
+    keuze = venster._balk._snelheid_keuze
     assert keuze.itemText(keuze.findData(2.0)) == "2x"
     keuze.setCurrentIndex(keuze.findData(16.0))
-    venster._zoek(AANTAL - 1)
-    venster._wissel_afspelen(-1)
+    venster._balk.zoek(AANTAL - 1)
+    venster._balk.wissel_afspelen(-1)
     # Achteruit staan alle snelheden negatief, tot -16x
     assert [keuze.itemText(i) for i in range(keuze.count())][-2:] == ["-8x", "-16x"]
-    assert venster._stap > 1
-    qtbot.waitUntil(lambda: not venster._timer.isActive(), timeout=5000)
+    assert venster._balk._stap > 1
+    qtbot.waitUntil(lambda: not venster._balk._timer.isActive(), timeout=5000)
     # Het eerste frame wordt altijd bereikt, ook als de stap er niet op uitkomt
-    assert venster._nummer == 0
-    venster._wissel_afspelen(1)
+    assert venster._balk.nummer == 0
+    venster._balk.wissel_afspelen(1)
     assert keuze.itemText(keuze.findData(1.0)) == "1x"
-    venster._pauzeer()
+    venster._balk.pauzeer()
 
 
 def test_afspeelknoppen_zijn_even_groot(qtbot: QtBot) -> None:
