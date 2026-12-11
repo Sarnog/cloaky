@@ -156,6 +156,8 @@ class Hoofdvenster(QMainWindow):
         self._tijd = QLabel()
         self._voortgang = QProgressBar()
         self._annuleer = QPushButton(teksten.ANNULEREN)
+        self._annuleer.setToolTip(teksten.TIP_ANNULEREN)
+        self._annuleer.setShortcut(QKeySequence(Qt.Key.Key_Escape))
         self._meting = QLabel(self._prestatie)
         self._timer = QTimer(self)
         # Tijdens slepen van de balk wordt pas gezocht als de muis even stilstaat, anders
@@ -170,7 +172,7 @@ class Hoofdvenster(QMainWindow):
         self._schuif.valueChanged.connect(self._balk_verplaatst)
         self._snelheid_keuze.currentIndexChanged.connect(self._pas_snelheid_toe)
         self._zoektimer.timeout.connect(lambda: self._zoek(self._schuif.value()))
-        self._annuleer.clicked.connect(lambda: self._werker and self._werker.requestInterruption())
+        self._annuleer.clicked.connect(self._stop_taak)
         self._weergave.gekozen.connect(self._kies_personen)
         self._weergave.dubbelgeklikt.connect(self._zijpaneel.wissel_selectie)
         self._weergave.getekend.connect(self._getekend)
@@ -243,8 +245,10 @@ class Hoofdvenster(QMainWindow):
         hoofd.setLayout(centraal)
         self.setCentralWidget(hoofd)
         status = self.statusBar()
-        status.addWidget(self._voortgang, stretch=1)
-        status.addWidget(self._annuleer)
+        # Vaste widgets: gewone statusbalk-widgets verdwijnen zodra er een melding getoond wordt,
+        # en dan zou de voortgang en de knop Annuleren tijdens een taak onzichtbaar zijn
+        status.addPermanentWidget(self._voortgang, stretch=1)
+        status.addPermanentWidget(self._annuleer)
         status.addPermanentWidget(self._meting)
 
     def _bouw_menu(self) -> None:
@@ -1042,6 +1046,7 @@ class Hoofdvenster(QMainWindow):
         self._start = perf_counter()
         self._voortgang.setRange(0, 0)
         self._voortgang.setFormat(teksten.MODEL_LADEN)
+        self._annuleer.setEnabled(True)
         werker = Werker(taak)
         werker.voortgang.connect(lambda g, t: self._meld(melding, g, t))
         werker.klaar.connect(lambda uitkomst: klaar(uitkomst) if uitkomst else self._geannuleerd())
@@ -1062,6 +1067,13 @@ class Hoofdvenster(QMainWindow):
         self.statusBar().showMessage(
             melding.format(gedaan=gedaan, totaal=totaal, fps=self._snelheid)
         )
+
+    def _stop_taak(self) -> None:
+        """Vraagt de lopende taak te stoppen; die doet dat bij het volgende frame."""
+        if self._werker:
+            self._werker.requestInterruption()
+            self._annuleer.setEnabled(False)
+            self.statusBar().showMessage(teksten.STOPPEN)
 
     def _geannuleerd(self) -> None:
         self.statusBar().showMessage(teksten.GEANNULEERD, 5000)
