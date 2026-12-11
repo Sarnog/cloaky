@@ -21,10 +21,11 @@ from PySide6.QtWidgets import (
 )
 
 from cloaky import teksten
+from cloaky.gui.soortkeuze import Soortkeuze
 from cloaky.kern.blur import Blurkeuze, Modus, Sterkte
 from cloaky.kern.detector import Kwaliteit
 from cloaky.kern.masker import Vorm
-from cloaky.kern.typen import PLAAT_BEGIN, is_kenteken
+from cloaky.kern.typen import Soort, standaardnaam
 
 # Het frame waar een persoon voor het eerst in beeld is, voor "spring naar"
 EERSTE_FRAME = Qt.ItemDataRole.UserRole
@@ -61,11 +62,6 @@ class _Naamveld(QLineEdit):
     def focusInEvent(self, event: QFocusEvent) -> None:
         super().focusInEvent(event)
         self.focus.emit()
-
-
-def _volgnummer(persoon_id: int) -> int:
-    """Het nummer voor in de standaardnaam: kentekens tellen apart vanaf 1."""
-    return persoon_id - PLAAT_BEGIN + 1 if is_kenteken(persoon_id) else persoon_id
 
 
 def _tijd(seconden: float) -> str:
@@ -140,9 +136,7 @@ class Zijpaneel(QWidget):
         ]
         self._achtergrond = QCheckBox(teksten.ACHTERGROND)
         self._achtergrond.setToolTip(teksten.TIP_ACHTERGROND)
-        self._kentekens = QCheckBox(teksten.KENTEKENS)
-        self._kentekens.setToolTip(teksten.TIP_KENTEKENS)
-        self._kentekens.setChecked(True)
+        self._soorten = Soortkeuze()
         self._voorvertoning = QCheckBox(teksten.VOORVERTONING)
         self._voorvertoning.setChecked(True)
         self._kaders = QCheckBox(teksten.KADERS)
@@ -197,7 +191,8 @@ class Zijpaneel(QWidget):
             self._detectie,
             QLabel(teksten.LABEL_APPARAAT),
             self._apparaat,
-            self._kentekens,
+            QLabel(teksten.LABEL_SOORTEN),
+            self._soorten,
             QLabel(teksten.LABEL_BLUR),
             self._standaard,
             self._sterkte,
@@ -295,8 +290,8 @@ class Zijpaneel(QWidget):
         return self._model.currentData()  # type: ignore[no-any-return]
 
     @property
-    def kentekens(self) -> bool:
-        return self._kentekens.isChecked()
+    def soorten(self) -> frozenset[Soort]:
+        return self._soorten.aan()
 
     @property
     def voorvertoning(self) -> bool:
@@ -314,8 +309,11 @@ class Zijpaneel(QWidget):
             if (modus := keuze.currentData()) is not None
         }
 
-    def zet_blur(self, standaard: Modus, achtergrond: bool, sterkte: Sterkte) -> None:
-        """Zet de standaard blurmodus, Omkeren en blurkracht (bij het openen van een project)."""
+    def zet_blur(
+        self, standaard: Modus, achtergrond: bool, sterkte: Sterkte, soorten: frozenset[Soort]
+    ) -> None:
+        """Zet de blurkeuzes (bij het openen van een project)."""
+        self._soorten.zet(soorten)
         self._standaard.setCurrentIndex(self._standaard.findData(standaard))
         self._achtergrond.setChecked(achtergrond)
         self._sterkte.setCurrentIndex(self._sterkte.findData(sterkte))
@@ -329,6 +327,7 @@ class Zijpaneel(QWidget):
             self.afwijkend(),
             self._achtergrond.isChecked(),
             sterkte=self._sterkte.currentData(),
+            soorten=self._soorten.blurren(),
         )
 
     def zet_cameras(self, namen: list[str]) -> None:
@@ -367,8 +366,7 @@ class Zijpaneel(QWidget):
             item = QListWidgetItem()
             item.setData(EERSTE_FRAME, eerste)
             item.setData(PERSOON_ID, nr)
-            standaard = teksten.KENTEKEN_NAAM if is_kenteken(nr) else teksten.PERSOON_NAAM
-            veld = _Naamveld((namen or {}).get(nr, ""), standaard.format(nr=_volgnummer(nr)))
+            veld = _Naamveld((namen or {}).get(nr, ""), standaardnaam(nr))
             veld.focus.connect(partial(self._personen.setCurrentItem, item))
             veld.editingFinished.connect(self.gewijzigd)
             tijdspan = teksten.TIJDSPAN.format(van=_tijd(eerste / fps), tot=_tijd(laatste / fps))

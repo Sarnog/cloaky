@@ -4,7 +4,9 @@ import numpy as np
 
 from cloaky.kern.blur import Blurkeuze, Modus, blur_frame, hoofdbox
 from cloaky.kern.masker import Masker, Vorm
-from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon, Soort
+
+PLAAT = Soort.KENTEKEN.value  # eerste kenteken-id
 
 
 def test_persoon_wordt_gepixeld_en_rest_blijft() -> None:
@@ -106,6 +108,13 @@ def test_blur_van_een_persoon_kan_in_een_stuk_van_het_spoor_uit() -> None:
 
 def test_kenteken_wordt_nooit_als_gezicht_geblurd() -> None:
     keuze = Blurkeuze(standaard=Modus.GEZICHT)
-    assert keuze.modus(PLAAT_BEGIN, 0) is Modus.PERSOON
+    assert keuze.modus(PLAAT, 0) is Modus.PERSOON
     assert keuze.modus(1, 0) is Modus.GEZICHT
-    assert Blurkeuze(standaard=Modus.GEEN).modus(PLAAT_BEGIN, 0) is Modus.GEEN
+    # De standaard geldt voor personen; een andere soort volgt zijn eigen vinkje
+    assert Blurkeuze(standaard=Modus.GEEN).modus(PLAAT, 0) is Modus.PERSOON
+    uit = Blurkeuze(soorten={Soort.KENTEKEN: False, Soort.FIETS: True})
+    assert uit.modus(PLAAT, 0) is Modus.GEEN
+    assert uit.modus(Soort.FIETS.id_van(1), 0) is Modus.PERSOON
+    assert uit.modus(1, 0) is Modus.PERSOON
+    # Een eigen keuze per object wint van het vinkje van de soort
+    assert Blurkeuze(afwijkend={PLAAT: Modus.GEEN}).modus(PLAAT, 0) is Modus.GEEN

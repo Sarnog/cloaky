@@ -21,3 +21,12 @@ def test_begrens_box_buiten_beeld_heeft_geen_negatieve_afmetingen() -> None:
 def test_afmetingen() -> None:
     box = Box(10, 20, 50, 100)
     assert (box.breedte, box.hoogte) == (40, 80)
+
+
+def test_soorten_hebben_eigen_id_reeks_en_naam() -> None:
+    from cloaky.kern.typen import Soort, soort_van, standaardnaam, volgnummer
+
+    fiets = Soort.FIETS.id_van(3)
+    assert soort_van(fiets) is Soort.FIETS and volgnummer(fiets) == 3
+    assert soort_van(7) is Soort.PERSOON and volgnummer(7) == 7
+    assert standaardnaam(fiets) == "Fiets 3" and standaardnaam(7) == "Persoon 7"

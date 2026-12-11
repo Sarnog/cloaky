@@ -1,9 +1,12 @@
 """Gedeelde begrippen als dataclasses: één definitie voor de hele app."""
 
 from dataclasses import dataclass
+from enum import Enum
 
 import numpy as np
 import numpy.typing as npt
+
+from cloaky import teksten
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +70,36 @@ class Box:
         )
 
 
+class Soort(Enum):
+    """Wat er gedetecteerd wordt. De waarde is het eerste id van die soort: alle soorten delen de
+    lijst, tracker en blur, maar een id verraadt altijd zijn soort (zo botsen ze nooit)."""
+
+    PERSOON = 1
+    KENTEKEN = 1_000_000
+    FIETS = 2_000_000
+    MOTOR = 3_000_000
+    AUTO = 4_000_000
+    VRACHT = 5_000_000
+
+    def id_van(self, volgnummer: int) -> int:
+        """Het id van het `volgnummer`-de (vanaf 1) object van deze soort."""
+        return self.value + volgnummer - 1
+
+
+def soort_van(object_id: int) -> Soort:
+    return max((s for s in Soort if s.value <= object_id), key=lambda s: s.value)
+
+
+def volgnummer(object_id: int) -> int:
+    """Het nummer binnen de eigen soort (vanaf 1), voor in namen als "Kenteken 2"."""
+    return object_id - soort_van(object_id).value + 1
+
+
+def standaardnaam(object_id: int) -> str:
+    """De naam zolang de gebruiker er geen gaf, bv. "Persoon 3" of "Kenteken 2"."""
+    return teksten.SOORT_NAAM[soort_van(object_id).name].format(nr=volgnummer(object_id))
+
+
 # Aantal lichaamspunten van het pose-model (COCO); punt 0-4 vormen het hoofd
 AANTAL_PUNTEN = 17
 HOOFDPUNTEN = slice(0, 5)
@@ -81,19 +114,13 @@ class Persoon:
     punten: npt.NDArray[np.float32]
     # Zekerheid (0-1): boxscore van het model maal de gemiddelde zekerheid van de lichaamspunten
     zekerheid: float
+    # Alleen bij detecties van andere dingen dan personen (kentekens, voertuigen): zonder punten
+    soort: Soort = Soort.PERSOON
 
     def verschuif(self, dx: float, dy: float) -> "Persoon":
         punten = self.punten.copy()
         punten[:, :2] += (dx, dy)
-        return Persoon(self.box.verschuif(dx, dy), punten, self.zekerheid)
-
-
-# Persoon-ids vanaf dit getal zijn kentekens: ze delen de lijst, tracker en blur met personen
-PLAAT_BEGIN = 1_000_000
-
-
-def is_kenteken(persoon_id: int) -> bool:
-    return persoon_id >= PLAAT_BEGIN
+        return Persoon(self.box.verschuif(dx, dy), punten, self.zekerheid, self.soort)
 
 
 # Per frame de personen in beeld, op track-id: de uitkomst van de analyse

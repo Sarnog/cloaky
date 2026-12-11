@@ -10,9 +10,11 @@ from cloaky.kern.blur import Blurkeuze, Sterkte, blur_frame
 from cloaky.kern.controle import Reden, controleer
 from cloaky.kern.gebeurtenis import gebeurtenissen, volgende, vorige
 from cloaky.kern.masker import Masker, Vorm
-from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon, Soort
 from cloaky.kern.uiterlijk import afstand, handtekening
 from tests.test_analyse import DETECTOR
+
+PLAAT = Soort.KENTEKEN.value  # eerste kenteken-id
 
 
 def _persoon(zekerheid: float = 0.9) -> Persoon:
@@ -38,12 +40,12 @@ def test_controle_vindt_korte_en_onzekere_sporen() -> None:
 
 
 def test_samenvoegen_vervangt_het_stuk_en_laat_ids_niet_botsen() -> None:
-    oud = Analyse({0: {1: _persoon()}, 5: {1: _persoon(), PLAAT_BEGIN: _persoon()}}, "a")
-    nieuw = Analyse({5: {1: _persoon(), PLAAT_BEGIN: _persoon()}, 6: {1: _persoon()}}, "b")
+    oud = Analyse({0: {1: _persoon()}, 5: {1: _persoon(), PLAAT: _persoon()}}, "a")
+    nieuw = Analyse({5: {1: _persoon(), PLAAT: _persoon()}, 6: {1: _persoon()}}, "b")
     samen = voeg_samen(oud, nieuw, (5, 6))
     assert set(samen.per_frame[0]) == {1}
     # Het stuk is vervangen: de nieuwe persoon en het nieuwe kenteken krijgen eigen ids
-    assert set(samen.per_frame[5]) == {2, PLAAT_BEGIN + 1}
+    assert set(samen.per_frame[5]) == {2, PLAAT + 1}
 
 
 def test_kledingkleur_verschilt_per_persoon() -> None:
@@ -76,7 +78,7 @@ def test_rapport_noemt_personen_kentekens_en_maskers() -> None:
 
     from cloaky.kern.rapport import maak_rapport
 
-    analyse = Analyse({0: {1: _persoon(), PLAAT_BEGIN: _persoon()}, 25: {1: _persoon()}}, "CPU")
+    analyse = Analyse({0: {1: _persoon(), PLAAT: _persoon()}, 25: {1: _persoon()}}, "CPU")
     masker = Masker(Vorm.ELLIPS, {0: ((0.0, 0.0), (5.0, 5.0))}, 0, 50, True, "hek")
     tekst = maak_rapport(
         "a.mp4", "a_geblurd.mp4", datetime(2026, 12, 10, 20, 0), analyse,
@@ -93,15 +95,23 @@ def test_batch_exporteert_met_rapport_en_slaat_bestaande_over(video: Path) -> No
         meldingen.append((gedaan, totaal))
         return True
 
-    klaar = verwerk([video], DETECTOR, None, Blurkeuze(), voortgang)
+    klaar = verwerk([video], DETECTOR, [], frozenset(Soort), Blurkeuze(), voortgang)
     assert klaar == [uitvoerpad(video)] and klaar[0].exists()
     assert klaar[0].with_suffix(".txt").exists()
     # Eindstand: alles klaar; een tweede keer is er niets meer te doen
     assert meldingen[-1][0] == meldingen[-1][1]
-    assert verwerk([video], DETECTOR, None, Blurkeuze(), lambda *_: True) == []
+    assert verwerk([video], DETECTOR, [], frozenset(Soort), Blurkeuze(), lambda *_: True) == []
 
 
 def test_analyse_van_een_stuk_beperkt_zich_tot_dat_stuk(video: Path) -> None:
-    analyse = analyseer(video, DETECTOR, 1, lambda *_: True, None, (5, 9))
+    analyse = analyseer(video, DETECTOR, 1, lambda *_: True, bereik=(5, 9))
     assert analyse is not None
     assert min(analyse.per_frame) >= 5 - 10 and 5 in analyse.per_frame
+
+
+def test_voeg_samen_schuift_ids_per_soort() -> None:
+    fiets = Soort.FIETS.id_van(1)
+    oud = Analyse({0: {1: _persoon(), fiets: _persoon()}}, "a")
+    nieuw = Analyse({9: {1: _persoon(), fiets: _persoon()}}, "b")
+    samen = voeg_samen(oud, nieuw, (5, 20))
+    assert set(samen.per_frame[9]) == {2, Soort.FIETS.id_van(2)}

@@ -178,10 +178,19 @@ BLUR_GEZICHT = "Alleen gezichten"
 BLUR_GEEN = "Niet blurren"
 BLUR_STANDAARD = "Standaard"
 TIP_STANDAARD = "Geldt voor elke persoon die hieronder op Standaard staat."
-KENTEKENS = "Kentekens detecteren en blurren"
-TIP_KENTEKENS = (
-    "Zoekt ook kentekens en blurt ze helemaal. Kost wat extra rekentijd. "
-    "Kentekens verschijnen in de lijst als 'Kenteken 1', 'Kenteken 2'..."
+LABEL_SOORTEN = "Ook zoeken en blurren"
+# Vinkje per soort naast personen (sleutel: de naam van de Soort)
+SOORT_KEUZE = {
+    "KENTEKEN": "Kentekens",
+    "FIETS": "Fietsen",
+    "MOTOR": "Brommers en motoren",
+    "AUTO": "Auto's",
+    "VRACHT": "Vrachtwagens en bussen",
+}
+TIP_SOORT = (
+    "Zoekt deze soort mee en blurt hem helemaal. Elke soort kost extra rekentijd en staat in "
+    "de lijst als 'Fiets 1', 'Auto 2'... Een soort die je na de analyse aanvinkt, wordt pas "
+    "gevonden bij een nieuwe analyse; uitvinken werkt direct."
 )
 ACHTERGROND = "Omkeren: ook de achtergrond blurren"
 TIP_ACHTERGROND = (
@@ -191,8 +200,15 @@ TIP_ACHTERGROND = (
 VOORVERTONING = "Blur tonen in beeld"
 KADERS = "Kaders om personen tonen"
 LABEL_PERSONEN = "Personen en hun blurmodus"
-PERSOON_NAAM = "Persoon {nr}"
-KENTEKEN_NAAM = "Kenteken {nr}"
+# Standaardnaam per soort (sleutel: de naam van de Soort), met het nummer binnen die soort
+SOORT_NAAM = {
+    "PERSOON": "Persoon {nr}",
+    "KENTEKEN": "Kenteken {nr}",
+    "FIETS": "Fiets {nr}",
+    "MOTOR": "Motor {nr}",
+    "AUTO": "Auto {nr}",
+    "VRACHT": "Vrachtwagen {nr}",
+}
 TIJDSPAN = "{van} tot {tot}"
 TIP_NAAM = "Klik op de naam om hem te wijzigen."
 KNOP_STANDAARD = "Alles op Standaard"

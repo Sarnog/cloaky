@@ -11,6 +11,7 @@ from cloaky.kern.bron import Videobron
 from cloaky.kern.detector import Detector, Gemengd
 from cloaky.kern.export import deel, exporteer
 from cloaky.kern.rapport import maak_rapport
+from cloaky.kern.typen import Soort
 
 
 def uitvoerpad(pad: Path) -> Path:
@@ -20,7 +21,8 @@ def uitvoerpad(pad: Path) -> Path:
 def verwerk(
     paden: Sequence[Path],
     detector: Detector | Gemengd,
-    kentekens: Detector | None,
+    extra: Sequence[Detector],
+    soorten: frozenset[Soort],
     keuze: Blurkeuze,
     voortgang: Voortgang,
 ) -> list[Path] | None:
@@ -39,7 +41,7 @@ def verwerk(
     totaal, gedaan = 2 * sum(aantallen), 0
     klaar: list[Path] = []
     for pad, aantal in zip(te_doen, aantallen, strict=True):
-        analyse = analyseer(pad, detector, None, deel(voortgang, gedaan, totaal), kentekens)
+        analyse = analyseer(pad, detector, None, deel(voortgang, gedaan, totaal), extra, soorten)
         if analyse is None:
             return None
         uit = uitvoerpad(pad)

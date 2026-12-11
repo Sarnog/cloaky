@@ -3,7 +3,9 @@
 import numpy as np
 
 from cloaky.kern.tracker import HOOG, MAX_GEMIST, Tracker, interpoleer, verbind
-from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon, Soort
+
+PLAAT = Soort.KENTEKEN.value  # eerste kenteken-id
 
 
 def persoon(x: float, zekerheid: float = 0.9, hoogte: float = 100) -> Persoon:
@@ -89,9 +91,9 @@ def test_verbind_gebruikt_snelheid_voor_snelle_persoon() -> None:
 
 
 def test_verbind_plakt_nooit_een_kenteken_aan_een_persoon() -> None:
-    per_frame = {0: {1: persoon(0)}, 1: {1: persoon(10)}, 6: {PLAAT_BEGIN: persoon(60)}}
+    per_frame = {0: {1: persoon(0)}, 1: {1: persoon(10)}, 6: {PLAAT: persoon(60)}}
     verbonden = verbind(per_frame, max_gat=10, fps=10)
-    assert set(verbonden[6]) == {PLAAT_BEGIN} and sorted(verbonden) == [0, 1, 6]
+    assert set(verbonden[6]) == {PLAAT} and sorted(verbonden) == [0, 1, 6]
 
 
 def _kleur(*waarden: float) -> np.ndarray:

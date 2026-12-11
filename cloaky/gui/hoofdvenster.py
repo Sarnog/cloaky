@@ -37,8 +37,8 @@ from cloaky.kern.bron import Beeld, Bron
 from cloaky.kern.controle import controleer
 from cloaky.kern.detector import (
     apparaat_keuze,
+    extra_detectors,
     gedeelde_detector,
-    kenteken_detector,
     kies_apparaat,
     rekenapparaten,
     voorlaad,
@@ -50,6 +50,7 @@ from cloaky.kern.maskervolgen import volg_masker
 from cloaky.kern.project import EXTENSIE, Project, Werk, bewaar, laad
 from cloaky.kern.rapport import maak_rapport
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
+from cloaky.kern.typen import Soort
 
 
 def _tijd(seconden: float) -> str:
@@ -406,7 +407,12 @@ class Hoofdvenster(QMainWindow):
         ]
         bewaar(
             Project(
-                werken, self._namen, standaard.standaard, standaard.achtergrond, standaard.sterkte
+                werken,
+                self._namen,
+                standaard.standaard,
+                standaard.achtergrond,
+                standaard.sterkte,
+                frozenset(s for s, aan in standaard.soorten.items() if aan) | {Soort.PERSOON},
             ),
             Path(pad),
         )
@@ -423,7 +429,9 @@ class Hoofdvenster(QMainWindow):
         except ValueError as fout:
             QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_PROJECT.format(reden=fout))
             return
-        self._zijpaneel.zet_blur(project.standaard, project.achtergrond, project.sterkte)
+        self._zijpaneel.zet_blur(
+            project.standaard, project.achtergrond, project.sterkte, project.soorten
+        )
         self._laad([(w.pad, w.titel) for w in project.werken], project.camera_namen, project.werken)
 
     def _laad(
@@ -860,7 +868,7 @@ class Hoofdvenster(QMainWindow):
         if self._pad is None:
             return
         pad, interval, kwaliteit = self._pad, self._zijpaneel.interval, self._zijpaneel.kwaliteit
-        kentekens = self._zijpaneel.kentekens
+        soorten = self._zijpaneel.soorten
         stuk = self._sessie.stuk if self._sessie else None
         self._taak(
             lambda voortgang: analyseer(
@@ -868,7 +876,8 @@ class Hoofdvenster(QMainWindow):
                 gedeelde_detector(kwaliteit),
                 interval,
                 voortgang,
-                kenteken_detector() if kentekens else None,
+                extra_detectors(soorten),
+                soorten,
                 stuk,
             ),
             teksten.VOORTGANG_ANALYSE,
@@ -1012,12 +1021,13 @@ class Hoofdvenster(QMainWindow):
         ):
             return
         keuze, kwaliteit = self._zijpaneel.keuze(), self._zijpaneel.kwaliteit
-        kentekens = self._zijpaneel.kentekens
+        soorten = self._zijpaneel.soorten
         self._taak(
             lambda voortgang: verwerk(
                 te_doen,
                 gedeelde_detector(kwaliteit),
-                kenteken_detector() if kentekens else None,
+                extra_detectors(soorten),
+                soorten,
                 keuze,
                 voortgang,
             ),

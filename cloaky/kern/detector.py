@@ -1,4 +1,4 @@
-"""YOLO26-pose via OpenVINO: per frame alle personen met lichaamspunten."""
+"""YOLO26 via OpenVINO: per frame alle personen (met lichaamspunten), kentekens en voertuigen."""
 
 import json
 import os
@@ -6,6 +6,7 @@ import threading
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future
 from contextlib import suppress
+from dataclasses import dataclass
 from enum import Enum
 from functools import cache
 from importlib.resources import files
@@ -19,7 +20,7 @@ import openvino as ov
 
 from cloaky import teksten
 from cloaky.kern.bron import Beeld
-from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon, Soort
 
 # Het snelle (n) en het nauwkeurige (s) model; s is ruim twee keer trager maar vindt meer personen
 MODEL_SNEL = "yolo26n-pose.xml"
@@ -28,6 +29,17 @@ MODEL_NAUWKEURIG = "yolo26s-pose.xml"
 MODEL_KENTEKEN = "kentekens-yolo9-t-640.xml"
 # Kentekens onder deze zekerheid van het model worden niet bekeken
 MIN_KENTEKEN = 0.3
+# Voertuigmodel: het gewone YOLO26n (COCO) naast het pose-model; alleen de klassen hieronder tellen
+MODEL_VOERTUIG = "yolo26n.xml"
+MIN_VOERTUIG = 0.35
+# COCO-klassen van het voertuigmodel; een brommer valt onder motorfiets, een bus onder vracht
+VOERTUIG_SOORTEN = {
+    1: Soort.FIETS,
+    2: Soort.AUTO,
+    3: Soort.MOTOR,
+    5: Soort.VRACHT,
+    7: Soort.VRACHT,
+}
 # Het model is op 640x640 geëxporteerd; andere formaten krijgen grijze randen (letterbox)
 INVOER = 640
 GRIJS = 114
@@ -54,10 +66,6 @@ AUTOMATISCH = None
 TEGELS_METING = 6
 # Meer fijne tegels per beeld dan dit kost meer dan het oplevert; de rest wacht op de volgende ronde
 MAX_FIJN = 3
-# Kentekens zijn klein: tegels op de eigen modelmaat (geen verkleining), en omdat het model
-# licht is hoeven er niet meer dan twee per beeld
-MATEN_KENTEKEN = (640,)
-MAX_FIJN_KENTEKEN = 2
 
 
 class Detector:
@@ -66,15 +74,15 @@ class Detector:
         # Gecompileerde modellen (vooral voor de iGPU, dat is traag) blijven bewaard: de tweede
         # keer starten gaat veel sneller. Het bevat alleen model-code, nooit beeld.
         core.set_property({"CACHE_DIR": str(_cachemap())})
-        naam_model = model
-        # Het kentekenmodel heeft een eigen uitvoer en tegelmaat, en draait alleen op de CPU
-        # (dynamische uitvoer is op de iGPU onbetrouwbaar); het gewicht is toch laag
-        self._kenteken = model == MODEL_KENTEKEN
-        self._maten = MATEN_KENTEKEN if self._kenteken else MATEN
-        self._max_fijn = MAX_FIJN_KENTEKEN if self._kenteken else MAX_FIJN
-        model = core.read_model(str(files("cloaky.modellen").joinpath(model)))
+        self._profiel = PROFIELEN[model]
+        # Wat dit model kan vinden, voor de analyse
+        self.soorten = self._profiel.soorten
         duur, apparaten, self._wachtrij = _beste_opstelling(
-            core, model, naam_model, self._kenteken, apparaat_keuze
+            core,
+            core.read_model(str(files("cloaky.modellen").joinpath(model))),
+            model,
+            self._profiel.alleen_cpu,
+            apparaat_keuze,
         )
         self._wachtrij.set_callback(_klaar)
         # Doorvoer per tegel, voor het kiezen van een detectie-interval
@@ -101,7 +109,9 @@ class Detector:
         deze aanroep mee.
         """
         hoogte, breedte = beeld.shape[:2]
-        tegels = list(_tegels(beeld, gebieden, heel_beeld, self._maten, self._max_fijn))
+        tegels = list(
+            _tegels(beeld, gebieden, heel_beeld, self._profiel.maten, self._profiel.max_fijn)
+        )
         self.laatste_tegels = len(tegels)
         # Alleen de indeling per tegel blijft bewaard; de invoer wordt pas vlak voor gebruik gemaakt
         indeling: list[tuple[float, int, int]] = []
@@ -123,8 +133,7 @@ class Detector:
                 for index, (x, y, tegel) in enumerate(tegels):
                     schaal, dx, dy = indeling[index]
                     tb, th = tegel.shape[1], tegel.shape[0]
-                    decodeer = _kentekens if self._kenteken else _personen
-                    for persoon in decodeer(uitvoer[index], schaal, dx, dy, tb, th):
+                    for persoon in self._profiel.decodeer(uitvoer[index], schaal, dx, dy, tb, th):
                         persoon = persoon.verschuif(x, y)
                         if not _afgesneden(persoon.box, x, y, tb, th, breedte, hoogte):
                             personen.append(persoon)
@@ -196,11 +205,6 @@ class Gemengd:
         return samen
 
 
-# Eén slot per model: de voorlaadthread en een analyse laden nooit hetzelfde model dubbel, maar een
-# al geladen model hoeft niet te wachten op een ander
-_SLOTEN = {m: threading.Lock() for m in (MODEL_SNEL, MODEL_NAUWKEURIG, MODEL_KENTEKEN)}
-
-
 def _laad(model: str) -> Detector:
     """Eén detector per model voor de hele app: laden en meten kost seconden."""
     with _SLOTEN[model]:
@@ -259,8 +263,10 @@ def voorlaad() -> None:
     threading.Thread(target=laad, daemon=True).start()
 
 
-def kenteken_detector() -> Detector:
-    return _laad(MODEL_KENTEKEN)
+def extra_detectors(soorten: frozenset[Soort]) -> list[Detector]:
+    """De extra modellen (kentekens, voertuigen) die nodig zijn om deze soorten te vinden."""
+    gevraagd = soorten - {Soort.PERSOON}
+    return [_laad(m) for m, profiel in PROFIELEN.items() if profiel.soorten & gevraagd]
 
 
 def gedeelde_detector(kwaliteit: Kwaliteit = Kwaliteit.SNEL) -> Detector | Gemengd:
@@ -341,6 +347,23 @@ def _personen(uit: np.ndarray, schaal: float, dx: int, dy: int, b: int, h: int) 
     return personen
 
 
+def _voertuigen(uit: np.ndarray, schaal: float, dx: int, dy: int, b: int, h: int) -> list[Persoon]:
+    """Zet de modeluitvoer (1, 1000, 6) om naar voertuigen in pixels van de tegel, als personen
+    zonder lichaamspunten met hun soort.
+
+    Per rij: x1 y1 x2 y2 zekerheid klasse (COCO); andere klassen dan fiets, auto, motor, bus en
+    vrachtwagen blijven weg.
+    """
+    leeg = np.zeros((AANTAL_PUNTEN, 3), np.float32)
+    voertuigen = []
+    for rij in uit[0][uit[0][:, 4] >= MIN_VOERTUIG]:
+        if (soort := VOERTUIG_SOORTEN.get(int(rij[5]))) is None:
+            continue
+        x1, y1, x2, y2 = (rij[:4] - (dx, dy, dx, dy)) / schaal
+        voertuigen.append(Persoon(Box(x1, y1, x2, y2).begrens(b, h), leeg, float(rij[4]), soort))
+    return voertuigen
+
+
 def _kentekens(uit: np.ndarray, schaal: float, dx: int, dy: int, b: int, h: int) -> list[Persoon]:
     """Zet de modeluitvoer (N, 7) om naar kentekens in pixels van de tegel, als personen zonder
     lichaamspunten.
@@ -351,8 +374,42 @@ def _kentekens(uit: np.ndarray, schaal: float, dx: int, dy: int, b: int, h: int)
     kentekens = []
     for rij in uit[uit[:, 6] >= MIN_KENTEKEN]:
         x1, y1, x2, y2 = (rij[1:5] - (dx, dy, dx, dy)) / schaal
-        kentekens.append(Persoon(Box(x1, y1, x2, y2).begrens(b, h), leeg, float(rij[6])))
+        kentekens.append(
+            Persoon(Box(x1, y1, x2, y2).begrens(b, h), leeg, float(rij[6]), Soort.KENTEKEN)
+        )
     return kentekens
+
+
+@dataclass(frozen=True)
+class Profiel:
+    """Hoe een model gebruikt wordt: zijn uitvoer, tegelmaten en wat het kan vinden."""
+
+    decodeer: Callable[[np.ndarray, float, int, int, int, int], list[Persoon]]
+    maten: tuple[int, ...] = MATEN
+    max_fijn: int = MAX_FIJN
+    # Het kentekenmodel heeft een dynamische uitvoer, die op de iGPU onbetrouwbaar is
+    alleen_cpu: bool = False
+    soorten: frozenset[Soort] = frozenset({Soort.PERSOON})
+
+
+# Kentekens en voertuigen zijn extra modellen naast dat van personen: tegels op de eigen modelmaat
+# (geen verkleining), en niet meer dan twee per beeld
+MATEN_EXTRA = (640,)
+MAX_FIJN_EXTRA = 2
+PROFIELEN = {
+    MODEL_SNEL: Profiel(_personen),
+    MODEL_NAUWKEURIG: Profiel(_personen),
+    MODEL_KENTEKEN: Profiel(
+        _kentekens, MATEN_EXTRA, MAX_FIJN_EXTRA, True, frozenset({Soort.KENTEKEN})
+    ),
+    MODEL_VOERTUIG: Profiel(
+        _voertuigen, MATEN_EXTRA, MAX_FIJN_EXTRA, False, frozenset(VOERTUIG_SOORTEN.values())
+    ),
+}
+
+# Eén slot per model: de voorlaadthread en een analyse laden nooit hetzelfde model dubbel, maar een
+# al geladen model hoeft niet te wachten op een ander
+_SLOTEN = {m: threading.Lock() for m in PROFIELEN}
 
 
 def _invoer(canvas: Beeld) -> np.ndarray:
