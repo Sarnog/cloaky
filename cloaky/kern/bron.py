@@ -23,6 +23,11 @@ MIN_BROK = 4
 MAX_BROK = 60
 
 
+def naar_beeld(frame: av.VideoFrame) -> Beeld:
+    """Een gedecodeerd frame als BGR-array."""
+    return np.asarray(frame.to_ndarray(format="bgr24"), np.uint8)
+
+
 class Bron(ABC):
     """Een videobron met constante fps; frames zijn BGR-arrays genummerd vanaf 0."""
 
@@ -45,7 +50,8 @@ class Bron(ABC):
         """Levert (nummer, beeld) vanaf frame `start`; springt eerst naar de keyframe ervoor.
 
         Bij `stap` > 1 komt alleen elk `stap`-de frame (start, start + stap, ...) terug: de rest
-        wordt wel gedecodeerd maar niet omgezet, wat bij snel afspelen veel tijd scheelt.
+        wordt wel gedecodeerd maar niet omgezet, wat bij snel afspelen veel tijd scheelt. Het
+        laatste frame van de video komt altijd mee, ook als het niet op de stap valt.
         """
 
     def achteruit(self, start: int, stap: int = 1) -> Iterator[tuple[int, Beeld]]:
@@ -74,11 +80,16 @@ class Bron(ABC):
         with ThreadPoolExecutor(1) as uitvoerder:
             eind = min(start, self.aantal - 1)
             volgende = uitvoerder.submit(brok, eind) if eind >= 0 else None
+            laagste = None
             while volgende:
                 huidig = volgende.result()
                 eind = eerste(eind) - stap
                 volgende = uitvoerder.submit(brok, eind) if eind >= 0 else None
                 yield from huidig
+                laagste = huidig[-1][0] if huidig else laagste
+            # Het eerste frame van de video komt altijd mee, ook als het niet op de stap valt
+            if laagste and (begin := self.frame(0)) is not None:
+                yield 0, begin
 
     @contextmanager
     def vooruit(self, start: int = 0) -> Iterator[Iterator[tuple[int, Beeld]]]:
@@ -152,8 +163,14 @@ class Videobron(Bron):
         # aanroep gebleven was en "terug naar het begin" levert het verkeerde frame
         self._container.seek(round(start / self.fps / self._stroom.time_base), stream=self._stroom)
         nummer: int | None = None
+        overgeslagen: tuple[int, av.VideoFrame] | None = None
         for frame in self._container.decode(self._stroom):
             # Na een sprong bepaalt de tijdstempel waar we zijn; daarna tellen we gewoon door
             nummer = round((frame.time or 0) * self.fps) if nummer is None else nummer + 1
             if nummer >= start and (nummer - start) % stap == 0:
-                yield nummer, np.asarray(frame.to_ndarray(format="bgr24"), np.uint8)
+                overgeslagen = None
+                yield nummer, naar_beeld(frame)
+            elif nummer >= start:
+                overgeslagen = nummer, frame
+        if overgeslagen:
+            yield overgeslagen[0], naar_beeld(overgeslagen[1])

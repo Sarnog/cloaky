@@ -35,7 +35,14 @@ from cloaky.kern.batch import uitvoerpad, verwerk
 from cloaky.kern.blur import Blurkeuze, Modus, blur_frame
 from cloaky.kern.bron import Beeld, Bron
 from cloaky.kern.controle import controleer
-from cloaky.kern.detector import gedeelde_detector, kenteken_detector
+from cloaky.kern.detector import (
+    apparaat_keuze,
+    gedeelde_detector,
+    kenteken_detector,
+    kies_apparaat,
+    rekenapparaten,
+    voorlaad,
+)
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
 from cloaky.kern.gebeurtenis import gebeurtenissen, volgende, vorige
 from cloaky.kern.masker import Masker, Punt, Vorm
@@ -127,6 +134,8 @@ class Hoofdvenster(QMainWindow):
         self._sessie: Sessie | None = None
         # Lopende frames-generator van de afspeler en het getoonde (ongeblurde) frame
         self._stroom: Iterator[tuple[int, Beeld]] | None = None
+        # Achtergrondthread die de rekenapparaten ophaalt (zie laad_apparaten)
+        self._apparaten_taak: Werker | None = None
         # Afspeelrichting van die generator: 1 vooruit, -1 achteruit
         self._richting = 1
         self._nummer = 0
@@ -192,6 +201,7 @@ class Hoofdvenster(QMainWindow):
         paneel.masker_verwijder.connect(self._masker_verwijder)
         paneel.masker_blurren.connect(self._masker_blurren)
         paneel.masker_gekozen.connect(self._masker_kiezen)
+        paneel.apparaat_gekozen.connect(self._apparaat_gekozen)
         paneel.persoon_wissel.connect(self._persoon_wissel)
         paneel.masker_naam.connect(self._masker_naam)
         self._zijpaneel.gewijzigd.connect(self._teken)
@@ -1099,6 +1109,20 @@ class Hoofdvenster(QMainWindow):
         self.statusBar().showMessage(
             melding.format(gedaan=gedaan, totaal=totaal, fps=self._snelheid)
         )
+
+    def laad_apparaten(self) -> None:
+        """Haalt de rekenapparaten op een achtergrondthread op (dat laadt de GPU-driver)."""
+        self._apparaten_taak = Werker(lambda _: rekenapparaten())
+        self._apparaten_taak.klaar.connect(
+            lambda apparaten: self._zijpaneel.zet_apparaten(apparaten, apparaat_keuze())
+        )
+        self._apparaten_taak.start()
+
+    def _apparaat_gekozen(self, keuze: str | None) -> None:
+        """Zet het rekenapparaat vast (of terug op automatisch) en laadt de modellen opnieuw."""
+        kies_apparaat(keuze)
+        voorlaad()
+        self.statusBar().showMessage(teksten.APPARAAT_GEKOZEN, 8000)
 
     def _stop_taak(self) -> None:
         """Vraagt de lopende taak te stoppen; die doet dat bij het volgende frame."""

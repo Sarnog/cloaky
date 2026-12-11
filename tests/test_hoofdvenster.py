@@ -290,10 +290,8 @@ def test_snelheid_achteruit_negatief_en_16x_slaat_frames_over(
     assert [keuze.itemText(i) for i in range(keuze.count())][-2:] == ["-8x", "-16x"]
     assert venster._stap > 1
     qtbot.waitUntil(lambda: not venster._timer.isActive(), timeout=5000)
-    assert (
-        venster._nummer < AANTAL - 1
-        and venster._nummer % venster._stap == (AANTAL - 1) % venster._stap
-    )
+    # Het eerste frame wordt altijd bereikt, ook als de stap er niet op uitkomt
+    assert venster._nummer == 0
     venster._wissel_afspelen(1)
     assert keuze.itemText(keuze.findData(1.0)) == "1x"
     venster._pauzeer()
