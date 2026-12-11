@@ -201,8 +201,10 @@ class Afspeelbalk(QWidget):
         self._pas_snelheid_toe()
         # Het getoonde frame is al geweest: de generator begint bij het eerstvolgende
         self._zet_stroom(self.nummer + richting * self._stap, richting, self._stap)
+        # Direct het eerste beeld tonen; wachten op de eerste timertik geeft merkbare vertraging
         self._timer.start()
         self._zet_speelknoppen(richting)
+        self._volgend()
 
     def pauzeer(self) -> None:
         self._timer.stop()

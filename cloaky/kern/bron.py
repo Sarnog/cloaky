@@ -21,6 +21,8 @@ VOORUIT = 6
 BROK_BYTES = 256 * 1024**2
 MIN_BROK = 4
 MAX_BROK = 60
+# Het eerste brok bij achteruit afspelen is klein, zodat het beeld direct beweegt
+START_BROK = 6
 
 
 def naar_beeld(frame: av.VideoFrame) -> Beeld:
@@ -64,12 +66,12 @@ class Bron(ABC):
         """
         grootte = min(max(BROK_BYTES // (self.breedte * self.hoogte * 3), MIN_BROK), MAX_BROK)
 
-        def eerste(eind: int) -> int:
+        def eerste(eind: int, n: int) -> int:
             # De te tonen frames van een brok liggen op eind, eind - stap, ...; het laagste is >= 0
-            return max(eind - (grootte - 1) * stap, eind % stap)
+            return max(eind - (n - 1) * stap, eind % stap)
 
-        def brok(eind: int) -> list[tuple[int, Beeld]]:
-            begin = eerste(eind)
+        def brok(eind: int, n: int) -> list[tuple[int, Beeld]]:
+            begin = eerste(eind, n)
             frames = []
             for item in self.frames(begin, stap):
                 if item[0] > eind:
@@ -79,12 +81,14 @@ class Bron(ABC):
 
         with ThreadPoolExecutor(1) as uitvoerder:
             eind = min(start, self.aantal - 1)
-            volgende = uitvoerder.submit(brok, eind) if eind >= 0 else None
+            n = min(START_BROK, grootte)
+            volgende = uitvoerder.submit(brok, eind, n) if eind >= 0 else None
             laagste = None
             while volgende:
                 huidig = volgende.result()
-                eind = eerste(eind) - stap
-                volgende = uitvoerder.submit(brok, eind) if eind >= 0 else None
+                eind = eerste(eind, n) - stap
+                n = grootte
+                volgende = uitvoerder.submit(brok, eind, n) if eind >= 0 else None
                 yield from huidig
                 laagste = huidig[-1][0] if huidig else laagste
             # Het eerste frame van de video komt altijd mee, ook als het niet op de stap valt
