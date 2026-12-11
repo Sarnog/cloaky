@@ -1,4 +1,4 @@
-"""Zware taken (analyse, export) op een aparte thread, met voortgang en annuleren in de statusbalk."""
+"""Zware taken (analyse, export) op een aparte thread, met voortgang en annuleren."""
 
 from collections.abc import Callable
 from time import perf_counter
