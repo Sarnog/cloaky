@@ -21,6 +21,7 @@ from cloaky.gui.afspeelbalk import Afspeelbalk
 from cloaky.gui.over import over_venster
 from cloaky.gui.taken import Taken
 from cloaky.gui.tijd import tijd
+from cloaky.gui.tijdlijn import Baan, Tijdlijn
 from cloaky.gui.videoweergave import Maskerweergave, Videoweergave
 from cloaky.gui.werker import Werker
 from cloaky.gui.zijpaneel import Zijpaneel
@@ -44,6 +45,7 @@ from cloaky.kern.maskervolgen import volg_masker
 from cloaky.kern.project import EXTENSIE, Project, Werk, bewaar, laad
 from cloaky.kern.rapport import maak_rapport
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
+from cloaky.kern.tijdlijn import segmenten
 from cloaky.kern.typen import Soort
 
 # Voor een export met alleen handmatige maskers: geen automatisch gevonden personen
@@ -115,11 +117,19 @@ class Hoofdvenster(QMainWindow):
         self._weergave.setToolTip(teksten.TIP_ZOOM)
         self._zijpaneel = Zijpaneel()
         self._balk = Afspeelbalk()
+        self._tijdlijn = Tijdlijn()
         self._taken = Taken(self)
         self._bouw_indeling()
         self._bouw_menu()
 
         self._balk.frame_getoond.connect(self._teken)
+        self._balk.frame_getoond.connect(lambda: self._tijdlijn.zet_frame(self._balk.nummer))
+        self._tijdlijn.gezocht.connect(self._balk.sleep_naar)
+        self._tijdlijn.gekozen.connect(lambda i: self._zijpaneel.selecteer({i}))
+        self._zijpaneel.selectie_gewijzigd.connect(
+            lambda: self._tijdlijn.zet_selectie(self._zijpaneel.geselecteerd())
+        )
+        self._zijpaneel.gewijzigd.connect(self._hernoem_tijdlijn)
         self._taken.veranderd.connect(self._taken_veranderd)
         self._weergave.gekozen.connect(self._kies_personen)
         self._weergave.dubbelgeklikt.connect(self._zijpaneel.wissel_selectie)
@@ -168,6 +178,7 @@ class Hoofdvenster(QMainWindow):
         links = QVBoxLayout()
         links.addWidget(self._weergave, stretch=1)
         links.addWidget(self._balk)
+        links.addWidget(self._tijdlijn)
         centraal = QHBoxLayout()
         centraal.addLayout(links, stretch=1)
         centraal.addWidget(self._zijpaneel)
@@ -363,6 +374,7 @@ class Hoofdvenster(QMainWindow):
             self._zijpaneel.vul(
                 sessie.analyse.bereiken(), sessie.bron.fps, sessie.afwijkend, sessie.namen
             )
+        self._zet_tijdlijn(sessie)
         self._weergave.herstel_zoom()
         self._wis_stuk() if sessie.stuk is None else self._zet_stuk_tekst(sessie.stuk)
         self._toon_maskers()
@@ -413,7 +425,24 @@ class Hoofdvenster(QMainWindow):
         self._zijpaneel.leeg()
         if s.analyse:
             self._zijpaneel.vul(s.analyse.bereiken(), s.bron.fps, s.afwijkend, s.namen)
+        self._zet_tijdlijn(s)
         self._toon_maskers()
+
+    def _zet_tijdlijn(self, sessie: Sessie) -> None:
+        """Toont wie wanneer in beeld is (leeg zonder analyse)."""
+        stukken = segmenten(sessie.analyse.per_frame) if sessie.analyse else {}
+        self._tijdlijn.zet(
+            [Baan(i, self._zijpaneel.naam_van(i), s) for i, s in sorted(stukken.items())],
+            sessie.bron.aantal,
+        )
+        self._tijdlijn.zet_frame(self._balk.nummer)
+
+    def _hernoem_tijdlijn(self) -> None:
+        """Een naam in de lijst is veranderd: de tijdlijn toont dezelfde namen."""
+        if self._analyse:
+            self._tijdlijn.hernoem(
+                {i: self._zijpaneel.naam_van(i) for i in self._analyse.bereiken()}
+            )
 
     def _teken(self) -> None:
         """Toont het huidige frame met kaders en (optioneel) de blur van aangevinkte personen."""
@@ -655,6 +684,7 @@ class Hoofdvenster(QMainWindow):
         self._zijpaneel.vul(
             analyse.bereiken(), self._sessie.bron.fps, self._sessie.afwijkend, self._sessie.namen
         )
+        self._zet_tijdlijn(self._sessie)
         self._leg_vast()
         self._taken.zet_prestatie(analyse.apparaat)
         self.statusBar().showMessage(

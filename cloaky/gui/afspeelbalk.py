@@ -180,6 +180,10 @@ class Afspeelbalk(QWidget):
         self._zet_stroom(nummer, 1)
         self._volgend()
 
+    def sleep_naar(self, nummer: int) -> None:
+        """Zoals de voortgangsbalk verslepen: pauzeert en zoekt pas als de muis even stilstaat."""
+        self._schuif.setValue(nummer)
+
     def spring_relatief(self, frames: int) -> None:
         """Springt `frames` frames vooruit of terug, binnen de video."""
         if self.bron is not None:
