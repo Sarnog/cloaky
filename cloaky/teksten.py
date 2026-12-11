@@ -112,16 +112,9 @@ TIP_VOORUIT_GROOT = "10 seconden vooruit (Shift+Pijl rechts)"
 TIP_EINDE = "Naar het einde (End)"
 TIP_SPEEL = "Afspelen of pauzeren (spatie)"
 TIP_SPEEL_TERUG = "Achteruit afspelen of pauzeren (Shift+spatie)"
-TIP_SNELHEID = "Afspeelsnelheid ([ langzamer, ] sneller)"
-SNELHEDEN = (
-    (0.1, "0,1x"),
-    (0.25, "0,25x"),
-    (0.5, "0,5x"),
-    (1.0, "1x"),
-    (2.0, "2x"),
-    (4.0, "4x"),
-    (8.0, "8x"),
-    (16.0, "16x"),
+TIP_SNELHEID = (
+    "Afspeelsnelheid: in het midden normaal (1x), naar rechts sneller vooruit (groen), "
+    "naar links achteruit (rood), tot 16x in stappen van 0,1. [ langzamer, ] sneller"
 )
 MENU_AFSPELEN = "&Afspelen"
 MENU_SPRING_TIJD = "Ga naar tijd…"

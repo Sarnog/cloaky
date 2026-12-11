@@ -3,10 +3,16 @@
 from enum import Enum
 
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QGuiApplication, QIcon, QPainter, QPixmap, QPolygonF
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap, QPolygonF
 
 # De tekening gebruikt een raster van 24 x 24; getekend op dubbele resolutie voor scherpe randen
 RASTER = 24
+# Kleuren voor vooruit en achteruit; leesbaar op een licht en een donker thema
+GROEN = QColor("#2e9e4f")
+ROOD = QColor("#d64545")
+# De zachte kant van het kleurverloop (langzaam); de volle kleur hoort bij de hoogste snelheid
+GROEN_ZACHT = QColor("#9fd3ae")
+ROOD_ZACHT = QColor("#eaa7a7")
 PIXELS = 72
 
 
@@ -24,15 +30,15 @@ class Pictogram(Enum):
     EINDE = (("r", 4, 16), ("b", 17, 3))
 
 
-def pictogram(soort: Pictogram) -> QIcon:
-    """Het pictogram in de tekstkleur van het huidige kleurenschema."""
+def pictogram(soort: Pictogram, kleur: QColor | None = None) -> QIcon:
+    """Het pictogram in `kleur`, of anders de tekstkleur van het huidige kleurenschema."""
     kaart = QPixmap(PIXELS, PIXELS)
     kaart.fill(Qt.GlobalColor.transparent)
     painter = QPainter(kaart)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.scale(PIXELS / RASTER, PIXELS / RASTER)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QGuiApplication.palette().buttonText())
+    painter.setBrush(kleur or QGuiApplication.palette().buttonText())
     boven, onder = 5, 19
     for vorm, a, b in soort.value:
         if vorm == "b":
