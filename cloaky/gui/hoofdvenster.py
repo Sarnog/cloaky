@@ -70,6 +70,8 @@ MIN_INTERVAL_MS = 33
 MIN_KADER = 4.0
 # Grootte van de pictogrammen op de afspeelknoppen (de knoppen zelf: thema.qss)
 PICTOGRAM_PX = 22
+# Marge (links, boven, rechts, onder) van de onderbalk, in pixels
+STATUS_MARGE = (12, 4, 18, 8)
 
 
 @dataclass(frozen=True)
@@ -250,6 +252,9 @@ class Hoofdvenster(QMainWindow):
         hoofd.setLayout(centraal)
         self.setCentralWidget(hoofd)
         status = self.statusBar()
+        # Ruimte rondom de onderbalk en geen sleepvakje in de hoek: alles blijft binnen de marge
+        status.setSizeGripEnabled(False)
+        status.setContentsMargins(*STATUS_MARGE)
         # Vaste widgets: gewone statusbalk-widgets verdwijnen zodra er een melding getoond wordt,
         # en dan zou de voortgang en de knop Annuleren tijdens een taak onzichtbaar zijn
         status.addPermanentWidget(self._voortgang, stretch=1)
