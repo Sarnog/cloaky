@@ -332,3 +332,13 @@ def test_normale_snelheid_knop_speelt_direct_op_1x_in_dezelfde_richting(
     balk._normaal.click()
     assert balk._snelheid_schuif.value() == -10 and balk._richting == -1 and balk.spelend
     balk.pauzeer()
+
+
+def test_voortgangsbalk_heeft_vaste_breedte_zodat_de_melding_vrij_blijft(qtbot: QtBot) -> None:
+    from cloaky.gui.taken import VOORTGANG_BREEDTE
+
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    balk = venster._taken._voortgang
+    # Niet meegroeien met de statusbalk: dan lag hij over de melding (Analyseren: frame ...) heen
+    assert balk.minimumWidth() == balk.maximumWidth() == VOORTGANG_BREEDTE

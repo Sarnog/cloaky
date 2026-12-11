@@ -11,6 +11,9 @@ from cloaky import teksten
 from cloaky.gui.werker import Werker
 from cloaky.kern.analyse import Voortgang
 
+# Breedte van de voortgangsbalk in de statusbalk
+VOORTGANG_BREEDTE = 220
+
 
 class Taken(QObject):
     # Een taak begint of is afgelopen (klaar, geannuleerd of mislukt)
@@ -33,7 +36,9 @@ class Taken(QObject):
         # Vaste widgets: gewone statusbalk-widgets verdwijnen zodra er een melding getoond wordt,
         # en dan zou de voortgang en de knop Annuleren tijdens een taak onzichtbaar zijn
         status = venster.statusBar()
-        status.addPermanentWidget(self._voortgang, stretch=1)
+        # Vaste breedte: de melding (Analyseren: frame ...) staat links en mag er niet achter vallen
+        self._voortgang.setFixedWidth(VOORTGANG_BREEDTE)
+        status.addPermanentWidget(self._voortgang)
         status.addPermanentWidget(self._annuleer)
         status.addPermanentWidget(self._meting)
         self._zet_zichtbaar()
