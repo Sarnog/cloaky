@@ -67,10 +67,17 @@ def test_achteruit_levert_alle_frames_omgekeerd(video: Path, monkeypatch: Monkey
         assert vooruit is not None and np.array_equal(achter, vooruit)
 
 
-def test_stap_slaat_frames_over_vooruit_en_achteruit(video: Path, monkeypatch: MonkeyPatch) -> None:
+def test_stap_slaat_frames_over_maar_houdt_begin_en_eind(
+    video: Path, monkeypatch: MonkeyPatch
+) -> None:
     monkeypatch.setattr(bron_module, "MIN_BROK", 1)
     monkeypatch.setattr(bron_module, "MAX_BROK", 3)
     with Videobron(video) as bron:
-        assert [n for n, _ in bron.frames(2, 5)] == list(range(2, AANTAL, 5))
-        assert [n for n, _ in bron.achteruit(AANTAL - 1, 4)] == list(range(AANTAL - 1, -1, -4))
-        assert [n for n, _ in bron.achteruit(13, 5)] == [13, 8, 3]
+        # 20 frames (0..19): met stap 5 vanaf 2 komen 2, 7, 12, 17 en daarna het laatste (19)
+        assert [n for n, _ in bron.frames(2, 5)] == [2, 7, 12, 17, 19]
+        # Op de stap valt het laatste frame er al in: niet dubbel
+        assert [n for n, _ in bron.frames(0, 19)] == [0, 19]
+        # Achteruit komt frame 0 altijd als laatste, ook als de stap er niet op uitkomt
+        assert [n for n, _ in bron.achteruit(AANTAL - 1, 4)] == [19, 15, 11, 7, 3, 0]
+        assert [n for n, _ in bron.achteruit(13, 5)] == [13, 8, 3, 0]
+        assert [n for n, _ in bron.achteruit(10, 5)] == [10, 5, 0]

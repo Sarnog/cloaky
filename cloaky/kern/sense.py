@@ -28,11 +28,10 @@ from statistics import median
 from typing import NamedTuple
 
 import av
-import numpy as np
 from av.video.codeccontext import VideoCodecContext
 
 from cloaky import teksten
-from cloaky.kern.bron import Beeld, Bron, Videobron
+from cloaky.kern.bron import Beeld, Bron, Videobron, naar_beeld
 
 KOP = struct.Struct("<4sId")
 SLEUTEL, GEWOON = 0x80007, 8
@@ -170,14 +169,21 @@ class SenseBron(Bron):
         fragment = bisect_right(self.begin, start) - 1
         lokaal = start - self.begin[fragment]
         eerste = max(i for i, o in enumerate(self._fragmenten[fragment][: lokaal + 1]) if o.sleutel)
+        overgeslagen: tuple[int, av.VideoFrame] | None = None
         for nr in range(fragment, len(self._fragmenten)):
             # Elk fragment krijgt een eigen decoder: het begint met een sleutelframe en de
             # framenummers van de H.264-stroom lopen tussen fragmenten niet door
             nummer = self.begin[nr] + (eerste if nr == fragment else 0)
             for frame in self._decodeer(nr, eerste if nr == fragment else 0):
                 if nummer >= start and (nummer - start) % stap == 0:
-                    yield nummer, np.asarray(frame.to_ndarray(format="bgr24"), np.uint8)
+                    overgeslagen = None
+                    yield nummer, naar_beeld(frame)
+                elif nummer >= start:
+                    overgeslagen = nummer, frame
                 nummer += 1
+        # Het laatste frame komt altijd mee, ook als het niet op de stap valt
+        if overgeslagen:
+            yield overgeslagen[0], naar_beeld(overgeslagen[1])
 
 
 def _decoder(threads: int = 0) -> VideoCodecContext:
