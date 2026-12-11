@@ -1,6 +1,8 @@
 """Rooktest: het hoofdvenster start met de juiste titel."""
 
 import shutil
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -246,3 +248,27 @@ def test_kader_trekken_kiest_personen_en_dubbelklik_wisselt_blur(
     # Een klik op leeg beeld heft de keuze op
     venster._kies_personen(150, 200, 150, 200, False)
     assert venster._zijpaneel.geselecteerd() == set()
+
+
+def test_taak_stoppen_toont_knop_en_ruimt_netjes_op(qtbot: QtBot) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster.show()
+    klaar: list[object] = []
+
+    def taak(voortgang: Callable[[int, int], bool]) -> object:
+        # Draait tot de gebruiker stopt; geeft dan None terug zoals de echte taken
+        stap = 0
+        while voortgang(stap, 1000):
+            stap += 1
+            time.sleep(0.005)
+        return None
+
+    venster._taak(taak, "{gedaan}", klaar.append)
+    # Ook als er een melding in de statusbalk staat blijven voortgang en knop zichtbaar
+    qtbot.waitUntil(lambda: venster._voortgang.maximum() == 1000)
+    assert venster._annuleer.isVisible() and venster._voortgang.isVisible()
+    venster._annuleer.click()
+    assert not venster._annuleer.isEnabled()
+    qtbot.waitUntil(lambda: venster._werker is None, timeout=5000)
+    assert klaar == [] and not venster._annuleer.isVisible()
