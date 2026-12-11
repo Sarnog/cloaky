@@ -227,6 +227,7 @@ class Zijpaneel(QWidget):
         self._sterkte.currentIndexChanged.connect(self.gewijzigd)
         self._achtergrond.toggled.connect(self.gewijzigd)
         self._voorvertoning.toggled.connect(self.gewijzigd)
+        self._soorten.gewijzigd.connect(self.gewijzigd)
         self._kaders.toggled.connect(self.gewijzigd)
         self._personen.itemDoubleClicked.connect(
             lambda item: self.spring_naar.emit(item.data(EERSTE_FRAME))

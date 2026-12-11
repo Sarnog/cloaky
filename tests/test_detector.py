@@ -228,3 +228,14 @@ def test_voertuigen_uit_modeluitvoer() -> None:
     )
     gevonden = _voertuigen(uit[None], schaal=1.0, dx=0, dy=0, b=640, h=640)
     assert [v.soort for v in gevonden] == [Soort.FIETS, Soort.MOTOR, Soort.AUTO]
+
+
+def test_ontdubbelen_laat_overlap_van_verschillende_soorten_staan() -> None:
+    from cloaky.kern.detector import _ontdubbel
+    from cloaky.kern.typen import Box, Persoon, Soort
+
+    punten = np.zeros((17, 3), np.float32)
+    auto = Persoon(Box(0, 0, 100, 50), punten, 0.9, soort=Soort.AUTO)
+    vracht = Persoon(Box(0, 0, 100, 50), punten, 0.8, soort=Soort.VRACHT)
+    dubbel = Persoon(Box(0, 0, 100, 50), punten, 0.7, soort=Soort.AUTO)
+    assert _ontdubbel([auto, vracht, dubbel]) == [auto, vracht]
