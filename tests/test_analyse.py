@@ -10,8 +10,10 @@ import numpy as np
 from cloaky.kern.analyse import _verleng, analyseer
 from cloaky.kern.bron import Beeld
 from cloaky.kern.detector import Detector
-from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon, Soort
 from tests.conftest import AANTAL
+
+PLAAT = Soort.KENTEKEN.value  # eerste kenteken-id
 
 
 class NepDetector:
@@ -61,20 +63,29 @@ def test_verleng_laat_bewegende_persoon_door_blijven_lopen() -> None:
 
 def test_kentekens_krijgen_eigen_ids_naast_personen(video: Path) -> None:
     class NepKenteken(NepDetector):
+        soorten = frozenset({Soort.KENTEKEN})
+
         def indienen(
             self, beeld: Beeld, gebieden: Sequence[Box] | None = None
         ) -> Future[list[Persoon]]:
             klaar: Future[list[Persoon]] = Future()
             klaar.set_result(
-                [Persoon(Box(80, 100, 110, 112), np.zeros((AANTAL_PUNTEN, 3), np.float32), 0.9)]
+                [
+                    Persoon(
+                        Box(80, 100, 110, 112),
+                        np.zeros((AANTAL_PUNTEN, 3), np.float32),
+                        0.9,
+                        soort=Soort.KENTEKEN,
+                    )
+                ]
             )
             return klaar
 
-    analyse = analyseer(video, DETECTOR, 2, lambda *_: True, cast(Detector, NepKenteken()))
+    analyse = analyseer(video, DETECTOR, 2, lambda *_: True, [cast(Detector, NepKenteken())])
     assert analyse is not None
-    # Eén persoon (id 1) en één kenteken (id PLAAT_BEGIN), in elk frame
-    assert set(analyse.bereiken()) == {1, PLAAT_BEGIN}
-    assert set(analyse.per_frame[0]) == {1, PLAAT_BEGIN}
+    # Eén persoon (id 1) en één kenteken (id PLAAT), in elk frame
+    assert set(analyse.bereiken()) == {1, PLAAT}
+    assert set(analyse.per_frame[0]) == {1, PLAAT}
 
 
 def test_stuk_analyseren_geeft_het_stuk_plus_tijdsmarge(video: Path) -> None:

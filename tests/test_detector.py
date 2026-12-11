@@ -10,9 +10,9 @@ from pytest import MonkeyPatch
 
 from cloaky.kern import detector
 from cloaky.kern.detector import (
-    MATEN_KENTEKEN,
+    MATEN_EXTRA,
     MAX_FIJN,
-    MAX_FIJN_KENTEKEN,
+    MAX_FIJN_EXTRA,
     MODEL_KENTEKEN,
     Detector,
     Gemengd,
@@ -157,7 +157,7 @@ def test_kentekens_uit_modeluitvoer() -> None:
 
 def test_kentekenmodel_heeft_eigen_tegels_en_vindt_een_kenteken() -> None:
     beeld = np.zeros((1080, 1920, 3), np.uint8)
-    tegels = list(_tegels(beeld, None, True, MATEN_KENTEKEN, MAX_FIJN_KENTEKEN))
+    tegels = list(_tegels(beeld, None, True, MATEN_EXTRA, MAX_FIJN_EXTRA))
     assert {t.shape[:2] for _, _, t in tegels[1:]} == {(640, 640)}
     assert detector.Detector(MODEL_KENTEKEN).detecteer(beeld) == []
 
@@ -209,3 +209,22 @@ def test_vast_apparaat_wordt_gebruikt_en_niet_onthouden(
     kies = Detector(apparaat_keuze="CPU")
     assert kies.apparaat.startswith("CPU")
     assert not (tmp_path / "Cloaky" / "opstelling.json").exists()
+
+
+def test_voertuigen_uit_modeluitvoer() -> None:
+    from cloaky.kern.detector import _voertuigen
+    from cloaky.kern.typen import Soort
+
+    # Per rij: x1 y1 x2 y2 zekerheid klasse (COCO: 1 fiets, 3 motor, 2 auto, 0 persoon)
+    uit = np.array(
+        [
+            [10, 10, 50, 90, 0.9, 1],
+            [100, 10, 150, 90, 0.8, 3],
+            [200, 10, 300, 90, 0.7, 2],
+            [0, 0, 20, 40, 0.9, 0],
+            [0, 0, 20, 40, 0.1, 1],
+        ],
+        np.float32,
+    )
+    gevonden = _voertuigen(uit[None], schaal=1.0, dx=0, dy=0, b=640, h=640)
+    assert [v.soort for v in gevonden] == [Soort.FIETS, Soort.MOTOR, Soort.AUTO]

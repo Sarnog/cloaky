@@ -6,7 +6,7 @@ from datetime import datetime
 from cloaky.kern.analyse import Analyse
 from cloaky.kern.blur import Blurkeuze, Modus
 from cloaky.kern.masker import Masker
-from cloaky.kern.typen import PLAAT_BEGIN, is_kenteken
+from cloaky.kern.typen import standaardnaam
 
 MODUS_TEKST = {Modus.PERSOON: "hele persoon", Modus.GEZICHT: "alleen gezicht", Modus.GEEN: "niet"}
 
@@ -36,12 +36,10 @@ def maak_rapport(
         f"achtergrond omgekeerd: {'ja' if keuze.achtergrond else 'nee'}",
         f"Analyse: {analyse.apparaat}",
         "",
-        "Personen en kentekens (van - tot, blur):",
+        "Personen, kentekens en voertuigen (van - tot, blur):",
     ]
     for i, (begin, einde) in sorted(analyse.bereiken().items()):
-        naam = namen.get(i) or (
-            f"Kenteken {i - PLAAT_BEGIN + 1}" if is_kenteken(i) else f"Persoon {i}"
-        )
+        naam = namen.get(i) or standaardnaam(i)
         modus = MODUS_TEKST[keuze.modus(i, begin)]
         wissels = sorted(keuze.wissels.get(i, ()))
         extra = f"; blur wisselt op {', '.join(_tijd(f, fps) for f in wissels)}" if wissels else ""

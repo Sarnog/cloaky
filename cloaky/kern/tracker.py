@@ -12,7 +12,7 @@ from math import hypot
 
 import numpy as np
 
-from cloaky.kern.typen import Box, PersonenPerFrame, Persoon, bereiken, is_kenteken
+from cloaky.kern.typen import Box, PersonenPerFrame, Persoon, bereiken, soort_van
 from cloaky.kern.uiterlijk import afstand
 
 # Vanaf deze zekerheid mag een detectie een nieuwe persoon starten
@@ -208,8 +208,8 @@ def _prijs(
     (a, laatst), (b, eerst) = einde, begin
     max_gat, herken_gat = gaten
     gat = eerst - laatst
-    # Een kenteken wordt nooit aan een persoon geplakt, of andersom
-    if a == b or not 0 < gat <= max(max_gat, herken_gat) or is_kenteken(a) != is_kenteken(b):
+    # Een kenteken wordt nooit aan een persoon geplakt, een fiets nooit aan een auto, enzovoort
+    if a == b or not 0 < gat <= max(max_gat, herken_gat) or soort_van(a) is not soort_van(b):
         return None
     kleur = _kleurverschil(uiterlijk, a, b)
     if gat > max_gat:
@@ -240,7 +240,10 @@ def _tussen(van: Persoon, naar: Persoon, t: float) -> Persoon:
     a, b = van.box, naar.box
     box = Box(*(x + t * (y - x) for x, y in zip(astuple(a), astuple(b), strict=True)))
     return Persoon(
-        box, van.punten + t * (naar.punten - van.punten), min(van.zekerheid, naar.zekerheid)
+        box,
+        van.punten + t * (naar.punten - van.punten),
+        min(van.zekerheid, naar.zekerheid),
+        van.soort,
     )
 
 

@@ -10,7 +10,9 @@ from cloaky.kern.analyse import Analyse
 from cloaky.kern.blur import Modus
 from cloaky.kern.masker import Masker, Vorm
 from cloaky.kern.project import Project, Werk, bewaar, laad
-from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon, Soort
+
+PLAAT = Soort.KENTEKEN.value  # eerste kenteken-id
 
 
 def test_project_komt_ongewijzigd_terug(tmp_path: Path) -> None:
@@ -78,6 +80,6 @@ def test_oud_project_krijgt_kenteken_ids_op_nieuwe_plek(
     bewaar(Project([werk]), pad)
     monkeypatch.undo()
     w = laad(pad).werken[0]
-    assert w.analyse is not None and set(w.analyse.per_frame[0]) == {2, PLAAT_BEGIN}
-    assert w.afwijkend == {PLAAT_BEGIN: Modus.GEZICHT, 2: Modus.GEEN}
-    assert w.namen == {PLAAT_BEGIN: "AB-12"}
+    assert w.analyse is not None and set(w.analyse.per_frame[0]) == {2, PLAAT}
+    assert w.afwijkend == {PLAAT: Modus.GEZICHT, 2: Modus.GEEN}
+    assert w.namen == {PLAAT: "AB-12"}

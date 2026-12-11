@@ -13,12 +13,12 @@ import numpy as np
 from cloaky.kern.analyse import Analyse
 from cloaky.kern.blur import Modus, Sterkte
 from cloaky.kern.masker import Masker, Vorm
-from cloaky.kern.typen import AANTAL_PUNTEN, PLAAT_BEGIN, Box, PersonenPerFrame, Persoon
+from cloaky.kern.typen import AANTAL_PUNTEN, Box, PersonenPerFrame, Persoon, Soort
 
 EXTENSIE = ".cloaky"
 # Versie van het bestandsformaat; een nieuwere versie wordt niet half gelezen
 VERSIE = 2
-# Tot en met versie 1 begonnen kenteken-ids bij 10.000 (nu PLAAT_BEGIN); bij het laden verschoven
+# Tot en met versie 1 begonnen kenteken-ids bij 10.000 (nu Soort.KENTEKEN); bij het laden verschoven
 OUD_PLAAT_BEGIN = 10_000
 
 
@@ -43,6 +43,7 @@ class Project:
     standaard: Modus = Modus.PERSOON
     achtergrond: bool = False
     sterkte: Sterkte = Sterkte.NORMAAL
+    soorten: frozenset[Soort] = frozenset({Soort.PERSOON, Soort.KENTEKEN})
 
 
 def bewaar(project: Project, pad: Path) -> None:
@@ -53,6 +54,7 @@ def bewaar(project: Project, pad: Path) -> None:
         "standaard": project.standaard.value,
         "achtergrond": project.achtergrond,
         "sterkte": project.sterkte.name,
+        "soorten": sorted(s.name for s in project.soorten),
         "werken": [_naar_json(w) for w in project.werken],
     }
     arrays: dict[str, np.ndarray] = {"meta": np.array(json.dumps(meta))}
@@ -93,12 +95,15 @@ def laad(pad: Path) -> Project:
         bool(meta["achtergrond"]),
         # Projecten uit versie 1.1 kennen de blurkracht nog niet
         Sterkte[meta.get("sterkte", "NORMAAL")],
+        # Oudere projecten kennen alleen personen en kentekens
+        frozenset(Soort[n] for n in meta.get("soorten", ("PERSOON", "KENTEKEN"))),
     )
 
 
 def _nieuw_id(oud: int) -> int:
     """Een kenteken-id uit een project van vóór 1.2.1 krijgt zijn huidige plek."""
-    return oud + PLAAT_BEGIN - OUD_PLAAT_BEGIN if OUD_PLAAT_BEGIN <= oud < PLAAT_BEGIN else oud
+    nieuw = Soort.KENTEKEN.value
+    return oud + nieuw - OUD_PLAAT_BEGIN if OUD_PLAAT_BEGIN <= oud < nieuw else oud
 
 
 def _verschuif_kentekens(werk: Werk) -> None:

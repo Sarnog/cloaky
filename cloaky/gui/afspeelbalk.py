@@ -3,9 +3,8 @@
 from collections.abc import Callable, Generator, Iterator
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QColor, QKeySequence, QPalette
 from PySide6.QtWidgets import (
-    QComboBox,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -16,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from cloaky import teksten
-from cloaky.gui.pictogrammen import Pictogram, pictogram
+from cloaky.gui.pictogrammen import GROEN, GROEN_ZACHT, ROOD, ROOD_ZACHT, Pictogram, pictogram
 from cloaky.gui.tijd import lees_tijd, tijd
 from cloaky.kern.bron import Beeld, Bron
 
@@ -26,18 +25,35 @@ ZOEK_VERTRAGING_MS = 40
 MIN_INTERVAL_MS = 33
 # Grootte van de pictogrammen op de afspeelknoppen (de knoppen zelf: thema.qss)
 PICTOGRAM_PX = 22
+# Snelheidsschuif: bereik in tienden (16x), en de breedte van schuif en tekst
+MAX_SNELHEID = 160
+SCHUIF_BREEDTE = 130
+TEKST_BREEDTE = 52
 
 
-def _knop(soort: Pictogram, tip: str, actie: Callable[[], None] | None) -> QPushButton:
+def _knop(
+    soort: Pictogram, tip: str, actie: Callable[[], None] | None, kleur: QColor | None = None
+) -> QPushButton:
     """Een afspeelknop met pictogram; alle knoppen hebben dezelfde maat (thema.qss)."""
     knop = QPushButton()
-    knop.setIcon(pictogram(soort))
+    knop.setIcon(pictogram(soort, kleur))
     knop.setIconSize(QSize(PICTOGRAM_PX, PICTOGRAM_PX))
     knop.setToolTip(tip)
     knop.setObjectName("transport")
     if actie:
         knop.clicked.connect(actie)
     return knop
+
+
+def _rgb(kleur: QColor) -> tuple[int, int, int]:
+    return kleur.red(), kleur.green(), kleur.blue()
+
+
+def _snelheidskleur(factor: float, achteruit: bool) -> QColor:
+    """Groen (vooruit) of rood (achteruit); hoe sneller, hoe voller de kleur."""
+    zacht, vol = (ROOD_ZACHT, ROOD) if achteruit else (GROEN_ZACHT, GROEN)
+    deel = min(max((factor - 1) / (MAX_SNELHEID / 10 - 1), 0.0), 1.0)
+    return QColor(*(round(z + (v - z) * deel) for z, v in zip(_rgb(zacht), _rgb(vol), strict=True)))
 
 
 class Afspeelbalk(QWidget):
@@ -56,16 +72,19 @@ class Afspeelbalk(QWidget):
         self._richting = 1
         # Op hoge snelheid slaat het afspelen frames over om de timer niet te overbelasten
         self._stap = 1
-        self._speel = _knop(Pictogram.SPEEL, teksten.TIP_SPEEL, None)
+        self._speel = _knop(Pictogram.SPEEL, teksten.TIP_SPEEL, None, GROEN)
         self._speel.setShortcut(QKeySequence(Qt.Key.Key_Space))
-        self._speel_terug = _knop(Pictogram.ACHTERUIT, teksten.TIP_SPEEL_TERUG, None)
+        self._speel_terug = _knop(Pictogram.ACHTERUIT, teksten.TIP_SPEEL_TERUG, None, ROOD)
         self._speel_terug.setShortcut(QKeySequence("Shift+Space"))
-        self._snelheid_keuze = QComboBox()
-        self._snelheid_keuze.setToolTip(teksten.TIP_SNELHEID)
-        for factor, naam in teksten.SNELHEDEN:
-            self._snelheid_keuze.addItem(naam, factor)
-        self._snelheid_keuze.setMinimumWidth(80)
-        self._snelheid_keuze.setCurrentIndex(self._snelheid_keuze.findData(1.0))
+        # Snelheidsschuif in tienden van de normale snelheid: 0 (midden) is 1x, links achteruit
+        # (rood), rechts vooruit (groen), -16x tot 16x
+        self._snelheid_schuif = QSlider(Qt.Orientation.Horizontal)
+        self._snelheid_schuif.setRange(-MAX_SNELHEID, MAX_SNELHEID)
+        self._snelheid_schuif.setToolTip(teksten.TIP_SNELHEID)
+        self._snelheid_schuif.setFixedWidth(SCHUIF_BREEDTE)
+        self._snelheid_tekst = QLabel()
+        self._snelheid_tekst.setObjectName("snelheid")
+        self._snelheid_tekst.setMinimumWidth(TEKST_BREEDTE)
         self._schuif = QSlider(Qt.Orientation.Horizontal)
         self._tijd = QLabel()
         self._timer = QTimer(self)
@@ -78,7 +97,8 @@ class Afspeelbalk(QWidget):
         self._speel.clicked.connect(lambda: self.wissel_afspelen(1))
         self._speel_terug.clicked.connect(lambda: self.wissel_afspelen(-1))
         self._schuif.valueChanged.connect(self._balk_verplaatst)
-        self._snelheid_keuze.currentIndexChanged.connect(self._pas_snelheid_toe)
+        self._snelheid_schuif.valueChanged.connect(self._snelheid_gewijzigd)
+        self._toon_snelheid()
         self._zoektimer.timeout.connect(lambda: self.zoek(self._schuif.value()))
 
     def _bouw_indeling(self) -> None:
@@ -103,7 +123,8 @@ class Afspeelbalk(QWidget):
             ),
         ):
             balk.addWidget(_knop(soort, tip, actie))
-        balk.addWidget(self._snelheid_keuze)
+        balk.addWidget(self._snelheid_schuif)
+        balk.addWidget(self._snelheid_tekst)
         balk.addWidget(self._schuif, stretch=1)
         balk.addWidget(self._tijd)
 
@@ -175,11 +196,15 @@ class Afspeelbalk(QWidget):
         if self.spelend and richting == self._richting:
             self.pauzeer()
             return
+        # Een knop zet de schuif aan zijn kant; de schuif bepaalt dan zelf de snelheid
+        self._zet_snelheid_richting(richting)
         self._pas_snelheid_toe()
         # Het getoonde frame is al geweest: de generator begint bij het eerstvolgende
         self._zet_stroom(self.nummer + richting * self._stap, richting, self._stap)
+        # Direct het eerste beeld tonen; wachten op de eerste timertik geeft merkbare vertraging
         self._timer.start()
         self._zet_speelknoppen(richting)
+        self._volgend()
 
     def pauzeer(self) -> None:
         self._timer.stop()
@@ -196,10 +221,6 @@ class Afspeelbalk(QWidget):
         if isinstance(self._stroom, Generator):
             self._stroom.close()
         self._richting = richting
-        # Achteruit staan de snelheden als negatief getal in de keuzelijst (-2x)
-        voorteken = "-" if richting < 0 else ""
-        for rij, (_, naam) in enumerate(teksten.SNELHEDEN):
-            self._snelheid_keuze.setItemText(rij, voorteken + naam)
         self._stroom = (
             self.bron.frames(nummer, stap) if richting > 0 else self.bron.achteruit(nummer, stap)
         )
@@ -230,15 +251,52 @@ class Afspeelbalk(QWidget):
         if ok:
             self.zoek(nummer - 1)
 
+    @property
+    def _factor(self) -> float:
+        """De gekozen snelheid zonder richting: de schuif in het midden is de normale snelheid."""
+        return abs(self._snelheid_schuif.value()) / 10 or 1.0
+
     def _wissel_snelheid(self, richting: int) -> None:
-        keuze = self._snelheid_keuze
-        keuze.setCurrentIndex(min(max(keuze.currentIndex() + richting, 0), keuze.count() - 1))
+        """Een hele stap sneller (1) of langzamer (-1), in de richting van de schuif."""
+        schuif = self._snelheid_schuif
+        achteruit = schuif.value() < 0
+        schuif.setValue(schuif.value() + (-richting if achteruit else richting) * 10)
+
+    def _zet_snelheid_richting(self, richting: int) -> None:
+        """Zet de schuif aan de kant van `richting` met dezelfde snelheid."""
+        schuif = self._snelheid_schuif
+        if (schuif.value() < 0) != (richting < 0):
+            schuif.blockSignals(True)
+            schuif.setValue(
+                round(self._factor * 10) * richting if richting < 0 else abs(schuif.value())
+            )
+            schuif.blockSignals(False)
+            self._toon_snelheid()
+
+    def _snelheid_gewijzigd(self) -> None:
+        """De schuif is verplaatst: toon de snelheid en pas het afspelen aan, ook van richting."""
+        self._toon_snelheid()
+        richting = -1 if self._snelheid_schuif.value() < 0 else 1
+        if self.spelend and richting != self._richting:
+            self.wissel_afspelen(richting)
+        else:
+            self._pas_snelheid_toe()
+
+    def _toon_snelheid(self) -> None:
+        """Toont de snelheid met teken (-2x achteruit) en kleurt hem groen of rood."""
+        waarde = self._snelheid_schuif.value()
+        tekst = f"{self._factor:g}x".replace(".", ",")
+        achteruit = waarde < 0
+        self._snelheid_tekst.setText(("-" if achteruit else "") + tekst)
+        palet = self._snelheid_tekst.palette()
+        palet.setColor(QPalette.ColorRole.WindowText, _snelheidskleur(self._factor, achteruit))
+        self._snelheid_tekst.setPalette(palet)
 
     def _pas_snelheid_toe(self) -> None:
         """Zet timer en frame-overslag voor de gekozen snelheid (ook tijdens het afspelen)."""
         if self.bron is None:
             return
-        gewenst = 1000 / (self.bron.fps * self._snelheid_keuze.currentData())
+        gewenst = 1000 / (self.bron.fps * self._factor)
         # Sneller dan ~30 beelden per seconde tekenen heeft geen zin: dan frames overslaan
         interval = max(gewenst, MIN_INTERVAL_MS)
         stap = max(round(interval / gewenst), 1)
@@ -281,5 +339,8 @@ class Afspeelbalk(QWidget):
             (self._speel_terug, Pictogram.ACHTERUIT, -1),
         ):
             spelend = richting == naar
-            knop.setIcon(pictogram(Pictogram.PAUZE if spelend else soort))
+            # Vooruit is groen, achteruit rood; ook als pauzeknop
+            knop.setIcon(
+                pictogram(Pictogram.PAUZE if spelend else soort, GROEN if naar > 0 else ROOD)
+            )
             knop.setProperty("pauze", spelend)

@@ -9,7 +9,7 @@ import numpy as np
 
 from cloaky.kern.bron import Beeld
 from cloaky.kern.masker import Masker, Punt, Vorm
-from cloaky.kern.typen import HOOFDPUNTEN, Box, Persoon, is_kenteken
+from cloaky.kern.typen import HOOFDPUNTEN, Box, Persoon, Soort, soort_van
 
 # Marge rondom het geblurde gebied, als fractie van de afmetingen
 MARGE = 0.15
@@ -41,8 +41,9 @@ class Modus(Enum):
 
 @dataclass(frozen=True)
 class Blurkeuze:
-    """Wat er geblurd wordt: een standaard voor iedereen, met uitzonderingen per persoon-id."""
+    """Wat er geblurd wordt: een standaard per soort, met uitzonderingen per id."""
 
+    # De standaard voor personen; de andere soorten hebben alleen blur of niet (zie `soorten`)
     standaard: Modus = Modus.PERSOON
     afwijkend: Mapping[int, Modus] = field(default_factory=dict)
     # Omkeren: het hele beeld wordt geblurd, behalve personen die niet volledig geblurd moeten zijn
@@ -54,15 +55,22 @@ class Blurkeuze:
     # Per persoon-id de frames waar de blur wisselt: aan, uit bij het eerste frame, weer aan bij het
     # tweede, enzovoort. Zo houdt een persoon een stuk zonder blur terwijl het spoor doorloopt.
     wissels: Mapping[int, frozenset[int]] = field(default_factory=dict)
+    # Per andere soort (kenteken, fiets, ...) of die geblurd wordt; ontbreekt een soort, dan wel
+    soorten: Mapping[Soort, bool] = field(default_factory=dict)
 
     def modus(self, persoon_id: int, frame: int) -> Modus:
         """De blurmodus van een persoon in dit frame (Geen als de blur daar is uitgezet)."""
         uit = sum(w <= frame for w in self.wissels.get(persoon_id, ())) % 2 == 1
         if uit:
             return Modus.GEEN
-        modus = self.afwijkend.get(persoon_id, self.standaard)
-        # Van een kenteken is geen gezicht te blurren: alleen blur of niet
-        return Modus.PERSOON if is_kenteken(persoon_id) and modus is Modus.GEZICHT else modus
+        soort = soort_van(persoon_id)
+        if soort is Soort.PERSOON:
+            return self.afwijkend.get(persoon_id, self.standaard)
+        # Van een kenteken of voertuig is geen gezicht te blurren: alleen blur of niet
+        modus = self.afwijkend.get(persoon_id)
+        if modus is None:
+            return Modus.PERSOON if self.soorten.get(soort, True) else Modus.GEEN
+        return Modus.PERSOON if modus is Modus.GEZICHT else modus
 
 
 def hoofdbox(persoon: Persoon) -> Box:

@@ -73,3 +73,15 @@ def test_rekenapparaat_keuze_vult_zich_en_meldt_de_keuze(qtbot: QtBot) -> None:
         keuze.setCurrentIndex(1)
         keuze.activated.emit(1)
     assert signaal.args == ["CPU"]
+
+
+def test_soorten_zijn_apart_in_te_stellen(qtbot: QtBot) -> None:
+    from cloaky.kern.typen import Soort
+
+    paneel = Zijpaneel()
+    qtbot.addWidget(paneel)
+    # Standaard: personen en kentekens; elke andere soort zet je zelf aan
+    assert paneel.soorten == {Soort.PERSOON, Soort.KENTEKEN}
+    paneel.zet_blur(Modus.PERSOON, False, paneel.keuze().sterkte, frozenset({Soort.FIETS}))
+    assert paneel.soorten == {Soort.PERSOON, Soort.FIETS}
+    assert paneel.keuze().soorten[Soort.FIETS] and not paneel.keuze().soorten[Soort.AUTO]

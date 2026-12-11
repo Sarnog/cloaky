@@ -1,7 +1,7 @@
 """Analyse van een hele video: personen detecteren en over frames volgen."""
 
 from collections import defaultdict, deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import Future
 from dataclasses import dataclass
 from math import ceil, hypot
@@ -14,14 +14,7 @@ from cloaky.kern.bron import Beeld
 from cloaky.kern.detector import Detector, Gemengd
 from cloaky.kern.sense import open_bron
 from cloaky.kern.tracker import SNELHEID_FRAMES, Tracker, interpoleer, snelheid, verbind
-from cloaky.kern.typen import (
-    PLAAT_BEGIN,
-    Box,
-    PersonenPerFrame,
-    Persoon,
-    bereiken,
-    is_kenteken,
-)
+from cloaky.kern.typen import Box, PersonenPerFrame, Persoon, Soort, bereiken, soort_van, volgnummer
 from cloaky.kern.uiterlijk import handtekening, verklein
 
 # Een persoon wordt zoveel seconden vóór en na zijn eerste en laatste detectie al geblurd,
@@ -32,7 +25,7 @@ MAX_GAT_S = 2.0
 # Zoveel plekken waar personen voor het eerst opdoken blijven bewaakt in rustige beelden
 INTREDES = 6
 # Vóór en na een spoor loopt de blur door met de snelheid van de persoon, maar niet verder dan dit
-# aantal afmetingen (lichaamshoogtes, of kentekenbreedtes)
+# aantal afmetingen (lichaamshoogtes, kentekenbreedtes, voertuigafmetingen)
 MAX_DOORLOOP = 1.5
 
 # Bij automatische keuze wordt er minstens om de zoveel frames gedetecteerd
@@ -43,10 +36,10 @@ OVERHEAD = 1.5
 GLADDING = 0.3
 # Om de zoveel seconden gaat het model over het hele beeld, ook waar niets beweegt
 RONDE_S = 3.0
-# Kentekens worden minder vaak gezocht dan personen (ze zijn klein en het model is een extra
-# last): om de zoveel seconden op beweging en bekende plekken, en over het hele beeld
-PLAAT_STAP_S = 1.0
-PLAAT_RONDE_S = 5.0
+# Kentekens en voertuigen worden minder vaak gezocht dan personen (het zijn extra modellen):
+# om de zoveel seconden op beweging en bekende plekken, en over het hele beeld
+EXTRA_STAP_S = 1.0
+EXTRA_RONDE_S = 5.0
 # Iemand die tot zoveel seconden later met bijna dezelfde kleding terugkomt krijgt hetzelfde id
 HERKEN_S = 30.0
 # Marge rondom een bekende persoon waarin het model blijft kijken, als fractie van zijn afmetingen
@@ -82,7 +75,8 @@ class _Wacht:
 
     nummer: int
     personen: Future[list[Persoon]] | None
-    kentekens: Future[list[Persoon]] | None
+    # Per extra detector (kentekens, voertuigen) zijn detecties, in de volgorde van de zoekers
+    extra: list[Future[list[Persoon]] | None]
     # Verkleind beeld voor de kleding, alleen bij een detectie van personen
     klein: np.ndarray | None
 
@@ -107,9 +101,46 @@ class _Ritme:
         return True
 
 
-def _gebieden(bewegend: list[Box], tracker: Tracker, nummer: int) -> list[Box]:
-    """Beweging en bekende personen (die kunnen stilstaan) vormen de te bekijken gebieden."""
-    return bewegend + [p.box.vergroot(MARGE) for p in tracker.voorspel(nummer).values()]
+def _gebieden(bewegend: list[Box], trackers: Iterable[Tracker], nummer: int) -> list[Box]:
+    """Beweging en bekende objecten (die kunnen stilstaan) vormen de te bekijken gebieden."""
+    bekend = (p for tracker in trackers for p in tracker.voorspel(nummer).values())
+    return bewegend + [p.box.vergroot(MARGE) for p in bekend]
+
+
+class _Zoeker:
+    """Een extra detector (kentekens of voertuigen) met eigen ritme en een tracker per soort."""
+
+    def __init__(self, detector: Detector, soorten: frozenset[Soort], fps: float) -> None:
+        self.detector = detector
+        self._trackers = {soort: Tracker() for soort in detector.soorten & soorten}
+        self._ritme = _Ritme()
+        self._stap, self._ronde = round(EXTRA_STAP_S * fps), round(EXTRA_RONDE_S * fps)
+
+    def zoek(self, nummer: int, beeld: Beeld, bewegend: list[Box]) -> Future[list[Persoon]] | None:
+        """Zet een detectie klaar als het weer tijd is (anders None)."""
+        if not self._ritme.aan_de_beurt(nummer, self._stap):
+            return None
+        alles = self._ritme.heel_beeld(nummer, self._ronde)
+        gebieden = _gebieden(bewegend, self._trackers.values(), nummer)
+        return self.detector.indienen(beeld, None if alles else gebieden)
+
+    def verwerk(
+        self, nummer: int, gevonden: list[Persoon] | None
+    ) -> tuple[dict[int, Persoon], set[int]]:
+        """De objecten van dit frame op hun id, en welke daarvan echt gedetecteerd zijn."""
+        objecten: dict[int, Persoon] = {}
+        gemeten: set[int] = set()
+        for soort, tracker in self._trackers.items():
+            if gevonden is None:
+                bij = tracker.voorspel(nummer)
+            else:
+                bij = tracker.bijwerken(nummer, [d for d in gevonden if d.soort is soort])
+                gemeten |= {soort.id_van(i) for i in tracker.gemeten}
+            objecten |= {soort.id_van(i): p for i, p in bij.items()}
+        return objecten, gemeten
+
+    def bevestigd(self) -> set[int]:
+        return {soort.id_van(i) for soort, t in self._trackers.items() for i in t.bevestigd()}
 
 
 class _Pijplijn:
@@ -118,20 +149,19 @@ class _Pijplijn:
     def __init__(
         self,
         detector: Detector | Gemengd,
-        kentekens: Detector | None,
+        zoekers: list[_Zoeker],
         interval: int | None,
         voortgang: Voortgang,
         bereik: tuple[int, int],
         fps: float,
     ) -> None:
-        self._detector, self._kentekens = detector, kentekens
+        self._detector, self._zoekers = detector, zoekers
         self._interval, self._voortgang = interval, voortgang
         self._begin, self._einde, self._fps = bereik[0], bereik[1], fps
         self._ronde = round(RONDE_S * fps)
-        self._plaat_stap, self._plaat_ronde = round(PLAAT_STAP_S * fps), round(PLAAT_RONDE_S * fps)
-        self._tracker, self._plaat_tracker = Tracker(), Tracker()
+        self._tracker = Tracker()
         self._beweging = Beweging()
-        self._ritme, self._plaat_ritme = _Ritme(), _Ritme()
+        self._ritme = _Ritme()
         self._per_frame: PersonenPerFrame = {}
         # Frames met een echte detectie per persoon, en waar personen voor het eerst opdoken
         self._gemeten: dict[int, set[int]] = defaultdict(set)
@@ -146,8 +176,8 @@ class _Pijplijn:
         # Elk frame, ook zonder detectie: het achtergrondmodel leert van alles mee
         bewegend = self._beweging.gebieden(beeld)
         detectie, klein = self._detecteer_personen(nummer, beeld, bewegend)
-        plaat = self._detecteer_kentekens(nummer, beeld, bewegend)
-        self._wachtend.append(_Wacht(nummer, detectie, plaat, klein))
+        extra = [zoeker.zoek(nummer, beeld, bewegend) for zoeker in self._zoekers]
+        self._wachtend.append(_Wacht(nummer, detectie, extra, klein))
         # Niet meer dan twee beelden per verzoek vooruit, anders loopt het geheugen vol
         while sum(w.personen is not None for w in self._wachtend) > 2 * self._detector.parallel:
             if not self._rond_af():
@@ -165,9 +195,7 @@ class _Pijplijn:
         """Koppelt de sporen en laat elke persoon iets langer doorlopen."""
         uiterlijk = {i: som / n for i, (som, n) in self._kleuren.items()}
         # Ruis (eenmalige twijfelgevallen) verdwijnt: alleen bevestigde personen blijven over
-        bevestigd = self._tracker.bevestigd() | {
-            PLAAT_BEGIN + i - 1 for i in self._plaat_tracker.bevestigd()
-        }
+        bevestigd = self._tracker.bevestigd().union(*(z.bevestigd() for z in self._zoekers))
         per_frame = {
             f: {i: p for i, p in ps.items() if i in bevestigd} for f, ps in self._per_frame.items()
         }
@@ -192,22 +220,13 @@ class _Pijplijn:
         if not self._ritme.aan_de_beurt(nummer, stap):
             return None, None
         alles = self._ritme.heel_beeld(nummer, self._ronde)
-        gebieden = _gebieden(bewegend, self._tracker, nummer)
+        gebieden = _gebieden(bewegend, [self._tracker], nummer)
         # Is het rustig, dan kijkt het model naar de plekken waar eerder mensen opdoken
         gebieden += list(self._intredes) if not bewegend else []
         detectie = self._detector.indienen(beeld, None if alles else gebieden)
         self._tegels += GLADDING * (self._detector.laatste_tegels - self._tegels)
         klein, self._schaal = verklein(beeld)
         return detectie, klein
-
-    def _detecteer_kentekens(
-        self, nummer: int, beeld: Beeld, bewegend: list[Box]
-    ) -> Future[list[Persoon]] | None:
-        if not self._kentekens or not self._plaat_ritme.aan_de_beurt(nummer, self._plaat_stap):
-            return None
-        alles = self._plaat_ritme.heel_beeld(nummer, self._plaat_ronde)
-        gebieden = _gebieden(bewegend, self._plaat_tracker, nummer)
-        return self._kentekens.indienen(beeld, None if alles else gebieden)
 
     def _rond_af(self) -> bool:
         """Verwerkt het oudste frame; False als de gebruiker annuleert."""
@@ -225,17 +244,11 @@ class _Pijplijn:
                     _onthoud_kleuren(
                         self._kleuren, i, personen[nummer][i], wacht.klein, self._schaal
                     )
-        if self._kentekens:
-            gevonden = (
-                self._plaat_tracker.voorspel(nummer)
-                if wacht.kentekens is None
-                else self._plaat_tracker.bijwerken(nummer, wacht.kentekens.result())
-            )
-            for i, kenteken in gevonden.items():
-                personen[nummer][PLAAT_BEGIN + i - 1] = kenteken
-            if wacht.kentekens is not None:
-                for i in self._plaat_tracker.gemeten:
-                    self._gemeten[PLAAT_BEGIN + i - 1].add(nummer)
+        for zoeker, toezegging in zip(self._zoekers, wacht.extra, strict=True):
+            objecten, gemeten = zoeker.verwerk(nummer, toezegging.result() if toezegging else None)
+            personen[nummer] |= objecten
+            for i in gemeten:
+                self._gemeten[i].add(nummer)
         return self._voortgang(nummer - self._begin + 1, self._einde - self._begin + 1)
 
 
@@ -244,7 +257,8 @@ def analyseer(
     detector: Detector | Gemengd,
     interval: int | None,
     voortgang: Voortgang,
-    kentekens: Detector | None = None,
+    extra: Sequence[Detector] = (),
+    soorten: frozenset[Soort] = frozenset(Soort),
     bereik: tuple[int, int] | None = None,
 ) -> Analyse | None:
     """Detecteert om de `interval` frames en volgt daartussen; None bij annuleren.
@@ -253,14 +267,16 @@ def analyseer(
     tegelijk verwerkt, decodeert een andere thread alvast verder. Op de fijne schalen kijkt het
     model alleen waar iets beweegt of waar al een persoon is; af en toe gaat het over het hele
     beeld, voor iemand die stilstaat. Zonder interval kiest de analyse zelf het kleinste interval
-    waarbij de detectie het tempo van de video bijhoudt. Met een `kentekens`-detector worden
-    kentekens op dezelfde manier gezocht en gevolgd, maar minder vaak; ze krijgen ids vanaf
-    PLAAT_BEGIN. Met `bereik` (eerste en laatste frame) wordt alleen dat stuk geanalyseerd.
+    waarbij de detectie het tempo van de video bijhoudt. Met `extra` detectors (kentekens,
+    voertuigen) worden die op dezelfde manier gezocht en gevolgd, maar minder vaak; van wat ze
+    vinden telt alleen wat in `soorten` zit, en elke soort heeft zijn eigen id-reeks (zie Soort).
+    Met `bereik` (eerste en laatste frame) wordt alleen dat stuk geanalyseerd.
     """
     with open_bron(pad) as bron:
         begin = bereik[0] if bereik else 0
         einde = min(bereik[1], bron.aantal - 1) if bereik else bron.aantal - 1
-        pijplijn = _Pijplijn(detector, kentekens, interval, voortgang, (begin, einde), bron.fps)
+        zoekers = [_Zoeker(d, soorten, bron.fps) for d in extra if d.soorten & soorten]
+        pijplijn = _Pijplijn(detector, zoekers, interval, voortgang, (begin, einde), bron.fps)
         with bron.vooruit(begin) as frames:
             for nummer, beeld in frames:
                 if nummer > einde:
@@ -276,16 +292,18 @@ def voeg_samen(oud: Analyse | None, nieuw: Analyse, bereik: tuple[int, int]) -> 
     """Zet de analyse van een stuk (`bereik`, eerste en laatste frame) in de eerdere analyse.
 
     De frames van dat stuk worden vervangen; de nieuwe ids schuiven op, zodat ze niet botsen met
-    die van personen en kentekens buiten het stuk.
+    die van objecten buiten het stuk.
     """
     if oud is None:
         return nieuw
-    ids = {i for personen in oud.per_frame.values() for i in personen}
-    personen_op = max((i for i in ids if not is_kenteken(i)), default=0)
-    kentekens_op = max((i - PLAAT_BEGIN + 1 for i in ids if is_kenteken(i)), default=0)
+    # Per soort het hoogste volgnummer dat al in gebruik is
+    in_gebruik: dict[Soort, int] = defaultdict(int)
+    for personen in oud.per_frame.values():
+        for i in personen:
+            in_gebruik[soort_van(i)] = max(in_gebruik[soort_van(i)], volgnummer(i))
 
     def verschoven(i: int) -> int:
-        return i + (kentekens_op if is_kenteken(i) else personen_op)
+        return i + in_gebruik[soort_van(i)]
 
     samen: PersonenPerFrame = {
         f: p for f, p in oud.per_frame.items() if not bereik[0] <= f <= bereik[1]

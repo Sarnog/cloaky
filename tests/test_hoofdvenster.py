@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtWidgets import QComboBox, QFileDialog, QPushButton, QSlider
+from PySide6.QtWidgets import QComboBox, QFileDialog, QPushButton
 from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
@@ -31,7 +31,7 @@ def test_video_openen_vult_afspeelbalk(qtbot: QtBot, video: Path, monkeypatch: M
     venster = Hoofdvenster()
     qtbot.addWidget(venster)
     venster._open()
-    schuif = venster.findChild(QSlider)
+    schuif = venster._balk._schuif
     assert schuif is not None
     assert schuif.maximum() == AANTAL - 1
     assert venster.windowTitle().startswith(video.name)
@@ -45,7 +45,7 @@ def test_balk_slepen_pauzeert_afspelen(qtbot: QtBot, video: Path, monkeypatch: M
     venster._balk.wissel_afspelen()
     assert venster._balk._timer.isActive()
     # Terugslepen naar het begin mag niet automatisch verder afspelen
-    schuif = venster.findChild(QSlider)
+    schuif = venster._balk._schuif
     assert schuif is not None
     schuif.setValue(0)
     schuif.setValue(5)
@@ -116,7 +116,7 @@ def test_frame_voor_frame_zoeken_en_snelheid(
     assert venster._balk.nummer == venster._balk.laatste_frame
     assert "frame" in venster._balk._tijd.text()
     # Acht keer zo snel: de timer blijft op ~30 Hz en er worden frames overgeslagen
-    venster._balk._snelheid_keuze.setCurrentIndex(venster._balk._snelheid_keuze.findData(8.0))
+    venster._balk._snelheid_schuif.setValue(80)
     venster._balk.wissel_afspelen()
     assert venster._balk._stap > 1 or venster._balk._timer.interval() >= 33
     venster._balk.pauzeer()
@@ -282,20 +282,27 @@ def test_snelheid_achteruit_negatief_en_16x_slaat_frames_over(
     venster = Hoofdvenster()
     qtbot.addWidget(venster)
     venster._open()
-    keuze = venster._balk._snelheid_keuze
-    assert keuze.itemText(keuze.findData(2.0)) == "2x"
-    keuze.setCurrentIndex(keuze.findData(16.0))
-    venster._balk.zoek(AANTAL - 1)
-    venster._balk.wissel_afspelen(-1)
-    # Achteruit staan alle snelheden negatief, tot -16x
-    assert [keuze.itemText(i) for i in range(keuze.count())][-2:] == ["-8x", "-16x"]
+    balk = venster._balk
+    schuif, tekst = balk._snelheid_schuif, balk._snelheid_tekst
+    # Het midden is de normale snelheid; rechts vooruit, tot 16x in stappen van 0,1
+    assert schuif.value() == 0 and tekst.text() == "1x"
+    schuif.setValue(25)
+    assert tekst.text() == "2,5x"
+    schuif.setValue(160)
+    balk.zoek(AANTAL - 1)
+    balk.wissel_afspelen(-1)
+    # Achteruit gaat de schuif naar links en de tekst is negatief, tot -16x
+    assert schuif.value() == -160 and tekst.text() == "-16x"
     assert venster._balk._stap > 1
     qtbot.waitUntil(lambda: not venster._balk._timer.isActive(), timeout=5000)
     # Het eerste frame wordt altijd bereikt, ook als de stap er niet op uitkomt
     assert venster._balk.nummer == 0
-    venster._balk.wissel_afspelen(1)
-    assert keuze.itemText(keuze.findData(1.0)) == "1x"
-    venster._balk.pauzeer()
+    balk.wissel_afspelen(1)
+    assert tekst.text() == "16x"
+    # De schuif over het midden naar links draait de richting om tijdens het afspelen
+    schuif.setValue(-35)
+    assert balk._richting == -1 and tekst.text() == "-3,5x"
+    balk.pauzeer()
 
 
 def test_afspeelknoppen_zijn_even_groot(qtbot: QtBot) -> None:
