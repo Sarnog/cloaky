@@ -3,13 +3,17 @@
 import shutil
 from pathlib import Path
 
+import numpy as np
 from PySide6.QtWidgets import QComboBox, QFileDialog, QSlider
 from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
 from cloaky import teksten
 from cloaky.gui.hoofdvenster import Hoofdvenster, _lees_tijd
+from cloaky.kern.analyse import Analyse
+from cloaky.kern.blur import Modus
 from cloaky.kern.masker import Vorm
+from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 from tests.conftest import AANTAL
 
 
@@ -191,3 +195,54 @@ def test_klaar_export_schrijft_rapport_naast_de_uitvoer(qtbot: QtBot, video: Pat
     doel = video.with_name("uit.mp4")
     venster._klaar_export(str(doel), "libx264", "rapporttekst")
     assert doel.with_suffix(".txt").read_text(encoding="utf-8") == "rapporttekst"
+
+
+def test_achteruit_afspelen_loopt_terug_en_stopt_bij_begin(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    venster._zoek(8)
+    venster._wissel_afspelen(-1)
+    assert venster._timer.isActive() and venster._speel_terug.text() == teksten.PAUZE
+    qtbot.waitUntil(lambda: not venster._timer.isActive(), timeout=5000)
+    # Het begin is bereikt; daarna kan het weer vooruit
+    assert venster._nummer == 0
+    venster._wissel_afspelen(1)
+    qtbot.waitUntil(lambda: venster._nummer >= 2, timeout=5000)
+    venster._pauzeer()
+
+
+def test_kader_trekken_kiest_personen_en_dubbelklik_wisselt_blur(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    punten = np.zeros((AANTAL_PUNTEN, 3), np.float32)
+    analyse = Analyse(
+        {
+            0: {
+                1: Persoon(Box(10, 10, 60, 100), punten, 0.9),
+                2: Persoon(Box(200, 10, 250, 100), punten, 0.9),
+            }
+        },
+        "CPU",
+    )
+    venster._analyse_klaar(analyse)
+    venster._zoek(0)
+    # Een klik in persoon 1; een kader over beide met Ctrl voegt persoon 2 toe
+    venster._kies_personen(30, 50, 30, 50, False)
+    assert venster._zijpaneel.geselecteerd() == {1}
+    venster._kies_personen(0, 0, 320, 240, True)
+    assert venster._zijpaneel.geselecteerd() == {2}
+    venster._kies_personen(0, 0, 320, 240, False)
+    assert venster._zijpaneel.geselecteerd() == {1, 2}
+    venster._weergave.dubbelgeklikt.emit()
+    assert venster._zijpaneel.afwijkend() == {1: Modus.PERSOON, 2: Modus.PERSOON}
+    # Een klik op leeg beeld heft de keuze op
+    venster._kies_personen(150, 200, 150, 200, False)
+    assert venster._zijpaneel.geselecteerd() == set()

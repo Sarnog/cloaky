@@ -5,6 +5,7 @@ from functools import partial
 from PySide6.QtCore import Qt, Signal, SignalInstance
 from PySide6.QtGui import QFocusEvent
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
     QHBoxLayout,
@@ -75,6 +76,8 @@ class Zijpaneel(QWidget):
     exporteer_gevraagd = Signal()
     # Selectie, blurmodus of voorvertoning is gewijzigd: het beeld moet opnieuw getekend worden
     gewijzigd = Signal()
+    # De keuze van personen (voor de markering in het beeld) is veranderd
+    selectie_gewijzigd = Signal()
     spring_naar = Signal(int)
     # Index van de gekozen camera (alleen bij een Sense-export met meer camera's)
     camera_gekozen = Signal(int)
@@ -144,6 +147,8 @@ class Zijpaneel(QWidget):
         # Per persoon-id het naamveld
         self._namen: dict[int, _Naamveld] = {}
         self._personen.setToolTip(teksten.TIP_PERSONEN)
+        # Meerdere personen tegelijk kiezen (Ctrl/Shift), net als in het beeld
+        self._personen.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         standaard_knop = QPushButton(teksten.KNOP_STANDAARD)
         wissel_knop = QPushButton(teksten.KNOP_WISSEL)
         wissel_knop.setToolTip(teksten.TIP_WISSEL)
@@ -225,6 +230,7 @@ class Zijpaneel(QWidget):
         )
         standaard_knop.clicked.connect(self._alles_standaard)
         wissel_knop.clicked.connect(self._wissel_gekozen)
+        self._personen.itemSelectionChanged.connect(self.selectie_gewijzigd)
         self._maskers.currentRowChanged.connect(self.masker_gekozen)
         self._masker_blurren.toggled.connect(self.masker_blurren)
         self.zet_cameras([])
@@ -386,10 +392,33 @@ class Zijpaneel(QWidget):
         self._namen.clear()
         self.vul_maskers([], None)
 
-    def wissel(self, persoon_id: int) -> None:
-        """Gaat naar de volgende blurmodus van een persoon (bv. na een klik in het beeld)."""
-        if keuze := self._keuzes.get(persoon_id):
-            keuze.setCurrentIndex((keuze.currentIndex() + 1) % keuze.count())
+    def geselecteerd(self) -> set[int]:
+        """De ids van de personen die gekozen zijn (in de lijst of in het beeld)."""
+        return {item.data(PERSOON_ID) for item in self._personen.selectedItems()}
+
+    def selecteer(self, ids: set[int], *, wissel: bool = False) -> None:
+        """Kiest precies deze personen; met `wissel` komen ze erbij of gaan ze eruit."""
+        eerste = None
+        for rij in range(self._personen.count()):
+            item = self._personen.item(rij)
+            geraakt = item.data(PERSOON_ID) in ids
+            item.setSelected(item.isSelected() != geraakt if wissel else geraakt)
+            if geraakt and eerste is None:
+                eerste = item
+        if eerste:
+            self._personen.scrollToItem(eerste)
+
+    def wissel_selectie(self) -> None:
+        """Zet alle gekozen personen op de volgende blurmodus (die van de eerste telt)."""
+        keuzes = [self._keuzes[i] for i in sorted(self.geselecteerd())]
+        if keuzes:
+            volgende = (keuzes[0].currentIndex() + 1) % keuzes[0].count()
+            for keuze in keuzes:
+                keuze.blockSignals(True)
+                keuze.setCurrentIndex(volgende)
+                keuze.blockSignals(False)
+            # Eén melding aan het eind in plaats van één per persoon
+            self.gewijzigd.emit()
 
     def zet_status(self, *, video_open: bool, bezig: bool, analyse_klaar: bool) -> None:
         self._camera.setEnabled(not bezig)

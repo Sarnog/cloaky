@@ -13,8 +13,9 @@ def test_standaard_en_afwijkende_modus_per_persoon(qtbot: QtBot) -> None:
     # Zonder keuzes volgt iedereen de standaard (hele personen)
     assert paneel.keuze().standaard is Modus.PERSOON and paneel.keuze().afwijkend == {}
     # Een klik wisselt door: Standaard > Hele personen > Alleen gezichten > Niet blurren
+    paneel.selecteer({2})
     for _ in range(3):
-        paneel.wissel(2)
+        paneel.wissel_selectie()
     keuze = paneel.keuze()
     assert keuze.afwijkend == {2: Modus.GEEN}
     assert keuze.modus(1, 0) is Modus.PERSOON and keuze.modus(2, 0) is Modus.GEEN
@@ -41,3 +42,19 @@ def test_namen_worden_bewaard_en_standaardnaam_blijft_anders(qtbot: QtBot) -> No
     assert paneel.naam_van(1) == "Persoon 1" and paneel.naam_van(2) == "Buurman"
     paneel._namen[1].setText("  Jan ")
     assert paneel.namen() == {1: "Jan", 2: "Buurman"}
+
+
+def test_selectie_kiest_wisselt_en_wist_meerdere_personen(qtbot: QtBot) -> None:
+    paneel = Zijpaneel()
+    qtbot.addWidget(paneel)
+    paneel.vul({1: (0, 50), 2: (10, 80), 3: (20, 90)}, fps=25)
+    paneel.selecteer({1, 3})
+    assert paneel.geselecteerd() == {1, 3}
+    # Met `wissel` komt 2 erbij en gaat 1 eruit
+    paneel.selecteer({1, 2}, wissel=True)
+    assert paneel.geselecteerd() == {2, 3}
+    # De blurmodus van de hele keuze wisselt in één keer
+    paneel.wissel_selectie()
+    assert paneel.afwijkend() == {2: Modus.PERSOON, 3: Modus.PERSOON}
+    paneel.selecteer(set())
+    assert paneel.geselecteerd() == set()
