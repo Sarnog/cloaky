@@ -241,3 +241,9 @@ def test_ontdubbelen_laat_overlap_van_verschillende_soorten_staan() -> None:
     vracht = Persoon(Box(0, 0, 100, 50), punten, 0.8, soort=Soort.VRACHT)
     dubbel = Persoon(Box(0, 0, 100, 50), punten, 0.7, soort=Soort.AUTO)
     assert _ontdubbel([auto, vracht, dubbel]) == [auto, vracht]
+
+
+def test_cpu_rekent_altijd_in_f32() -> None:
+    # Standaard kiest OpenVINO op processors met bf16 of AMX zelf bf16: daar crashte de CI op
+    core = detector._nieuwe_core()
+    assert str(core.get_property("CPU", "INFERENCE_PRECISION_HINT")) == "<Type: 'float32'>"
