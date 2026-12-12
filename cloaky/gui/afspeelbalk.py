@@ -5,6 +5,7 @@ from collections.abc import Callable, Generator, Iterator
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence, QPalette
 from PySide6.QtWidgets import (
+    QGridLayout,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -85,7 +86,10 @@ class Afspeelbalk(QWidget):
         self._snelheid_schuif.setFixedWidth(SCHUIF_BREEDTE)
         self._normaal = QPushButton(teksten.KNOP_NORMAAL)
         self._normaal.setToolTip(teksten.TIP_NORMAAL)
-        self._normaal.setFixedWidth(NORMAAL_BREEDTE)
+        self._normaal_terug = QPushButton(teksten.KNOP_NORMAAL_TERUG)
+        self._normaal_terug.setToolTip(teksten.TIP_NORMAAL_TERUG)
+        for knop in (self._normaal, self._normaal_terug):
+            knop.setFixedWidth(NORMAAL_BREEDTE)
         self._snelheid_tekst = QLabel()
         self._snelheid_tekst.setObjectName("snelheid")
         self._snelheid_tekst.setMinimumWidth(TEKST_BREEDTE)
@@ -102,7 +106,8 @@ class Afspeelbalk(QWidget):
         self._speel_terug.clicked.connect(lambda: self.wissel_afspelen(-1))
         self._schuif.valueChanged.connect(self._balk_verplaatst)
         self._snelheid_schuif.valueChanged.connect(self._snelheid_gewijzigd)
-        self._normaal.clicked.connect(self._normale_snelheid)
+        self._normaal.clicked.connect(lambda: self._normale_snelheid(1))
+        self._normaal_terug.clicked.connect(lambda: self._normale_snelheid(-1))
         self._toon_snelheid()
         self._zoektimer.timeout.connect(lambda: self.zoek(self._schuif.value()))
 
@@ -128,9 +133,15 @@ class Afspeelbalk(QWidget):
             ),
         ):
             balk.addWidget(_knop(soort, tip, actie))
-        balk.addWidget(self._snelheid_schuif)
-        balk.addWidget(self._snelheid_tekst)
-        balk.addWidget(self._normaal)
+        # Schuif met de snelheid ernaast, daaronder -1x en 1x voor direct normaal tempo
+        snelheid = QGridLayout()
+        snelheid.setContentsMargins(0, 0, 0, 0)
+        snelheid.setSpacing(2)
+        snelheid.addWidget(self._snelheid_schuif, 0, 0, 1, 2)
+        snelheid.addWidget(self._snelheid_tekst, 0, 2)
+        snelheid.addWidget(self._normaal_terug, 1, 0)
+        snelheid.addWidget(self._normaal, 1, 1)
+        balk.addLayout(snelheid)
         balk.addWidget(self._schuif, stretch=1)
         balk.addWidget(self._tijd)
 
@@ -283,12 +294,12 @@ class Afspeelbalk(QWidget):
             schuif.blockSignals(False)
             self._toon_snelheid()
 
-    def _normale_snelheid(self) -> None:
-        """Terug naar 1x in de huidige richting, en vanaf nu op die snelheid afspelen."""
-        achteruit = self._snelheid_schuif.value() < 0
-        self._snelheid_schuif.setValue(-10 if achteruit else 0)
+    def _normale_snelheid(self, richting: int) -> None:
+        """Normaal tempo (1x of -1x) in de gekozen richting, ongeacht de huidige richting."""
+        self._snelheid_schuif.setValue(-10 if richting < 0 else 0)
+        # Speelt het al, dan wisselt de schuif zelf van richting; anders start het nu
         if not self.spelend:
-            self.wissel_afspelen(-1 if achteruit else 1)
+            self.wissel_afspelen(richting)
 
     def _snelheid_gewijzigd(self) -> None:
         """De schuif is verplaatst: toon de snelheid en pas het afspelen aan, ook van richting."""

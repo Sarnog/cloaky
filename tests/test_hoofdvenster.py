@@ -314,7 +314,7 @@ def test_afspeelknoppen_zijn_even_groot(qtbot: QtBot) -> None:
     assert len({(k.width(), k.height()) for k in knoppen}) == 1
 
 
-def test_normale_snelheid_knop_speelt_direct_op_1x_in_dezelfde_richting(
+def test_normale_snelheidsknoppen_spelen_direct_in_hun_eigen_richting(
     qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
 ) -> None:
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
@@ -322,15 +322,20 @@ def test_normale_snelheid_knop_speelt_direct_op_1x_in_dezelfde_richting(
     qtbot.addWidget(venster)
     venster._open()
     balk = venster._balk
-    balk._snelheid_schuif.setValue(80)
+    # 1x speelt vooruit, ook als het snel achteruit speelde
+    balk.zoek(AANTAL // 2)
+    balk.wissel_afspelen(-1)
+    balk._snelheid_schuif.setValue(-80)
+    assert balk.spelend and balk._richting == -1
     balk._normaal.click()
     assert balk._snelheid_schuif.value() == 0 and balk.spelend and balk._richting == 1
-    # Achteruit blijft achteruit, op -1x
+    # -1x speelt achteruit, ook als het vooruit speelde
+    balk._normaal_terug.click()
+    assert balk._snelheid_schuif.value() == -10 and balk.spelend and balk._richting == -1
+    # Gepauzeerd start de knop direct
     balk.pauzeer()
-    balk.zoek(AANTAL - 1)
-    balk._snelheid_schuif.setValue(-80)
     balk._normaal.click()
-    assert balk._snelheid_schuif.value() == -10 and balk._richting == -1 and balk.spelend
+    assert balk.spelend and balk._richting == 1
     balk.pauzeer()
 
 
@@ -342,3 +347,14 @@ def test_voortgangsbalk_heeft_vaste_breedte_zodat_de_melding_vrij_blijft(qtbot: 
     balk = venster._taken._voortgang
     # Niet meegroeien met de statusbalk: dan lag hij over de melding (Analyseren: frame ...) heen
     assert balk.minimumWidth() == balk.maximumWidth() == VOORTGANG_BREEDTE
+
+
+def test_voortgangsbalk_toont_na_het_laden_een_percentage(qtbot: QtBot) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    taken = venster._taken
+    taken._voortgang.setRange(0, 0)
+    taken._voortgang.setFormat(teksten.MODEL_LADEN)
+    taken._meld("Analyseren: {gedaan} van {totaal}", 5, 100)
+    # Eerste voortgang betekent: model klaar, dus niet meer "Model laden…"
+    assert taken._voortgang.format() == "%p%" and taken._voortgang.value() == 5
