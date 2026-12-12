@@ -72,6 +72,11 @@ MAX_FIJN = 3
 _BESTAND_SLOT = threading.Lock()
 
 
+# Rekenprecisie van de CPU; staat ook in de sleutel van onthouden metingen, zodat een meting van
+# vóór een wijziging hiervan niet meer meetelt
+CPU_REKENEN = "f32"
+
+
 def _nieuwe_core() -> ov.Core:
     """Een OpenVINO-core met de vaste instellingen van Cloaky."""
     core = ov.Core()
@@ -82,7 +87,7 @@ def _nieuwe_core() -> ov.Core:
     # bf16-rekenwerk: minder nauwkeurig voor de lichaamspunten, en op een virtuele machine waar
     # die instructies niet echt werken (de CI-runner) stopte het programma met "illegal
     # instruction". Op een gewone pc (zoals een i5) was f32 al de keuze; de iGPU houdt f16.
-    core.set_property("CPU", {"INFERENCE_PRECISION_HINT": "f32"})
+    core.set_property("CPU", {"INFERENCE_PRECISION_HINT": CPU_REKENEN})
     return core
 
 
@@ -444,7 +449,7 @@ def _beste_opstelling(
     # Naast (niet in) de modelcache van OpenVINO, die geen vreemde bestanden verwacht
     bestand = _cachemap().parent / "opstelling.json"
     # Een nieuwe OpenVINO-versie kan de snelheid veranderen: dan opnieuw meten
-    sleutel = f"{naam}|{ov.get_version()}|" + "|".join(
+    sleutel = f"{naam}|{ov.get_version()}|{CPU_REKENEN}|" + "|".join(
         f"{a}:{core.get_property(a, 'FULL_DEVICE_NAME')}" for a in core.available_devices
     )
     bekend: dict[str, list[object]] = {}
