@@ -34,10 +34,10 @@ Kies bij *Sense-export openen* de **hele exportmap** (de map met `Program` en `D
 
 Bij *Exporteren* worden alle geanalyseerde camera's in één keer geblurd; de uitvoer is weer een complete Sense-export (nieuwe map `…_geblurd`, met de meegeleverde SensePlayer), met dezelfde tijdstempels. Camera's zonder analyse of maskers worden ongewijzigd meegekopieerd (Cloaky vraagt dat eerst). Pauzes in de opname (tijdsprongen) blijven in de uitvoer bestaan, maar tellen in het voorbeeld niet mee.
 
-## Geplande functies
+## Vereisten en bronnen
 
-- Bronnen: MP4, MKV, AVI, MOV en Sense-exports (TKH), tot 8K.
-- Draait op een Intel Core i5 (12e generatie) met geïntegreerde GPU via OpenVINO.
+- Windows 11, een gewone pc zonder internet. Getest op een Intel Core i5 van de 8e generatie met 8 GB geheugen; een nieuwere Intel-CPU of een snellere iGPU/Arc gaat sneller (zie *Help > Over Cloaky* voor de gevonden apparaten). Een losse videokaart is niet nodig.
+- Bronnen: MP4, M4V, MKV, AVI, MOV en Sense-exports (TKH/VDG, H.264). Tot 8K is bedoeld; H.265 in een Sense-export en HEVC-export boven 4K zijn nog niet met echte opnames getest.
 
 ## Ontwikkelen
 
