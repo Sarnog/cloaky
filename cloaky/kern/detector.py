@@ -72,12 +72,23 @@ MAX_FIJN = 3
 _BESTAND_SLOT = threading.Lock()
 
 
+def _nieuwe_core() -> ov.Core:
+    """Een OpenVINO-core met de vaste instellingen van Cloaky."""
+    core = ov.Core()
+    # Gecompileerde modellen (vooral voor de iGPU, dat is traag) blijven bewaard: de tweede
+    # keer starten gaat veel sneller. Het bevat alleen model-code, nooit beeld.
+    core.set_property({"CACHE_DIR": str(_cachemap())})
+    # De CPU rekent altijd in f32. Op processors met bfloat16 of AMX kiest OpenVINO anders zelf
+    # bf16-rekenwerk: minder nauwkeurig voor de lichaamspunten, en op een virtuele machine waar
+    # die instructies niet echt werken (de CI-runner) stopte het programma met "illegal
+    # instruction". Op een gewone pc (zoals een i5) was f32 al de keuze; de iGPU houdt f16.
+    core.set_property("CPU", {"INFERENCE_PRECISION_HINT": "f32"})
+    return core
+
+
 class Detector:
     def __init__(self, model: str = MODEL_SNEL, apparaat_keuze: str | None = AUTOMATISCH) -> None:
-        core = ov.Core()
-        # Gecompileerde modellen (vooral voor de iGPU, dat is traag) blijven bewaard: de tweede
-        # keer starten gaat veel sneller. Het bevat alleen model-code, nooit beeld.
-        core.set_property({"CACHE_DIR": str(_cachemap())})
+        core = _nieuwe_core()
         self._profiel = PROFIELEN[model]
         # Wat dit model kan vinden, voor de analyse
         self.soorten = self._profiel.soorten
