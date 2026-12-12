@@ -314,7 +314,7 @@ def test_afspeelknoppen_zijn_even_groot(qtbot: QtBot) -> None:
     assert len({(k.width(), k.height()) for k in knoppen}) == 1
 
 
-def test_normale_snelheid_knop_speelt_direct_op_1x_in_dezelfde_richting(
+def test_normale_snelheidsknoppen_spelen_direct_in_hun_eigen_richting(
     qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
 ) -> None:
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
@@ -322,15 +322,20 @@ def test_normale_snelheid_knop_speelt_direct_op_1x_in_dezelfde_richting(
     qtbot.addWidget(venster)
     venster._open()
     balk = venster._balk
-    balk._snelheid_schuif.setValue(80)
+    # 1x speelt vooruit, ook als het snel achteruit speelde
+    balk.zoek(AANTAL // 2)
+    balk.wissel_afspelen(-1)
+    balk._snelheid_schuif.setValue(-80)
+    assert balk.spelend and balk._richting == -1
     balk._normaal.click()
     assert balk._snelheid_schuif.value() == 0 and balk.spelend and balk._richting == 1
-    # Achteruit blijft achteruit, op -1x
+    # -1x speelt achteruit, ook als het vooruit speelde
+    balk._normaal_terug.click()
+    assert balk._snelheid_schuif.value() == -10 and balk.spelend and balk._richting == -1
+    # Gepauzeerd start de knop direct
     balk.pauzeer()
-    balk.zoek(AANTAL - 1)
-    balk._snelheid_schuif.setValue(-80)
     balk._normaal.click()
-    assert balk._snelheid_schuif.value() == -10 and balk._richting == -1 and balk.spelend
+    assert balk.spelend and balk._richting == 1
     balk.pauzeer()
 
 

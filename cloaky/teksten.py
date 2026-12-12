@@ -117,7 +117,9 @@ TIP_SNELHEID = (
     "naar links achteruit (rood), tot 16x in stappen van 0,1. [ langzamer, ] sneller"
 )
 KNOP_NORMAAL = "1x"
-TIP_NORMAAL = "Direct terug naar de normale snelheid en afspelen"
+TIP_NORMAAL = "Direct vooruit afspelen op normale snelheid (1x)"
+KNOP_NORMAAL_TERUG = "-1x"
+TIP_NORMAAL_TERUG = "Direct achteruit afspelen op normale snelheid (-1x)"
 MENU_AFSPELEN = "&Afspelen"
 MENU_SPRING_TIJD = "Ga naar tijd…"
 MENU_SPRING_FRAME = "Ga naar frame…"
