@@ -2,7 +2,7 @@
 
 Cloaky is een Windows 11-app die gezichten of complete personen in opgenomen camerabeelden onherkenbaar maakt. Je kiest wie geblurd wordt; Cloaky volgt die personen over alle frames en exporteert een nieuwe video. Het origineel blijft onaangeroerd.
 
-> **Status:** in ontwikkeling: video openen, personen automatisch vinden en volgen, kiezen wie geblurd wordt, voorvertoning en export naar een geblurde MP4. Het geluid wordt (nog) niet meegenomen in de export.
+> **Status:** werkend en in ontwikkeling. Cloaky opent video's en Sense-exports, vindt en volgt personen, kentekens en voertuigen, laat je kiezen wat geblurd wordt (ook met handmatige maskers), toont een tijdlijn en exporteert een geblurde video (met geluid) of een complete geblurde Sense-export. Nog niet met echte opnames getest: H.265 in Sense-exports, HEVC-export boven 4K en geluid in Sense-exports.
 
 ## Installeren
 
@@ -13,7 +13,7 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 ## Privacy (AVG)
 
 - **Volledig offline.** Geen netwerkverkeer, geen telemetrie, geen updates of modeldownloads tijdens gebruik.
-- **Geen beeld de deur uit.** Alles draait op de eigen pc; modellen gaan met de installer mee.
+- **Geen beeld de deur uit.** Alles draait op de eigen pc; modellen gaan met de installer mee. Cloaky bewaart alleen modelcache, de gekozen rekenopstelling en meetgegevens in `%LOCALAPPDATA%\Cloaky`, nooit beeld.
 - **Geen camerabeelden in deze repo.** `.gitignore` en een pre-commit-controle weren video's, Sense-exports en projectdata.
 
 ## Gebruik
@@ -23,10 +23,10 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 3. Kies onder *Blurren* wat er standaard met iedereen gebeurt (hele personen, alleen gezichten of niet blurren). Per persoon kun je daarvan afwijken in de lijst, of in het beeld: klik een persoon of trek een kader om meerdere personen te kiezen (Ctrl of Shift voegt toe), en dubbelklik of druk op B om hun blurmodus te wisselen. Met *Omkeren* wordt ook de achtergrond geblurd: zet dan de personen die zichtbaar moeten blijven op *Niet blurren*.
 4. Mist het model iets (bv. iemand ver weg)? Teken een **masker**: *Nieuw masker* (ellips, rechthoek of veelhoek) en sleep of klik in het beeld. Ga naar een ander frame en kies *Sleutelframe hier* om de vorm opnieuw te tekenen: ertussen schuift het masker mee. *Begint hier* en *Eindigt hier* begrenzen het masker. Scrollen zoomt in het beeld, de rechter muisknop verschuift het (menu *Beeld*: Ctrl+= , Ctrl+- en Ctrl+0).
 Wil je een automatisch gevonden persoon in een stuk van de video juist niet blurren? Kies hem in de lijst en klik op een frame *Blur hier aan/uit*; op een later frame weer om de blur te hervatten.
-5. Onder het beeld zit de afspeelbalk: begin/einde, 10 seconden en 1 frame terug of vooruit (ook met pijltoetsen, Shift+pijl, Home en End), een snelheidsschuif (midden is normaal, rechts sneller vooruit in groen, links achteruit in rood, tot 16x in stappen van 0,1; toetsen [ en ]), achteruit afspelen met knop ◀ of Shift+spatie, herhalen en *Afspelen > Ga naar tijd/frame* (Ctrl+G). Onder de afspeelbalk staat de **tijdlijn** zodra er een analyse is: een baan per persoon, kenteken of voertuig met de stukken waarin die in beeld is (kleur per soort). De streep loopt mee met het afspelen; klik of sleep in de balken om naar dat moment te springen (dat kiest ook die baan), klik op een naam om te kiezen. Het gekozen masker verplaats je door het in het beeld te slepen (dat maakt een sleutelframe op dat frame). Het geluid van een video gaat ongewijzigd mee in de export. *Volg automatisch* laat een masker vanaf het huidige frame meebewegen met wat eronder zit (handig voor iets wat de analyse mist). *Bestand > Project opslaan* (Ctrl+S) bewaart analyse, namen, keuzes en maskers van alle camera's in een `.cloaky`-bestand; *Project openen* haalt ze terug (de video's moeten op dezelfde plek staan).
-5. *Bewerken > Ongedaan maken* (Ctrl+Z) en *Opnieuw* (Ctrl+Y) gelden voor maskers, namen en blurkeuzes. Ctrl+Pijl links/rechts springt naar de vorige of volgende gebeurtenis (iemand komt in beeld of gaat weg, een masker begint of eindigt). *Vanaf hier / Tot hier* onder *Video analyseren* beperkt de analyse tot een stuk; *Blurkracht* kiest fijn, normaal, sterk of zwart afdekken. Cloaky herkent iemand die tot 30 seconden later met bijna dezelfde kleding terugkomt en geeft hem hetzelfde id (alleen het id wordt gedeeld, er wordt tussendoor niets geblurd). Voor het exporteren waarschuwt Cloaky voor heel korte of onzekere sporen, en naast elke export komt een rapport (`.txt`). *Bestand > Batch* verwerkt meerdere video's achter elkaar.
-5. Onder *Ook zoeken en blurren* kies je per soort of die gezocht en geblurd wordt: kentekens (standaard aan), fietsen, brommers en motoren, auto's, vrachtwagens en bussen. Elke soort staat in de lijst met eigen nummering (*Fiets 1*, *Auto 2*, *Kenteken 3*); je kunt ze een naam geven of uitzetten zoals een persoon. Een soort die je pas na de analyse aanvinkt wordt gevonden bij een nieuwe analyse; uitvinken werkt direct. Een fietser blijft een persoon: de fiets en de berijder blur je apart.
-6. *Geblurde video exporteren*. Het origineel blijft onaangeroerd.
+5. Onder het beeld zit de afspeelbalk: begin/einde, 10 seconden en 1 frame terug of vooruit (ook met pijltoetsen, Shift+pijl, Home en End), een snelheidsschuif (midden is normaal, rechts sneller vooruit in groen, links achteruit in rood, tot 16x in stappen van 0,1; toetsen [ en ]), achteruit afspelen met knop ◀ of Shift+spatie, herhalen en *Afspelen > Ga naar tijd/frame* (Ctrl+G). Onder de afspeelbalk staat de **tijdlijn** zodra er een analyse is: een baan per persoon, kenteken of voertuig met de stukken waarin die in beeld is (kleur per soort). De streep loopt mee met het afspelen; klik of sleep in de balken om naar dat moment te springen (dat kiest ook die baan), klik op een naam om te kiezen. Ctrl+D heft een keuze van personen op. Het gekozen masker verplaats je door het in het beeld te slepen (dat maakt een sleutelframe op dat frame). Het geluid van een video gaat ongewijzigd mee in de export. *Volg automatisch* laat een masker vanaf het huidige frame meebewegen met wat eronder zit (handig voor iets wat de analyse mist). *Bestand > Project opslaan* (Ctrl+S) bewaart analyse, namen, keuzes en maskers van alle camera's in een `.cloaky`-bestand; *Project openen* haalt ze terug (de video's moeten op dezelfde plek staan).
+6. *Bewerken > Ongedaan maken* (Ctrl+Z) en *Opnieuw* (Ctrl+Y) gelden voor maskers, namen en blurkeuzes. Ctrl+Pijl links/rechts springt naar de vorige of volgende gebeurtenis (iemand komt in beeld of gaat weg, een masker begint of eindigt). *Vanaf hier / Tot hier* onder *Video analyseren* beperkt de analyse tot een stuk; *Blurkracht* kiest fijn, normaal, sterk of zwart afdekken. Cloaky herkent iemand die tot 30 seconden later met bijna dezelfde kleding terugkomt en geeft hem hetzelfde id (alleen het id wordt gedeeld, er wordt tussendoor niets geblurd). Voor het exporteren waarschuwt Cloaky voor heel korte of onzekere sporen, en naast elke export komt een rapport (`.txt`). *Bestand > Batch* verwerkt meerdere video's achter elkaar.
+7. Onder *Ook zoeken en blurren* kies je per soort of die gezocht en geblurd wordt: kentekens (standaard aan), fietsen, brommers en motoren, auto's, vrachtwagens en bussen. Elke soort staat in de lijst met eigen nummering (*Fiets 1*, *Auto 2*, *Kenteken 3*); je kunt ze een naam geven of uitzetten zoals een persoon. Een soort die je pas na de analyse aanvinkt wordt gevonden bij een nieuwe analyse; uitvinken werkt direct. Een fietser blijft een persoon: de fiets en de berijder blur je apart.
+8. *Geblurde video exporteren*. Het origineel blijft onaangeroerd. Cloaky gebruikt hardware-encoding als die er is (Intel QSV, Nvidia NVENC of AMD AMF) en anders libx264. Een lopende analyse of export stop je met *Annuleren* of Esc.
 
 ### Sense-exports (TKH/VDG)
 
@@ -56,7 +56,7 @@ Installer lokaal bouwen (vereist [Inno Setup](https://jrsoftware.org/isinfo.php)
 ```powershell
 pip install ".[bouw]"
 pyinstaller --noconfirm packaging/cloaky.spec
-iscc /DVersie=0.2.0 packaging\cloaky.iss   # resultaat: dist\Cloaky-0.2.0-setup.exe
+iscc /DVersie=1.0.0 packaging\cloaky.iss   # resultaat: dist\Cloaky-1.0.0-setup.exe (versie naar keuze)
 ```
 
 Bij elke commit en in CI draaien dezelfde controles: `ruff` (lint en opmaak), `mypy` (types), `vulture` (dode code) en `pytest`.
@@ -70,11 +70,12 @@ cloaky/
   teksten.py # alle Nederlandse UI-teksten op één plek
 tests/       # pytest, spiegelt de pakketstructuur
 packaging/   # PyInstaller-spec en Inno Setup-script voor de Windows-installer
+gereedschap/ # hulpscripts voor ontwikkelaars (modellen exporteren)
 ```
 
 ## Modellen
 
-Cloaky gebruikt [Ultralytics YOLO26](https://docs.ultralytics.com/models/yolo26/)-pose voor personen en hoofdposities, geëxporteerd naar OpenVINO, het MIT-gelicentieerde [open-image-models](https://github.com/ankandrew/open-image-models) (YOLOv9-t) voor kentekens, het COCO-model YOLO26n voor fietsen, motoren, auto's en vrachtwagens, plus een re-identificatiemodel uit de OpenVINO Open Model Zoo. Het kentekenmodel (`cloaky/modellen/kentekens-yolo9-t-640.*`) is het MIT-model naar OpenVINO omgezet. Modelbestanden van de personen staan niet in de repo; ze worden apart geëxporteerd en met de installer meegeleverd.
+Cloaky gebruikt [Ultralytics YOLO26](https://docs.ultralytics.com/models/yolo26/)-pose voor personen en hoofdposities, geëxporteerd naar OpenVINO, het MIT-gelicentieerde [open-image-models](https://github.com/ankandrew/open-image-models) (YOLOv9-t) voor kentekens, het COCO-model YOLO26n voor fietsen, motoren, auto's en vrachtwagens, naast een eenvoudige kleurvergelijking (zonder model) om iemand die terugkomt te herkennen. De modellen staan als OpenVINO-bestanden in `cloaky/modellen` en gaan met de installer mee. `gereedschap/exporteer_model.py` maakt de YOLO-modellen opnieuw uit de Ultralytics-gewichten (alleen voor ontwikkelaars); het kentekenmodel is het MIT-model naar OpenVINO omgezet. De CPU rekent altijd in f32, de iGPU in f16.
 
 ## Releases
 
