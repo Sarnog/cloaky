@@ -247,3 +247,15 @@ def test_cpu_rekent_altijd_in_f32() -> None:
     # Standaard kiest OpenVINO op processors met bf16 of AMX zelf bf16: daar crashte de CI op
     core = detector._nieuwe_core()
     assert str(core.get_property("CPU", "INFERENCE_PRECISION_HINT")) == "<Type: 'float32'>"
+
+
+def test_onthouden_meting_hoort_bij_de_cpu_precisie(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    import json
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    Detector()
+    (sleutel,) = json.loads((tmp_path / "Cloaky" / "opstelling.json").read_text())
+    # Een meting uit de tijd van bf16 (zonder precisie in de sleutel) telt dus niet meer mee
+    assert f"|{detector.CPU_REKENEN}|" in sleutel
