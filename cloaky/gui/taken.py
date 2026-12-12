@@ -13,6 +13,8 @@ from cloaky.kern.analyse import Voortgang
 
 # Breedte van de voortgangsbalk in de statusbalk
 VOORTGANG_BREEDTE = 220
+# Tekst op de balk zodra er voortgang is (tot dan staat er "Model laden…")
+VOORTGANG_FORMAAT = "%p%"
 
 
 class Taken(QObject):
@@ -89,6 +91,7 @@ class Taken(QObject):
         if self._voortgang.maximum() == 0:
             # Eerste melding: het model is geladen. De snelheid telt vanaf nu, niet de laadtijd.
             self._start = perf_counter()
+            self._voortgang.setFormat(VOORTGANG_FORMAAT)
         elapsed = perf_counter() - self._start
         self.snelheid = gedaan / elapsed if elapsed > 0 else 0.0
         self._voortgang.setRange(0, totaal)

@@ -347,3 +347,14 @@ def test_voortgangsbalk_heeft_vaste_breedte_zodat_de_melding_vrij_blijft(qtbot: 
     balk = venster._taken._voortgang
     # Niet meegroeien met de statusbalk: dan lag hij over de melding (Analyseren: frame ...) heen
     assert balk.minimumWidth() == balk.maximumWidth() == VOORTGANG_BREEDTE
+
+
+def test_voortgangsbalk_toont_na_het_laden_een_percentage(qtbot: QtBot) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    taken = venster._taken
+    taken._voortgang.setRange(0, 0)
+    taken._voortgang.setFormat(teksten.MODEL_LADEN)
+    taken._meld("Analyseren: {gedaan} van {totaal}", 5, 100)
+    # Eerste voortgang betekent: model klaar, dus niet meer "Model laden…"
+    assert taken._voortgang.format() == "%p%" and taken._voortgang.value() == 5

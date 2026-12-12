@@ -262,6 +262,6 @@ def _sense_encoder(bron: SenseBron) -> VideoCodecContext:
     context.pix_fmt = "yuv420p"
     context.framerate = Fraction(bron.fps).limit_denominator(1000)
     context.time_base = 1 / context.framerate
-    context.options = SENSE_OPTIES
+    context.options = dict(SENSE_OPTIES)
     context.open()
     return context
