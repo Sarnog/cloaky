@@ -15,6 +15,7 @@ from cloaky.kern.detector import (
     MAX_FIJN_EXTRA,
     MODEL_KENTEKEN,
     Detector,
+    Gebruik,
     Gemengd,
     Kwaliteit,
     _afgesneden,
@@ -22,6 +23,8 @@ from cloaky.kern.detector import (
     _ontdubbel,
     _posities,
     _tegels,
+    beschrijf,
+    samenvoegen,
 )
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
@@ -88,7 +91,7 @@ class _Stub:
 
     def __init__(self, duur: float, personen: list[Persoon]) -> None:
         self.tegelduur, self.parallel, self.apparaat = duur, 2, "stub"
-        self.gebruik = {"CPU: stub": duur}
+        self.gebruik: Gebruik = [({"CPU": "stub"}, duur)]
         self.laatste_tegels = 1
         self.personen = personen
         self.aanroepen: list[tuple[Any, bool]] = []
@@ -126,10 +129,19 @@ def test_gemengd_noemt_hetzelfde_apparaat_een_keer() -> None:
         "CPU: stub, 20 ms per tegel"
     )
     # Verschillende apparaten blijven elk apart staan
-    groot.gebruik = {"GPU: stub": 0.03}
+    groot.gebruik = [({"GPU": "stub"}, 0.03)]
     assert Gemengd(cast(Detector, snel), cast(Detector, groot)).apparaat == (
         "CPU: stub, 10 ms per tegel + GPU: stub, 30 ms per tegel"
     )
+
+
+def test_overlappende_opstellingen_noemen_elk_apparaat_een_keer() -> None:
+    gpu = [({"GPU": "iGPU"}, 0.03)]
+    beide = [({"GPU": "iGPU", "CPU": "i5"}, 0.01)]
+    # GPU en GPU + CPU delen de GPU: één vermelding met beide apparaten
+    assert beschrijf(samenvoegen(gpu, beide)) == "GPU + CPU: iGPU + i5, 20 ms per tegel"
+    # Losse apparaten blijven apart
+    assert len(samenvoegen(gpu, [({"CPU": "i5"}, 0.05)])) == 2
 
 
 def test_veel_kleine_gebieden_gaan_voor_een_groot_gebied() -> None:

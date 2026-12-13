@@ -112,9 +112,10 @@ class Detector:
         self.laatste_tegels = 0
         # Zoveel tegels worden tegelijk verwerkt; de aanroeper houdt daar rekening mee
         self.parallel = len(self._wachtrij)
-        namen = " + ".join(core.get_property(a, "FULL_DEVICE_NAME") for a in apparaten)
         # Welke apparaten rekenen en hoe snel; de tekst voor de gebruiker wordt hieruit samengesteld
-        self.gebruik = {f"{' + '.join(apparaten)}: {namen}": duur}
+        self.gebruik: Gebruik = [
+            ({a: core.get_property(a, "FULL_DEVICE_NAME") for a in apparaten}, duur)
+        ]
         self.apparaat = beschrijf(self.gebruik)
 
     def detecteer(self, beeld: Beeld) -> list[Persoon]:
@@ -180,9 +181,33 @@ def _klaar(
     ontvang(index, np.asarray(verzoek.get_output_tensor(0).data).copy())
 
 
-def beschrijf(gebruik: dict[str, float]) -> str:
-    """Eén regel per gebruikt apparaat: naam en seconden per tegel als "naam, 30 ms per tegel"."""
-    return " + ".join(f"{naam}, {duur * 1000:.0f} ms per tegel" for naam, duur in gebruik.items())
+# Per opstelling: de apparaten (id naar volledige naam) en de seconden per tegel van het geheel
+Gebruik = list[tuple[dict[str, str], float]]
+
+
+def samenvoegen(*gebruiken: Gebruik) -> Gebruik:
+    """Opstellingen die een apparaat delen worden één: elk fysiek apparaat komt maar één keer
+    voor, met de gemiddelde duur van de opstellingen waar het in zit."""
+    groepen: list[tuple[dict[str, str], list[float]]] = []
+    for apparaten, duur in (rij for gebruik in gebruiken for rij in gebruik):
+        gedeeld = [g for g in groepen if g[0].keys() & apparaten.keys()]
+        for g in gedeeld:
+            groepen.remove(g)
+        groepen.append(
+            (
+                {**{a: n for g in gedeeld for a, n in g[0].items()}, **apparaten},
+                [d for g in gedeeld for d in g[1]] + [duur],
+            )
+        )
+    return [(apparaten, mean(duren)) for apparaten, duren in groepen]
+
+
+def beschrijf(gebruik: Gebruik) -> str:
+    """Eén vermelding per apparaat (of groep die samen rekent): "GPU: naam, 30 ms per tegel"."""
+    return " + ".join(
+        f"{' + '.join(apparaten)}: {' + '.join(apparaten.values())}, {duur * 1000:.0f} ms per tegel"
+        for apparaten, duur in gebruik
+    )
 
 
 Opstelling = tuple[tuple[str, ...], str, dict[str, str]]
@@ -206,10 +231,7 @@ class Gemengd:
         self.tegelduur = snel.tegelduur
         self.parallel = snel.parallel
         # Hetzelfde apparaat onder beide modellen wordt één vermelding, met de gemiddelde duur
-        self.gebruik = {
-            naam: mean(d[naam] for d in (snel.gebruik, nauwkeurig.gebruik) if naam in d)
-            for naam in snel.gebruik | nauwkeurig.gebruik
-        }
+        self.gebruik = samenvoegen(snel.gebruik, nauwkeurig.gebruik)
         self.apparaat = beschrijf(self.gebruik)
 
     @property
