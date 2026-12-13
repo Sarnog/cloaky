@@ -88,6 +88,7 @@ class _Stub:
 
     def __init__(self, duur: float, personen: list[Persoon]) -> None:
         self.tegelduur, self.parallel, self.apparaat = duur, 2, "stub"
+        self.gebruik = {"CPU: stub": duur}
         self.laatste_tegels = 1
         self.personen = personen
         self.aanroepen: list[tuple[Any, bool]] = []
@@ -116,6 +117,19 @@ def test_gemengd_snel_overal_nauwkeurig_op_gebieden() -> None:
     # Volledige ronde: alleen het snelle model
     gemengd.indienen(beeld)
     assert snel.aanroepen[-1] == (None, True) and len(groot.aanroepen) == 1
+
+
+def test_gemengd_noemt_hetzelfde_apparaat_een_keer() -> None:
+    snel, groot = _Stub(0.01, []), _Stub(0.03, [])
+    # Twee modellen op één apparaat: één vermelding met de gemiddelde duur
+    assert Gemengd(cast(Detector, snel), cast(Detector, groot)).apparaat == (
+        "CPU: stub, 20 ms per tegel"
+    )
+    # Verschillende apparaten blijven elk apart staan
+    groot.gebruik = {"GPU: stub": 0.03}
+    assert Gemengd(cast(Detector, snel), cast(Detector, groot)).apparaat == (
+        "CPU: stub, 10 ms per tegel + GPU: stub, 30 ms per tegel"
+    )
 
 
 def test_veel_kleine_gebieden_gaan_voor_een_groot_gebied() -> None:

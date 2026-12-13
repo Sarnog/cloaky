@@ -12,6 +12,7 @@ from functools import cache
 from importlib.resources import files
 from math import ceil
 from pathlib import Path
+from statistics import mean
 from time import perf_counter
 
 import cv2
@@ -112,7 +113,9 @@ class Detector:
         # Zoveel tegels worden tegelijk verwerkt; de aanroeper houdt daar rekening mee
         self.parallel = len(self._wachtrij)
         namen = " + ".join(core.get_property(a, "FULL_DEVICE_NAME") for a in apparaten)
-        self.apparaat = f"{' + '.join(apparaten)}: {namen}, {duur * 1000:.0f} ms per tegel"
+        # Welke apparaten rekenen en hoe snel; de tekst voor de gebruiker wordt hieruit samengesteld
+        self.gebruik = {f"{' + '.join(apparaten)}: {namen}": duur}
+        self.apparaat = beschrijf(self.gebruik)
 
     def detecteer(self, beeld: Beeld) -> list[Persoon]:
         """Alle personen in het beeld, in pixels van het originele frame."""
@@ -177,6 +180,11 @@ def _klaar(
     ontvang(index, np.asarray(verzoek.get_output_tensor(0).data).copy())
 
 
+def beschrijf(gebruik: dict[str, float]) -> str:
+    """Eén regel per gebruikt apparaat: naam en seconden per tegel als "naam, 30 ms per tegel"."""
+    return " + ".join(f"{naam}, {duur * 1000:.0f} ms per tegel" for naam, duur in gebruik.items())
+
+
 Opstelling = tuple[tuple[str, ...], str, dict[str, str]]
 
 
@@ -197,7 +205,12 @@ class Gemengd:
         self._snel, self._nauwkeurig = snel, nauwkeurig
         self.tegelduur = snel.tegelduur
         self.parallel = snel.parallel
-        self.apparaat = f"{snel.apparaat} + {nauwkeurig.apparaat}"
+        # Hetzelfde apparaat onder beide modellen wordt één vermelding, met de gemiddelde duur
+        self.gebruik = {
+            naam: mean(d[naam] for d in (snel.gebruik, nauwkeurig.gebruik) if naam in d)
+            for naam in snel.gebruik | nauwkeurig.gebruik
+        }
+        self.apparaat = beschrijf(self.gebruik)
 
     @property
     def laatste_tegels(self) -> float:
