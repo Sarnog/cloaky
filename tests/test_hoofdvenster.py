@@ -377,3 +377,17 @@ def test_object_selecteren_start_meteen_het_volgen(
     venster._zijpaneel.object_volgen.emit()
     venster._getekend(Vorm.RECHTHOEK, ((70.0, 10.0), (120.0, 60.0)))
     assert gevolgd == [1] and len(venster._sessie.maskers) == 2
+
+
+def test_kaderlabel_toont_nummer_en_naam_los_van_elkaar(qtbot: QtBot) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    # Een persoon en een auto hebben beide soortnummer 1, maar elk kader een eigen nummer
+    paneel = venster._zijpaneel
+    paneel.vul({1: (0, 5), 2_000_001: (2, 9)}, 25.0)
+    assert [paneel.nummer_van(i) for i in (1, 2_000_001)] == [1, 2]
+    assert venster._kaderlabel(2, "Auto 1") == "2 · Auto 1"
+    # Namen verbergen laat alleen het nummer over (ook bij een masker)
+    paneel._namen_tonen.setChecked(False)
+    assert venster._kaderlabel(2, "Auto 1") == "2"
+    assert venster._kaderlabel("M1", "Masker 1") == "M1"

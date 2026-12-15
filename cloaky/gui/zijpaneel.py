@@ -166,6 +166,10 @@ class Zijpaneel(QWidget):
         self._voorvertoning.setChecked(True)
         self._kaders = QCheckBox(teksten.KADERS)
         self._kaders.setChecked(True)
+        self._namen_tonen = QCheckBox(teksten.NAMEN)
+        self._namen_tonen.setChecked(True)
+        # Persoon-id -> nummer in de lijst (uniek over alle soorten, anders dan het soortnummer)
+        self._nummers: dict[int, int] = {}
 
     def _maak_personenlijst(self) -> None:
         """De lijst van gevonden personen en objecten met blurmodus en naam per rij."""
@@ -226,6 +230,7 @@ class Zijpaneel(QWidget):
             self._achtergrond,
             self._voorvertoning,
             self._kaders,
+            self._namen_tonen,
             QLabel(teksten.LABEL_PERSONEN),
         ):
             layout.addWidget(widget)
@@ -259,6 +264,7 @@ class Zijpaneel(QWidget):
         self._voorvertoning.toggled.connect(self.gewijzigd)
         self._soorten.gewijzigd.connect(self.gewijzigd)
         self._kaders.toggled.connect(self.gewijzigd)
+        self._namen_tonen.toggled.connect(self.gewijzigd)
         self._personen.itemDoubleClicked.connect(
             lambda item: self.spring_naar.emit(item.data(EERSTE_FRAME))
         )
@@ -330,6 +336,14 @@ class Zijpaneel(QWidget):
     def kaders(self) -> bool:
         return self._kaders.isChecked()
 
+    @property
+    def namen_tonen(self) -> bool:
+        return self._namen_tonen.isChecked()
+
+    def nummer_van(self, persoon_id: int) -> int:
+        """Het nummer van het kader van deze persoon (of dit voertuig of kenteken)."""
+        return self._nummers[persoon_id]
+
     def afwijkend(self) -> dict[int, Modus]:
         """Per persoon-id de eigen blurmodus, voor wie niet de standaard volgt."""
         return {
@@ -391,6 +405,7 @@ class Zijpaneel(QWidget):
         self._personen.clear()
         self._keuzes.clear()
         self._namen.clear()
+        self._nummers = {nr: n for n, nr in enumerate(sorted(bereiken), start=1)}
         for nr, (eerste, laatste) in sorted(bereiken.items()):
             item = QListWidgetItem()
             item.setData(EERSTE_FRAME, eerste)
@@ -405,7 +420,14 @@ class Zijpaneel(QWidget):
                 keuze.addItem(naam, modus)
             keuze.setCurrentIndex(keuze.findData((afwijkend or {}).get(nr)))
             keuze.currentIndexChanged.connect(self.gewijzigd)
-            self._rij_in_lijst(self._personen, item, veld, QLabel(tijdspan), keuze)
+            self._rij_in_lijst(
+                self._personen,
+                item,
+                QLabel(teksten.KADER_NUMMER.format(nr=self._nummers[nr])),
+                veld,
+                QLabel(tijdspan),
+                keuze,
+            )
             self._keuzes[nr] = keuze
             self._namen[nr] = veld
         self._personen.blockSignals(False)
@@ -425,6 +447,7 @@ class Zijpaneel(QWidget):
         self._personen.clear()
         self._keuzes.clear()
         self._namen.clear()
+        self._nummers.clear()
         self.vul_maskers([], None)
 
     def geselecteerd(self) -> set[int]:

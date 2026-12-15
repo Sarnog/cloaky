@@ -53,7 +53,7 @@ def test_gekozen_masker_slepen_geeft_verschoven_hoekpunten(qtbot: QtBot) -> None
     weergave.toon(
         np.zeros((360, 640, 3), np.uint8),
         [],
-        [(Vorm.RECHTHOEK, ((100.0, 100.0), (200.0, 180.0)), True, True)],
+        [(Vorm.RECHTHOEK, ((100.0, 100.0), (200.0, 180.0)), True, True, "M1")],
     )
     verplaatst: list[tuple[Punt, ...]] = []
     weergave.verplaatst.connect(verplaatst.append)

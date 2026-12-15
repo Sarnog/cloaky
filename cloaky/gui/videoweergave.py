@@ -26,7 +26,8 @@ ZOOM_STAP = 1.25
 MIN_VORM = 4.0
 
 # Een masker in beeld: (vorm, hoekpunten, wordt geblurd, is geselecteerd)
-Maskerweergave = tuple[Vorm, tuple[Punt, ...], bool, bool]
+# Vorm, hoekpunten, geblurd, gekozen en het label bij het masker
+Maskerweergave = tuple[Vorm, tuple[Punt, ...], bool, bool, str]
 
 
 class Videoweergave(QWidget):
@@ -169,10 +170,13 @@ class Videoweergave(QWidget):
             painter.drawRect(vak)
             if naam:
                 self._teken_naam(painter, vak, naam, kleur, max(rect.top(), 0))
-        for vorm, punten, geblurd, gekozen in self._maskers:
+        for vorm, punten, geblurd, gekozen, label in self._maskers:
             kleur = palet.highlight().color() if geblurd else palet.mid().color()
             painter.setPen(QPen(kleur, 4 if gekozen else 2, Qt.PenStyle.DashLine))
-            self._teken_vorm(painter, vorm, [scherm(p) for p in punten])
+            hoeken = [scherm(p) for p in punten]
+            self._teken_vorm(painter, vorm, hoeken)
+            vak = QPolygonF(hoeken).boundingRect()
+            self._teken_naam(painter, vak, label, kleur, max(rect.top(), 0))
         if self._kader_vanaf is not None and self._muis:
             painter.setPen(QPen(palet.highlight().color(), 1, Qt.PenStyle.DashLine))
             painter.drawRect(QRectF(scherm(self._kader_vanaf), scherm(self._muis)).normalized())
@@ -241,7 +245,7 @@ class Videoweergave(QWidget):
 
     def _gekozen_masker_op(self, punt: Punt) -> int | None:
         """Index van het gekozen masker als `punt` binnen zijn omlijnende rechthoek ligt."""
-        for index, (_, punten, _, gekozen) in enumerate(self._maskers):
+        for index, (_, punten, _, gekozen, _) in enumerate(self._maskers):
             xs, ys = [p[0] for p in punten], [p[1] for p in punten]
             if gekozen and min(xs) <= punt[0] <= max(xs) and min(ys) <= punt[1] <= max(ys):
                 return index
@@ -254,9 +258,9 @@ class Videoweergave(QWidget):
         elif self._sleep_vanaf is not None:
             x, y = self._naar_beeld(event.position())
             dx, dy = x - self._sleep_vanaf[0], y - self._sleep_vanaf[1]
-            vorm, _, blurren, gekozen = self._maskers[self._sleep_index]
+            vorm, _, blurren, gekozen, label = self._maskers[self._sleep_index]
             verschoven = tuple((px + dx, py + dy) for px, py in self._sleep_oorspronkelijk)
-            self._maskers[self._sleep_index] = (vorm, verschoven, blurren, gekozen)
+            self._maskers[self._sleep_index] = (vorm, verschoven, blurren, gekozen, label)
             self.update()
         elif (
             self._tekenvorm is not None or self._kader_vanaf is not None

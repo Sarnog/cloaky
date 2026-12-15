@@ -479,7 +479,7 @@ class Hoofdvenster(QMainWindow):
                 (
                     p.box,
                     keuze.modus(i, self._balk.nummer) is not Modus.GEEN,
-                    self._zijpaneel.naam_van(i),
+                    self._kaderlabel(self._zijpaneel.nummer_van(i), self._zijpaneel.naam_van(i)),
                     i in gekozen,
                 )
                 for i, p in personen.items()
@@ -488,6 +488,12 @@ class Hoofdvenster(QMainWindow):
             else []
         )
         self._weergave.toon(beeld, kaders, self._maskers_in_beeld())
+
+    def _kaderlabel(self, nummer: int | str, naam: str) -> str:
+        """Het label bij een kader: het nummer, met de naam erbij als die getoond mag worden."""
+        if self._zijpaneel.namen_tonen and naam:
+            return teksten.KADER_LABEL.format(nr=nummer, naam=naam)
+        return teksten.KADER_NUMMER.format(nr=nummer)
 
     def _keuze(self) -> Blurkeuze:
         """De blurkeuze uit het zijpaneel, aangevuld met de maskers van de getoonde camera."""
@@ -505,7 +511,16 @@ class Hoofdvenster(QMainWindow):
         if not self._sessie:
             return []
         return [
-            (m.vorm, m.punten_op(self._balk.nummer), m.blurren, i == self._sessie.masker)
+            (
+                m.vorm,
+                m.punten_op(self._balk.nummer),
+                m.blurren,
+                i == self._sessie.masker,
+                self._kaderlabel(
+                    teksten.MASKER_NUMMER.format(nr=i + 1),
+                    m.naam or teksten.MASKER_NAAM.format(nr=i + 1),
+                ),
+            )
             for i, m in enumerate(self._sessie.maskers)
             if m.actief(self._balk.nummer)
         ]

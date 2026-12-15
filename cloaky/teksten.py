@@ -196,6 +196,11 @@ TIP_ACHTERGROND = (
 )
 VOORVERTONING = "Blur tonen in beeld"
 KADERS = "Kaders om personen tonen"
+NAMEN = "Namen bij de kaders tonen (uit: alleen het nummer)"
+# Label bij een kader: het nummer (uniek per kader), met of zonder naam
+KADER_NUMMER = "{nr}"
+KADER_LABEL = "{nr} · {naam}"
+MASKER_NUMMER = "M{nr}"
 LABEL_PERSONEN = "Personen en hun blurmodus"
 # Standaardnaam per soort (sleutel: de naam van de Soort), met het nummer binnen die soort
 SOORT_NAAM = {
