@@ -358,3 +358,22 @@ def test_voortgangsbalk_toont_na_het_laden_een_percentage(qtbot: QtBot) -> None:
     taken._meld("Analyseren: {gedaan} van {totaal}", 5, 100)
     # Eerste voortgang betekent: model klaar, dus niet meer "Model laden…"
     assert taken._voortgang.format() == "%p%" and taken._voortgang.value() == 5
+
+
+def test_object_selecteren_start_meteen_het_volgen(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    assert venster._sessie
+    gevolgd: list[int] = []
+    monkeypatch.setattr(venster, "_masker_volg", lambda: gevolgd.append(1))
+    # Een gewoon nieuw masker wordt niet gevolgd; Object selecteren en volgen wel
+    venster._masker_nieuw(Vorm.RECHTHOEK)
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    assert gevolgd == []
+    venster._zijpaneel.object_volgen.emit()
+    venster._getekend(Vorm.RECHTHOEK, ((70.0, 10.0), (120.0, 60.0)))
+    assert gevolgd == [1] and len(venster._sessie.maskers) == 2

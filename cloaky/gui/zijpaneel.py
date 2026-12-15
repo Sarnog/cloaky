@@ -84,6 +84,7 @@ class Zijpaneel(QWidget):
     camera_gekozen = Signal(int)
     # Maskers: een nieuw masker van deze vorm, acties op het gekozen masker en de gekozen rij
     masker_nieuw = Signal(Vorm)
+    object_volgen = Signal()
     masker_sleutel = Signal()
     masker_volg = Signal()
     masker_begin = Signal()
@@ -186,6 +187,8 @@ class Zijpaneel(QWidget):
         self._maskers = QListWidget()
         self._maskers.setToolTip(teksten.TIP_MASKERS)
         self._maskers.setMaximumHeight(84)
+        self._object = self._knop(teksten.MASKER_OBJECT, self.object_volgen)
+        self._object.setToolTip(teksten.TIP_MASKER_OBJECT)
         self._nieuw = QPushButton(teksten.MASKER_NIEUW)
         menu = QMenu(self._nieuw)
         for vorm in Vorm:
@@ -233,6 +236,7 @@ class Zijpaneel(QWidget):
         layout.addLayout(rij)
         layout.addWidget(QLabel(teksten.LABEL_MASKERS))
         layout.addWidget(self._maskers)
+        layout.addWidget(self._object)
         # Twee kolommen van gelijke breedte, zodat de tekst op elke knop past
         raster = QGridLayout()
         for nummer, knop in enumerate((self._nieuw, *self._masker_knoppen)):
@@ -464,6 +468,7 @@ class Zijpaneel(QWidget):
         self._camera.setEnabled(not bezig)
         self._apparaat.setEnabled(not bezig)
         self._nieuw.setEnabled(video_open and not bezig)
+        self._object.setEnabled(video_open and not bezig)
         self._analyseer.setEnabled(video_open and not bezig)
         self._exporteer.setEnabled(analyse_klaar and not bezig)
 

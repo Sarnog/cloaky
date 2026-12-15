@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import av
@@ -115,6 +116,8 @@ class Hoofdvenster(QMainWindow):
         self._namen: list[str] = []
         # Index van het masker waarvan een sleutelframe getekend wordt (None: een nieuw masker)
         self._tekendoel: int | None = None
+        # Of het getekende masker meteen automatisch gevolgd wordt (Object selecteren en volgen)
+        self._volg_na_tekenen = False
 
         self._weergave = Videoweergave()
         self._weergave.setToolTip(teksten.TIP_ZOOM)
@@ -143,6 +146,7 @@ class Hoofdvenster(QMainWindow):
         )
         paneel = self._zijpaneel
         paneel.masker_nieuw.connect(self._masker_nieuw)
+        paneel.object_volgen.connect(partial(self._masker_nieuw, Vorm.RECHTHOEK, volgen=True))
         paneel.masker_sleutel.connect(self._masker_sleutel)
         paneel.masker_volg.connect(self._masker_volg)
         paneel.masker_begin.connect(lambda: self._masker_bereik(van=True))
@@ -541,8 +545,8 @@ class Hoofdvenster(QMainWindow):
             self._teken()
             self._leg_vast()
 
-    def _masker_nieuw(self, vorm: Vorm) -> None:
-        self._tekendoel = None
+    def _masker_nieuw(self, vorm: Vorm, *, volgen: bool = False) -> None:
+        self._tekendoel, self._volg_na_tekenen = None, volgen
         self._begin_tekenen(vorm)
 
     def _masker_sleutel(self) -> None:
@@ -567,6 +571,8 @@ class Hoofdvenster(QMainWindow):
             )
             self._sessie.masker = len(self._sessie.maskers) - 1
             self._toon_maskers()
+            if self._volg_na_tekenen:
+                self._masker_volg()
         else:
             self._wijzig_masker(lambda m: m.met_sleutel(self._balk.nummer, punten))
         self.statusBar().clearMessage()

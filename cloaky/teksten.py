@@ -224,6 +224,11 @@ TIP_PERSONEN = (
 LABEL_MASKERS = "Maskers (handmatig)"
 MASKER_NIEUW = "Nieuw masker"
 MASKER_SLEUTEL = "Sleutelframe hier"
+MASKER_OBJECT = "Object selecteren en volgen"
+TIP_MASKER_OBJECT = (
+    "Trek een kader om een persoon of voorwerp (ook iets wat de analyse mist): Cloaky blurt het "
+    "en volgt het automatisch vanaf dit frame."
+)
 MASKER_VOLG = "Volg automatisch"
 TIP_MASKER_VOLG = "Laat het masker vanaf dit frame meebewegen met wat eronder zit."
 VOORTGANG_VOLGEN = "Masker volgen: frame {gedaan} van {totaal} · {fps:.1f} fps"
