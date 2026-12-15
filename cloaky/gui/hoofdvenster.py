@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from cloaky import teksten
 from cloaky.gui.afspeelbalk import Afspeelbalk
+from cloaky.gui.help import help_venster
 from cloaky.gui.over import over_venster
 from cloaky.gui.taken import Taken
 from cloaky.gui.tijd import tijd
@@ -122,7 +123,6 @@ class Hoofdvenster(QMainWindow):
         self._volg_na_tekenen = False
 
         self._weergave = Videoweergave()
-        self._weergave.setToolTip(teksten.TIP_ZOOM)
         self._zijpaneel = Zijpaneel()
         self._balk = Afspeelbalk()
         self._tijdlijn = Tijdlijn()
@@ -261,8 +261,14 @@ class Hoofdvenster(QMainWindow):
         self._bouw_afspeelmenu()
         help_menu = self.menuBar().addMenu(teksten.MENU_HELP)
         help_menu.addAction(
+            teksten.MENU_SNELTOETSEN, QKeySequence.StandardKey.HelpContents, self._toon_help
+        )
+        help_menu.addAction(
             teksten.MENU_OVER, lambda: over_venster(self, self._taken.prestatie).exec()
         )
+
+    def _toon_help(self) -> None:
+        help_venster(self).exec()
 
     def _bouw_afspeelmenu(self) -> None:
         menu = self.menuBar().addMenu(teksten.MENU_AFSPELEN)

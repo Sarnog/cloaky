@@ -5,6 +5,7 @@ import pytest
 from pytestqt.qtbot import QtBot
 
 from cloaky import BRONCODE_URL, teksten
+from cloaky.gui.help import help_html
 from cloaky.gui.hoofdvenster import Hoofdvenster
 from cloaky.gui.over import over_venster
 from cloaky.kern import systeem
@@ -35,3 +36,9 @@ def test_zonder_apparaten_geeft_duidelijke_fout(
 
 def test_zelftest_draait_het_model() -> None:
     systeem.zelftest()
+
+
+def test_help_noemt_elke_sneltoets_uit_de_menus() -> None:
+    tekst = help_html()
+    for toets in ("Ctrl+E", "Ctrl+G", "Home / End", "Ctrl+D", "Ctrl+0"):
+        assert toets in tekst

@@ -7,6 +7,64 @@ VENSTERTITEL = f"{APP_NAAM} {__version__}"
 
 MENU_HELP = "&Help"
 MENU_OVER = f"&Over {APP_NAAM}"
+MENU_SNELTOETSEN = "&Sneltoetsen en bediening"
+
+# Help-venster: alle sneltoetsen en de bediening met de muis, per onderwerp (kop, regels)
+HELP_TITEL = "Sneltoetsen en bediening"
+HELP_ONDERWERPEN = (
+    (
+        "Bestand en bewerken",
+        (
+            ("Ctrl+O", "Video openen"),
+            ("Ctrl+Shift+O", "Project openen"),
+            ("Ctrl+S", "Project opslaan"),
+            ("Ctrl+E", "Geblurde video exporteren"),
+            ("Ctrl+Z / Ctrl+Y", "Ongedaan maken / opnieuw (maskers, namen en blurkeuzes)"),
+            ("Esc", "Lopende analyse, export of tekening stoppen"),
+        ),
+    ),
+    (
+        "Afspelen en zoeken",
+        (
+            ("Spatie / Shift+spatie", "Afspelen of pauzeren / achteruit afspelen"),
+            ("Pijl links / rechts", "Een frame terug of vooruit"),
+            ("Shift+pijl links / rechts", "10 seconden terug of vooruit"),
+            ("Home / End", "Naar het begin / einde"),
+            ("[ en ]", "Langzamer en sneller afspelen (tot 16x)"),
+            ("Ctrl+G / Ctrl+Shift+G", "Ga naar tijd / frame"),
+            ("Ctrl+pijl links / rechts", "Vorige / volgende gebeurtenis (iemand komt of gaat)"),
+        ),
+    ),
+    (
+        "Beeld",
+        (
+            ("Scrollen of Ctrl+= / Ctrl+-", "Inzoomen en uitzoomen"),
+            ("Ctrl+0", "Zoom herstellen"),
+            ("Rechter muisknop slepen", "Het beeld verschuiven (middelste knop kan ook)"),
+        ),
+    ),
+    (
+        "Personen, voertuigen en kentekens",
+        (
+            ("Klik", "Kiest de persoon, het voertuig of het kenteken onder de muis"),
+            ("Kader slepen", "Kiest alles wat het kader raakt (Ctrl of Shift voegt toe)"),
+            ("B of dubbelklik in het beeld", "Blurmodus van de keuze wisselen"),
+            ("Ctrl+D", "Keuze opheffen"),
+            ("Dubbelklik op een label of tijdlijnnaam", "Naam wijzigen"),
+            ("Rechter muisknop op een kader", "Menu: naam wijzigen, blur aan/uit"),
+        ),
+    ),
+    (
+        "Handmatige maskers",
+        (
+            ("Object selecteren en volgen", "Kader om iets trekken: Cloaky blurt en volgt het"),
+            ("Nieuw masker", "Ellips, rechthoek of veelhoek tekenen (Enter of dubbelklik sluit)"),
+            ("Sleutelframe hier", "Vorm op dit frame opnieuw tekenen; ertussen schuift hij mee"),
+            ("Gekozen masker slepen", "Verplaatst het (maakt een sleutelframe)"),
+            ("Rechter muisknop op een masker", "Menu: naam wijzigen, volgen, verwijderen"),
+        ),
+    ),
+)
 
 # Over-venster: AGPL vraagt om een zichtbare licentievermelding met verwijzing naar de broncode
 OVER_TITEL = f"Over {APP_NAAM}"
@@ -257,7 +315,3 @@ MENU_BEELD = "&Beeld"
 MENU_INZOOMEN = "Inzoomen"
 MENU_UITZOOMEN = "Uitzoomen"
 MENU_ZOOM_HERSTEL = "Zoom herstellen"
-TIP_ZOOM = (
-    "Scrollen zoomt, rechter muisknop of middelste knop verschuift het beeld. "
-    "Het gekozen masker sleep je met de linker muisknop."
-)
