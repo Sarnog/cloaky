@@ -437,6 +437,11 @@ class Zijpaneel(QWidget):
         """De zelf gegeven namen per persoon-id (zonder lege)."""
         return {i: veld.text().strip() for i, veld in self._namen.items() if veld.text().strip()}
 
+    def zet_naam(self, persoon_id: int, naam: str) -> None:
+        """Geeft een persoon een naam (leeg: de standaardnaam) en meldt de wijziging."""
+        self._namen[persoon_id].setText(naam)
+        self.gewijzigd.emit()
+
     def naam_van(self, persoon_id: int) -> str:
         """De naam van een persoon, of de standaardnaam als er geen is gegeven."""
         if veld := self._namen.get(persoon_id):

@@ -40,6 +40,7 @@ class _Banen(QWidget):
 
     gezocht = Signal(int)
     gekozen = Signal(int)
+    hernoemen = Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
@@ -152,6 +153,16 @@ class _Banen(QWidget):
         else:
             self.gezocht.emit(self._banen[rij].stukken[0][0])
 
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        """Dubbelklik op een naam: die baan hernoemen."""
+        rij = int(event.position().y()) // RIJ_HOOGTE
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and event.position().x() < NAAM_BREEDTE
+            and rij < len(self._banen)
+        ):
+            self.hernoemen.emit(self._banen[rij].id)
+
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         """Slepen door de balken zoekt mee, net als slepen over de voortgangsbalk."""
         if event.buttons() & Qt.MouseButton.LeftButton and event.position().x() >= NAAM_BREEDTE:
@@ -163,6 +174,7 @@ class Tijdlijn(QScrollArea):
 
     gezocht = Signal(int)
     gekozen = Signal(int)
+    hernoemen = Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
@@ -173,6 +185,7 @@ class Tijdlijn(QScrollArea):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._banen.gezocht.connect(self.gezocht)
         self._banen.gekozen.connect(self.gekozen)
+        self._banen.hernoemen.connect(self.hernoemen)
         self.hide()
 
     def sizeHint(self) -> QSize:

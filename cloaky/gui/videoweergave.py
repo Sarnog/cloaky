@@ -1,6 +1,8 @@
 """Toont het huidige frame met kaders en maskers; inzoomen, verschuiven en maskers tekenen."""
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from typing import NamedTuple
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, Signal, SignalInstance
 from PySide6.QtGui import (
     QColor,
     QImage,
@@ -24,10 +26,35 @@ MAX_ZOOM = 16.0
 ZOOM_STAP = 1.25
 # Een getekende rechthoek of ellips moet minstens zoveel beeldpixels groot zijn
 MIN_VORM = 4.0
+# Een rechtermuisklik die minder dan dit (schermpixels) beweegt opent het menu, anders verschuift
+# hij het beeld
+KLIK_MARGE = 4
 
-# Een masker in beeld: (vorm, hoekpunten, wordt geblurd, is geselecteerd)
-# Vorm, hoekpunten, geblurd, gekozen en het label bij het masker
-Maskerweergave = tuple[Vorm, tuple[Punt, ...], bool, bool, str]
+
+def _omlijning(punten: tuple[Punt, ...]) -> QRectF:
+    """De kleinste rechthoek om de punten (in pixels van het frame)."""
+    return QPolygonF([QPointF(x, y) for x, y in punten]).boundingRect()
+
+
+class Kader(NamedTuple):
+    """Het kader van één persoon (of voertuig of kenteken) in beeld."""
+
+    id: int
+    box: Box
+    geblurd: bool
+    label: str
+    gekozen: bool
+
+
+class Maskerweergave(NamedTuple):
+    """Een handmatig masker in beeld; `rij` is zijn plaats in de maskerlijst van de sessie."""
+
+    rij: int
+    vorm: Vorm
+    punten: tuple[Punt, ...]
+    geblurd: bool
+    gekozen: bool
+    label: str
 
 
 class Videoweergave(QWidget):
@@ -36,6 +63,12 @@ class Videoweergave(QWidget):
     gekozen = Signal(float, float, float, float, bool)
     # Dubbelklik op het beeld
     dubbelgeklikt = Signal()
+    # Dubbelklik op het label van een kader (persoon-id) of masker (index): naam wijzigen
+    kader_hernoemen = Signal(int)
+    masker_hernoemen = Signal(int)
+    # Rechtsklik (zonder slepen) op een kader of masker: het id of de index en de plek op het scherm
+    kader_menu = Signal(int, QPoint)
+    masker_menu = Signal(int, QPoint)
     # Een voltooide tekening: de vorm en de hoekpunten in pixels van het frame
     getekend = Signal(Vorm, tuple)
     # Het gekozen masker is met de muis verplaatst: de nieuwe hoekpunten in pixels van het frame
@@ -49,13 +82,16 @@ class Videoweergave(QWidget):
         self.setMinimumSize(640, 360)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._beeld: Beeld | None = None
-        # (box, geblurd, naam, gekozen) per persoon
-        self._kaders: list[tuple[Box, bool, str, bool]] = []
+        self._kaders: list[Kader] = []
+        # Waar de labels in het laatst getekende beeld staan: (vak, signaal voor hernoemen, id)
+        self._labels: list[tuple[QRectF, SignalInstance, int]] = []
         self._maskers: list[Maskerweergave] = []
         self._zoom = 1.0
         # Verschuiving van het frame ten opzichte van het midden, in widgetpixels
         self._pan = QPointF(0, 0)
         self._pan_vanaf: QPointF | None = None
+        # Waar de rechter muisknop is ingedrukt: zonder te slepen is het een klik voor het menu
+        self._rechts_vanaf: QPointF | None = None
         # Tekenmodus: de vorm die getekend wordt, de punten tot nu toe en de muispositie
         self._tekenvorm: Vorm | None = None
         self._tekenpunten: list[Punt] = []
@@ -67,9 +103,7 @@ class Videoweergave(QWidget):
         self._sleep_index = 0
         self._sleep_oorspronkelijk: tuple[Punt, ...] = ()
 
-    def toon(
-        self, beeld: Beeld, kaders: list[tuple[Box, bool, str, bool]], maskers: list[Maskerweergave]
-    ) -> None:
+    def toon(self, beeld: Beeld, kaders: list[Kader], maskers: list[Maskerweergave]) -> None:
         self._beeld, self._kaders, self._maskers = beeld, kaders, maskers
         self.update()
 
@@ -159,24 +193,28 @@ class Videoweergave(QWidget):
         def scherm(punt: Punt) -> QPointF:
             return QPointF(rect.x() + punt[0] * schaal, rect.y() + punt[1] * schaal)
 
-        for box, aangevinkt, naam, gekozen in self._kaders:
-            kleur = palet.highlight().color() if aangevinkt else palet.mid().color()
-            vak = QRectF(scherm((box.x1, box.y1)), scherm((box.x2, box.y2)))
-            if gekozen:
+        # De labels van dit beeld, om er met een dubbelklik de naam van te wijzigen
+        self._labels = []
+        for kader in self._kaders:
+            kleur = palet.highlight().color() if kader.geblurd else palet.mid().color()
+            vak = QRectF(scherm((kader.box.x1, kader.box.y1)), scherm((kader.box.x2, kader.box.y2)))
+            if kader.gekozen:
                 # Gekozen personen vallen op: gele dikke rand met lichte vulling
                 painter.fillRect(vak, QColor(255, 200, 0, 50))
                 kleur = QColor(255, 200, 0)
-            painter.setPen(QPen(kleur, 4 if gekozen else 3 if aangevinkt else 1.5))
+            painter.setPen(QPen(kleur, 4 if kader.gekozen else 3 if kader.geblurd else 1.5))
             painter.drawRect(vak)
-            if naam:
-                self._teken_naam(painter, vak, naam, kleur, max(rect.top(), 0))
-        for vorm, punten, geblurd, gekozen, label in self._maskers:
-            kleur = palet.highlight().color() if geblurd else palet.mid().color()
-            painter.setPen(QPen(kleur, 4 if gekozen else 2, Qt.PenStyle.DashLine))
-            hoeken = [scherm(p) for p in punten]
-            self._teken_vorm(painter, vorm, hoeken)
+            if kader.label:
+                label = self._teken_naam(painter, vak, kader.label, kleur, max(rect.top(), 0))
+                self._labels.append((label, self.kader_hernoemen, kader.id))
+        for masker in self._maskers:
+            kleur = palet.highlight().color() if masker.geblurd else palet.mid().color()
+            painter.setPen(QPen(kleur, 4 if masker.gekozen else 2, Qt.PenStyle.DashLine))
+            hoeken = [scherm(p) for p in masker.punten]
+            self._teken_vorm(painter, masker.vorm, hoeken)
             vak = QPolygonF(hoeken).boundingRect()
-            self._teken_naam(painter, vak, label, kleur, max(rect.top(), 0))
+            label = self._teken_naam(painter, vak, masker.label, kleur, max(rect.top(), 0))
+            self._labels.append((label, self.masker_hernoemen, masker.rij))
         if self._kader_vanaf is not None and self._muis:
             painter.setPen(QPen(palet.highlight().color(), 1, Qt.PenStyle.DashLine))
             painter.drawRect(QRectF(scherm(self._kader_vanaf), scherm(self._muis)).normalized())
@@ -189,7 +227,7 @@ class Videoweergave(QWidget):
 
     def _teken_naam(
         self, painter: QPainter, vak: QRectF, naam: str, kleur: QColor, boven: float
-    ) -> None:
+    ) -> QRectF:
         """Zet de naam als leesbaar label (kleur van het kader) boven het kader."""
         lettertype = painter.font()
         lettertype.setBold(True)
@@ -204,6 +242,7 @@ class Videoweergave(QWidget):
         # Zwarte of witte letters, wat het best leesbaar is op de kaderkleur
         painter.setPen(Qt.GlobalColor.black if kleur.lightness() > 128 else Qt.GlobalColor.white)
         painter.drawText(label, Qt.AlignmentFlag.AlignCenter, naam)
+        return label
 
     @staticmethod
     def _teken_vorm(
@@ -226,6 +265,7 @@ class Videoweergave(QWidget):
             return
         if event.button() in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
             self._pan_vanaf = event.position() - self._pan
+            self._rechts_vanaf = event.position()
             return
         if event.button() != Qt.MouseButton.LeftButton:
             return
@@ -234,7 +274,7 @@ class Videoweergave(QWidget):
             # Een klik in het gekozen masker pakt het vast om te verplaatsen
             if (index := self._gekozen_masker_op(punt)) is not None:
                 self._sleep_vanaf, self._sleep_index = punt, index
-                self._sleep_oorspronkelijk = self._maskers[index][1]
+                self._sleep_oorspronkelijk = self._maskers[index].punten
             else:
                 self._kader_vanaf = self._muis = punt
         elif self._tekenvorm is Vorm.VEELHOEK:
@@ -245,9 +285,9 @@ class Videoweergave(QWidget):
 
     def _gekozen_masker_op(self, punt: Punt) -> int | None:
         """Index van het gekozen masker als `punt` binnen zijn omlijnende rechthoek ligt."""
-        for index, (_, punten, _, gekozen, _) in enumerate(self._maskers):
-            xs, ys = [p[0] for p in punten], [p[1] for p in punten]
-            if gekozen and min(xs) <= punt[0] <= max(xs) and min(ys) <= punt[1] <= max(ys):
+        for index, masker in enumerate(self._maskers):
+            xs, ys = [p[0] for p in masker.punten], [p[1] for p in masker.punten]
+            if masker.gekozen and min(xs) <= punt[0] <= max(xs) and min(ys) <= punt[1] <= max(ys):
                 return index
         return None
 
@@ -258,9 +298,10 @@ class Videoweergave(QWidget):
         elif self._sleep_vanaf is not None:
             x, y = self._naar_beeld(event.position())
             dx, dy = x - self._sleep_vanaf[0], y - self._sleep_vanaf[1]
-            vorm, _, blurren, gekozen, label = self._maskers[self._sleep_index]
             verschoven = tuple((px + dx, py + dy) for px, py in self._sleep_oorspronkelijk)
-            self._maskers[self._sleep_index] = (vorm, verschoven, blurren, gekozen, label)
+            self._maskers[self._sleep_index] = self._maskers[self._sleep_index]._replace(
+                punten=verschoven
+            )
             self.update()
         elif (
             self._tekenvorm is not None or self._kader_vanaf is not None
@@ -270,6 +311,13 @@ class Videoweergave(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self._pan_vanaf = None
+        if (
+            event.button() == Qt.MouseButton.RightButton
+            and self._rechts_vanaf is not None
+            and (event.position() - self._rechts_vanaf).manhattanLength() < KLIK_MARGE
+        ):
+            self._open_menu(event)
+        self._rechts_vanaf = None
         if (
             self._kader_vanaf is not None
             and self._muis
@@ -284,7 +332,7 @@ class Videoweergave(QWidget):
             self.update()
         if self._sleep_vanaf is not None:
             self._sleep_vanaf = None
-            nieuw = self._maskers[self._sleep_index][1]
+            nieuw = self._maskers[self._sleep_index].punten
             if nieuw != self._sleep_oorspronkelijk:
                 self.verplaatst.emit(nieuw)
         if (
@@ -300,11 +348,31 @@ class Videoweergave(QWidget):
             else:
                 self.stop_tekenen()
 
+    def _open_menu(self, event: QMouseEvent) -> None:
+        """Meldt het masker of (kleinste) kader onder de muis, zodat het menu daarvoor opent."""
+        if self._beeld is None or self._tekenvorm is not None:
+            return
+        x, y = self._naar_beeld(event.position())
+        kaders = [
+            k for k in self._kaders if k.box.x1 <= x <= k.box.x2 and k.box.y1 <= y <= k.box.y2
+        ]
+        maskers = [m for m in self._maskers if _omlijning(m.punten).contains(QPointF(x, y))]
+        if maskers:
+            self.masker_menu.emit(maskers[-1].rij, event.globalPosition().toPoint())
+        elif kaders:
+            kleinste = min(kaders, key=lambda k: (k.box.x2 - k.box.x1) * (k.box.y2 - k.box.y1))
+            self.kader_menu.emit(kleinste.id, event.globalPosition().toPoint())
+
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
         # Dubbelklik sluit een veelhoek (de eerste klik van het paar telde al als punt)
         if event.button() != Qt.MouseButton.LeftButton:
             return
         if self._tekenvorm is None:
+            punt = event.position()
+            for label, hernoemen, sleutel in self._labels:
+                if label.contains(punt):
+                    hernoemen.emit(sleutel)
+                    return
             self.dubbelgeklikt.emit()
         elif self._tekenvorm is Vorm.VEELHOEK and len(self._tekenpunten) >= 3:
             self._rond_af()
