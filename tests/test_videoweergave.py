@@ -5,7 +5,7 @@ from PySide6.QtCore import QPointF, Qt
 from PySide6.QtTest import QTest
 from pytestqt.qtbot import QtBot
 
-from cloaky.gui.videoweergave import Videoweergave
+from cloaky.gui.videoweergave import Kader, Maskerweergave, Videoweergave
 from cloaky.kern.masker import Punt, Vorm
 from cloaky.kern.typen import Box
 
@@ -53,7 +53,7 @@ def test_gekozen_masker_slepen_geeft_verschoven_hoekpunten(qtbot: QtBot) -> None
     weergave.toon(
         np.zeros((360, 640, 3), np.uint8),
         [],
-        [(Vorm.RECHTHOEK, ((100.0, 100.0), (200.0, 180.0)), True, True)],
+        [Maskerweergave(0, Vorm.RECHTHOEK, ((100.0, 100.0), (200.0, 180.0)), True, True, "M1")],
     )
     verplaatst: list[tuple[Punt, ...]] = []
     weergave.verplaatst.connect(verplaatst.append)
@@ -71,8 +71,8 @@ def test_namen_staan_als_label_bij_de_kaders(qtbot: QtBot) -> None:
     weergave.toon(
         np.zeros((360, 640, 3), np.uint8),
         [
-            (Box(100, 100, 200, 300), True, "Jan", False),
-            (Box(300, 0, 400, 200), False, "Els", True),
+            Kader(1, Box(100, 100, 200, 300), True, "Jan", False),
+            Kader(1, Box(300, 0, 400, 200), False, "Els", True),
         ],
         [],
     )
@@ -82,3 +82,24 @@ def test_namen_staan_als_label_bij_de_kaders(qtbot: QtBot) -> None:
     assert (pixel.red(), pixel.green(), pixel.blue()) != (0, 0, 0)
     # Bovenaan het beeld valt het label binnen het kader (Els staat tegen de bovenrand)
     assert plaatje.pixelColor(302, 5).red() > 100
+
+
+def test_rechtsklik_op_kader_of_masker_opent_menu_maar_slepen_verschuift(qtbot: QtBot) -> None:
+    weergave = _weergave(qtbot)
+    weergave.toon(
+        np.zeros((360, 640, 3), np.uint8),
+        [Kader(7, Box(100, 100, 300, 300), True, "1", False)],
+        [Maskerweergave(2, Vorm.RECHTHOEK, ((400.0, 100.0), (500.0, 200.0)), True, False, "M3")],
+    )
+    kader, masker = [], []
+    weergave.kader_menu.connect(lambda i, _: kader.append(i))
+    weergave.masker_menu.connect(lambda i, _: masker.append(i))
+    rechts = Qt.MouseButton.RightButton
+    for punt in (QPointF(150, 150), QPointF(450, 150)):
+        QTest.mousePress(weergave, rechts, pos=punt.toPoint())
+        QTest.mouseRelease(weergave, rechts, pos=punt.toPoint())
+    assert kader == [7] and masker == [2]
+    # Een rechter muisknop die versleept wordt is verschuiven en opent geen menu
+    QTest.mousePress(weergave, rechts, pos=QPointF(150, 150).toPoint())
+    QTest.mouseRelease(weergave, rechts, pos=QPointF(190, 150).toPoint())
+    assert kader == [7]

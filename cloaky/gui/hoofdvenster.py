@@ -3,16 +3,19 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import av
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QScrollArea,
     QVBoxLayout,
@@ -21,11 +24,12 @@ from PySide6.QtWidgets import (
 
 from cloaky import teksten
 from cloaky.gui.afspeelbalk import Afspeelbalk
+from cloaky.gui.help import help_venster
 from cloaky.gui.over import over_venster
 from cloaky.gui.taken import Taken
 from cloaky.gui.tijd import tijd
 from cloaky.gui.tijdlijn import Baan, Tijdlijn
-from cloaky.gui.videoweergave import Maskerweergave, Videoweergave
+from cloaky.gui.videoweergave import Kader, Maskerweergave, Videoweergave
 from cloaky.gui.werker import Werker
 from cloaky.gui.zijpaneel import Zijpaneel
 from cloaky.kern.analyse import Analyse, analyseer, voeg_samen
@@ -115,9 +119,10 @@ class Hoofdvenster(QMainWindow):
         self._namen: list[str] = []
         # Index van het masker waarvan een sleutelframe getekend wordt (None: een nieuw masker)
         self._tekendoel: int | None = None
+        # Of het getekende masker meteen automatisch gevolgd wordt (Object selecteren en volgen)
+        self._volg_na_tekenen = False
 
         self._weergave = Videoweergave()
-        self._weergave.setToolTip(teksten.TIP_ZOOM)
         self._zijpaneel = Zijpaneel()
         self._balk = Afspeelbalk()
         self._tijdlijn = Tijdlijn()
@@ -136,6 +141,12 @@ class Hoofdvenster(QMainWindow):
         self._taken.veranderd.connect(self._taken_veranderd)
         self._weergave.gekozen.connect(self._kies_personen)
         self._weergave.dubbelgeklikt.connect(self._zijpaneel.wissel_selectie)
+        # Een naam is te wijzigen in de lijst, op de tijdlijn en op het label in het beeld
+        self._weergave.kader_hernoemen.connect(self._hernoem_persoon)
+        self._tijdlijn.hernoemen.connect(self._hernoem_persoon)
+        self._weergave.masker_hernoemen.connect(self._hernoem_masker)
+        self._weergave.kader_menu.connect(self._kader_menu)
+        self._weergave.masker_menu.connect(self._masker_menu)
         self._weergave.getekend.connect(self._getekend)
         # Verplaatsen is een nieuw sleutelframe op dit frame, net als opnieuw tekenen
         self._weergave.verplaatst.connect(
@@ -143,6 +154,7 @@ class Hoofdvenster(QMainWindow):
         )
         paneel = self._zijpaneel
         paneel.masker_nieuw.connect(self._masker_nieuw)
+        paneel.object_volgen.connect(partial(self._masker_nieuw, Vorm.RECHTHOEK, volgen=True))
         paneel.masker_sleutel.connect(self._masker_sleutel)
         paneel.masker_volg.connect(self._masker_volg)
         paneel.masker_begin.connect(lambda: self._masker_bereik(van=True))
@@ -249,8 +261,14 @@ class Hoofdvenster(QMainWindow):
         self._bouw_afspeelmenu()
         help_menu = self.menuBar().addMenu(teksten.MENU_HELP)
         help_menu.addAction(
+            teksten.MENU_SNELTOETSEN, QKeySequence.StandardKey.HelpContents, self._toon_help
+        )
+        help_menu.addAction(
             teksten.MENU_OVER, lambda: over_venster(self, self._taken.prestatie).exec()
         )
+
+    def _toon_help(self) -> None:
+        help_venster(self).exec()
 
     def _bouw_afspeelmenu(self) -> None:
         menu = self.menuBar().addMenu(teksten.MENU_AFSPELEN)
@@ -456,6 +474,42 @@ class Hoofdvenster(QMainWindow):
                 {i: self._zijpaneel.naam_van(i) for i in self._analyse.bereiken()}
             )
 
+    def _vraag_naam(self, huidig: str) -> str | None:
+        """Vraagt een nieuwe naam (leeg = de standaardnaam); None als de gebruiker annuleert."""
+        naam, akkoord = QInputDialog.getText(
+            self, teksten.HERNOEM_TITEL, teksten.HERNOEM_VRAAG, text=huidig
+        )
+        return naam.strip() if akkoord else None
+
+    def _hernoem_persoon(self, persoon_id: int) -> None:
+        if (naam := self._vraag_naam(self._zijpaneel.naam_van(persoon_id))) is not None:
+            self._zijpaneel.zet_naam(persoon_id, naam)
+
+    def _hernoem_masker(self, rij: int) -> None:
+        if not self._sessie:
+            return
+        huidig = self._sessie.maskers[rij].naam or teksten.MASKER_NAAM.format(nr=rij + 1)
+        if (naam := self._vraag_naam(huidig)) is not None:
+            self._masker_naam(rij, naam)
+            self._toon_maskers()
+
+    def _kader_menu(self, persoon_id: int, plek: QPoint) -> None:
+        """Het menu op de rechter muisknop bij een persoon, voertuig of kenteken."""
+        self._zijpaneel.selecteer({persoon_id})
+        menu = QMenu(self)
+        menu.addAction(teksten.MENU_NAAM, lambda: self._hernoem_persoon(persoon_id))
+        menu.addAction(teksten.KNOP_WISSEL, lambda: self._persoon_wissel(persoon_id))
+        menu.exec(plek)
+
+    def _masker_menu(self, rij: int, plek: QPoint) -> None:
+        """Het menu op de rechter muisknop bij een handmatig masker."""
+        self._masker_kiezen(rij)
+        menu = QMenu(self)
+        menu.addAction(teksten.MENU_NAAM, lambda: self._hernoem_masker(rij))
+        menu.addAction(teksten.MASKER_VOLG, self._masker_volg)
+        menu.addAction(teksten.MASKER_VERWIJDER, self._masker_verwijder)
+        menu.exec(plek)
+
     def _teken(self) -> None:
         """Toont het huidige frame met kaders en (optioneel) de blur van aangevinkte personen."""
         if self._balk.beeld is None or self._bron is None:
@@ -472,10 +526,11 @@ class Hoofdvenster(QMainWindow):
         # Een kader is rood als die persoon geblurd wordt
         kaders = (
             [
-                (
+                Kader(
+                    i,
                     p.box,
                     keuze.modus(i, self._balk.nummer) is not Modus.GEEN,
-                    self._zijpaneel.naam_van(i),
+                    self._kaderlabel(self._zijpaneel.nummer_van(i), self._zijpaneel.naam_van(i)),
                     i in gekozen,
                 )
                 for i, p in personen.items()
@@ -484,6 +539,12 @@ class Hoofdvenster(QMainWindow):
             else []
         )
         self._weergave.toon(beeld, kaders, self._maskers_in_beeld())
+
+    def _kaderlabel(self, nummer: int | str, naam: str) -> str:
+        """Het label bij een kader: het nummer, met de naam erbij als die getoond mag worden."""
+        if self._zijpaneel.namen_tonen and naam:
+            return teksten.KADER_LABEL.format(nr=nummer, naam=naam)
+        return teksten.KADER_NUMMER.format(nr=nummer)
 
     def _keuze(self) -> Blurkeuze:
         """De blurkeuze uit het zijpaneel, aangevuld met de maskers van de getoonde camera."""
@@ -501,7 +562,17 @@ class Hoofdvenster(QMainWindow):
         if not self._sessie:
             return []
         return [
-            (m.vorm, m.punten_op(self._balk.nummer), m.blurren, i == self._sessie.masker)
+            Maskerweergave(
+                i,
+                m.vorm,
+                m.punten_op(self._balk.nummer),
+                m.blurren,
+                i == self._sessie.masker,
+                self._kaderlabel(
+                    teksten.MASKER_NUMMER.format(nr=i + 1),
+                    m.naam or teksten.MASKER_NAAM.format(nr=i + 1),
+                ),
+            )
             for i, m in enumerate(self._sessie.maskers)
             if m.actief(self._balk.nummer)
         ]
@@ -541,8 +612,8 @@ class Hoofdvenster(QMainWindow):
             self._teken()
             self._leg_vast()
 
-    def _masker_nieuw(self, vorm: Vorm) -> None:
-        self._tekendoel = None
+    def _masker_nieuw(self, vorm: Vorm, *, volgen: bool = False) -> None:
+        self._tekendoel, self._volg_na_tekenen = None, volgen
         self._begin_tekenen(vorm)
 
     def _masker_sleutel(self) -> None:
@@ -567,6 +638,8 @@ class Hoofdvenster(QMainWindow):
             )
             self._sessie.masker = len(self._sessie.maskers) - 1
             self._toon_maskers()
+            if self._volg_na_tekenen:
+                self._masker_volg()
         else:
             self._wijzig_masker(lambda m: m.met_sleutel(self._balk.nummer, punten))
         self.statusBar().clearMessage()

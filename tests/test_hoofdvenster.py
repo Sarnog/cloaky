@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtWidgets import QComboBox, QFileDialog, QPushButton
+from PySide6.QtWidgets import QComboBox, QFileDialog, QInputDialog, QPushButton
 from pytest import MonkeyPatch
 from pytestqt.qtbot import QtBot
 
@@ -358,3 +358,60 @@ def test_voortgangsbalk_toont_na_het_laden_een_percentage(qtbot: QtBot) -> None:
     taken._meld("Analyseren: {gedaan} van {totaal}", 5, 100)
     # Eerste voortgang betekent: model klaar, dus niet meer "Model laden…"
     assert taken._voortgang.format() == "%p%" and taken._voortgang.value() == 5
+
+
+def test_object_selecteren_start_meteen_het_volgen(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    assert venster._sessie
+    gevolgd: list[int] = []
+    monkeypatch.setattr(venster, "_masker_volg", lambda: gevolgd.append(1))
+    # Een gewoon nieuw masker wordt niet gevolgd; Object selecteren en volgen wel
+    venster._masker_nieuw(Vorm.RECHTHOEK)
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    assert gevolgd == []
+    venster._zijpaneel.object_volgen.emit()
+    venster._getekend(Vorm.RECHTHOEK, ((70.0, 10.0), (120.0, 60.0)))
+    assert gevolgd == [1] and len(venster._sessie.maskers) == 2
+
+
+def test_kaderlabel_toont_nummer_en_naam_los_van_elkaar(qtbot: QtBot) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    # Een persoon en een auto hebben beide soortnummer 1, maar elk kader een eigen nummer
+    paneel = venster._zijpaneel
+    paneel.vul({1: (0, 5), 2_000_001: (2, 9)}, 25.0)
+    assert [paneel.nummer_van(i) for i in (1, 2_000_001)] == [1, 2]
+    assert venster._kaderlabel(2, "Auto 1") == "2 · Auto 1"
+    # Namen verbergen laat alleen het nummer over (ook bij een masker)
+    paneel._namen_tonen.setChecked(False)
+    assert venster._kaderlabel(2, "Auto 1") == "2"
+    assert venster._kaderlabel("M1", "Masker 1") == "M1"
+
+
+def test_naam_wijzigen_vanuit_tijdlijn_en_beeld(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    assert venster._sessie
+    venster._zijpaneel.vul({1: (0, 5)}, 25.0)
+    antwoord = [("Bakker", True), ("", False)]
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_, **__: antwoord.pop(0))
+    # Dezelfde route als een dubbelklik op de tijdlijn of op het label in het beeld
+    venster._tijdlijn.hernoemen.emit(1)
+    assert venster._zijpaneel.naam_van(1) == "Bakker"
+    # Annuleren laat de naam staan
+    venster._weergave.kader_hernoemen.emit(1)
+    assert venster._zijpaneel.naam_van(1) == "Bakker"
+    # Een masker hernoemen werkt ook
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_, **__: ("Deur", True))
+    venster._weergave.masker_hernoemen.emit(0)
+    assert venster._sessie.maskers[0].naam == "Deur"
