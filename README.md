@@ -61,6 +61,12 @@ iscc /DVersie=1.0.0 packaging\cloaky.iss   # resultaat: dist\Cloaky-1.0.0-setup.
 
 Bij elke commit en in CI draaien dezelfde controles: `ruff` (lint en opmaak), `mypy` (types), `vulture` (dode code) en `pytest`.
 
+## Prestaties meten
+
+`Cloaky.exe --meet video.mp4` (of `python -m cloaky --meet video.mp4`) meet per stap (openen,
+decoderen, analyseren, bewaren, exporteren) tijd, cpu-belasting en piekgeheugen op jouw pc; de
+uitkomst staat in `%LOCALAPPDATA%\Cloaky\meting.json`. Zie [docs/metingen.md](docs/metingen.md).
+
 ## Projectstructuur
 
 ```text
@@ -69,6 +75,7 @@ cloaky/
   gui/       # PySide6-interface en thema.qss; roept alleen de kern aan
   teksten.py # alle Nederlandse UI-teksten op één plek
 tests/       # pytest, spiegelt de pakketstructuur
+docs/        # metingen en achtergrond
 packaging/   # PyInstaller-spec en Inno Setup-script voor de Windows-installer
 gereedschap/ # hulpscripts voor ontwikkelaars (modellen exporteren)
 ```
