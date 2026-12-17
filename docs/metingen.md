@@ -28,3 +28,21 @@ Alleen de CPU-stappen zijn hier meetbaar; de gpu-stappen staan open (zie onderaa
 Nog niet gemeten (geen hardware in de meetomgeving): hardware-decode (D3D11VA, Nvidia, QSV),
 hardware-encode (QSV, NVENC, AMF), analyse op iGPU of dGPU, meerdere gpu's, NPU, geheugendruk bij
 8 GB. Die meting moet op echte pc's: draai `--meet` op de laptop en zet de uitkomst hieronder.
+
+## Geheugenbudget (1.14.0)
+
+Probleem (gemeten): een 8K-export (7680x4320, libx264) had een piek van **3,9 GB**, vooral libx264
+zelf (2,5 GB bij `rc-lookahead` 10, 2,0 GB bij 5; het aantal threads maakt voor het geheugen niets
+uit) en de wachtrijen tussen decoderen, blurren en coderen. Op een pc met 4 tot 8 GB is dat te veel.
+
+Oplossing: `hardware.frames_in_budget` laat de wachtrijen (voor-decodeerbuffer, achteruitbrokken,
+klaarstaande frames) en de lookahead van libx264 meekrimpen met het totale en het nu vrije geheugen.
+Op een ruime pc blijven alle waarden op hun oude maximum, dus daar verandert niets.
+
+| 8K-export, 40 beelden | Tijd | Piek |
+|---|---|---|
+| 16 GB-pc (ongewijzigd) | 8,2 s | 3902 MB |
+| nagebootste 4 GB-pc, 1,8 GB vrij | 7,8 s | 3402 MB |
+
+De winst is bescheiden (-13%) en kost geen snelheid; de rest is libx264 en de decoder. Verdere
+winst vraagt een lichtere encoder bij weinig geheugen (hardware-encoder, zie hardware-metingen).

@@ -18,6 +18,7 @@ from cloaky.kern.analyse import Analyse, Voortgang
 from cloaky.kern.blur import Blurkeuze, blur_frame
 from cloaky.kern.bron import Beeld, Videobron
 from cloaky.kern.draad import vooruit_lezen
+from cloaky.kern.hardware import frames_in_budget
 from cloaky.kern.sense import (
     Camera,
     FragmentSchrijver,
@@ -48,8 +49,15 @@ ENCODERS_8K: tuple[tuple[str, dict[str, str]], ...] = (
 # Vanaf zoveel pixels per beeld
 GROOT_BEELD = 4096 * 2304
 
-# Zoveel geblurde frames staan klaar voor de encoder (yuv420p: bij 8K ruim 50 MB per frame)
+# Zoveel geblurde frames staan hooguit klaar voor de encoder (yuv420p: bij 8K ruim 50 MB per
+# frame); bij weinig geheugen minder, tot 1/DEEL_KLAAR van het geheugen
 KLAAR = 3
+DEEL_KLAAR = 20
+# libx264 kijkt zoveel frames vooruit (zijn eigen standaard); elk frame kost hem bij 8K ruim 100 MB
+# (gemeten: 2,5 GB bij 10, 2,0 GB bij 5), dus bij weinig geheugen kijkt hij minder ver, tot
+# 1/DEEL_ENCODER van het geheugen. De kwaliteit (crf) blijft gelijk.
+VOORUIT_ENCODER = 10
+DEEL_ENCODER = 8
 
 SENSE_ENCODER = "libx264"
 SENSE_OPTIES = {
@@ -122,7 +130,8 @@ def _geblurd(
             frame = av.VideoFrame.from_ndarray(geblurd[:hoogte, :breedte], format="bgr24")
             yield nummer, frame.reformat(format="yuv420p")
 
-    return vooruit_lezen(blur(), KLAAR)
+    diepte = frames_in_budget(breedte * hoogte * 3 // 2, DEEL_KLAAR, 1, KLAAR)
+    return vooruit_lezen(blur(), diepte)
 
 
 def _geluidsstroom(pad_in: Path, uit: av.container.OutputContainer) -> AudioStream | None:
@@ -154,6 +163,9 @@ def _open_uitvoer(
     for naam, opties in (ENCODERS_8K if breedte * hoogte > GROOT_BEELD else ()) + ENCODERS:
         uit = av.open(str(pad), "w")
         try:
+            if naam == "libx264":
+                kijk = frames_in_budget(breedte * hoogte * 3, DEEL_ENCODER, 2, VOORUIT_ENCODER)
+                opties = {**opties, "rc-lookahead": str(kijk)}
             stroom = cast(VideoStream, uit.add_stream(naam, rate=rate, options=opties))
             stroom.width, stroom.height, stroom.pix_fmt = breedte, hoogte, "yuv420p"
             stroom.codec_context.open()

@@ -35,14 +35,39 @@ def kernen() -> int:
     return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
 
 
+def _status() -> _Geheugenstatus:
+    status = _Geheugenstatus()
+    status.lengte = ctypes.sizeof(status)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))  # type: ignore[attr-defined]
+    return status
+
+
 def geheugen_mb() -> int:
     """Fysiek geheugen van de pc in MB."""
     if sys.platform == "win32":
-        status = _Geheugenstatus()
-        status.lengte = ctypes.sizeof(status)
-        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))  # type: ignore[attr-defined]
-        return status.totaal // 2**20
+        return _status().totaal // 2**20
     return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2**20
+
+
+def vrij_mb() -> int:
+    """Geheugen dat nu beschikbaar is zonder te wisselen, in MB."""
+    if sys.platform == "win32":
+        return _status().vrij // 2**20
+    with open("/proc/meminfo", encoding="ascii") as bestand:
+        regels = dict(regel.split(":", 1) for regel in bestand)
+    return int(regels["MemAvailable"].split()[0]) // 1024
+
+
+def frames_in_budget(framebytes: int, deel: int, minimum: int, maximum: int) -> int:
+    """Hoeveel frames van `framebytes` in 1/`deel` van het geheugen passen, tussen de grenzen.
+
+    Wachtrijen tussen de stappen van de pijplijn zijn zo bij een 8K-video op een pc met weinig
+    geheugen ondieper (geen swap of crash), en op een ruime pc blijven ze op hun maximum. Het
+    budget telt ook het nu vrije geheugen mee (een derde ervan): andere programma's gebruiken
+    ook RAM.
+    """
+    budget = min(geheugen_mb() // deel, vrij_mb() // 3) * 2**20
+    return max(minimum, min(maximum, budget // framebytes))
 
 
 def piek_mb() -> int:

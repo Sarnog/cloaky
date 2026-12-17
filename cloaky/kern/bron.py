@@ -13,12 +13,15 @@ import numpy as np
 import numpy.typing as npt
 
 from cloaky.kern.draad import vooruit_lezen
+from cloaky.kern.hardware import frames_in_budget
 
 Beeld = npt.NDArray[np.uint8]
-# Zoveel frames leest de decodeerthread vooruit
+# Zoveel frames leest de decodeerthread hooguit vooruit (minder bij weinig geheugen)
 VOORUIT = 6
-# Achteruit afspelen decodeert brokken van zoveel frames tegelijk; het geheugen bepaalt de grootte
-BROK_BYTES = 256 * 1024**2
+# Dit deel van het geheugen mag de voor-decodeerbuffer vullen; achteruit afspelen decodeert
+# brokken van zoveel frames tegelijk, met een kleiner deel
+DEEL_VOORUIT = 8
+DEEL_BROK = 32
 MIN_BROK = 4
 MAX_BROK = 60
 # Het eerste brok bij achteruit afspelen is klein, zodat het beeld direct beweegt
@@ -64,7 +67,7 @@ class Bron(ABC):
         Zo loopt achteruit even vloeiend als vooruit. Sluit de generator (`close`) voordat de bron
         voor iets anders wordt gebruikt: dan stopt die thread.
         """
-        grootte = min(max(BROK_BYTES // (self.breedte * self.hoogte * 3), MIN_BROK), MAX_BROK)
+        grootte = frames_in_budget(self._framebytes, DEEL_BROK, MIN_BROK, MAX_BROK)
 
         def eerste(eind: int, n: int) -> int:
             # De te tonen frames van een brok liggen op eind, eind - stap, ...; het laagste is >= 0
@@ -101,7 +104,13 @@ class Bron(ABC):
         Decoderen en verwerken overlappen zo, in plaats van op elkaar te wachten. Bij verlaten van
         het blok stopt de thread eerst, zodat de video veilig gesloten kan worden.
         """
-        return vooruit_lezen(self.frames(start), VOORUIT)
+        diepte = frames_in_budget(self._framebytes, DEEL_VOORUIT, 2, VOORUIT)
+        return vooruit_lezen(self.frames(start), diepte)
+
+    @property
+    def _framebytes(self) -> int:
+        """Geheugen van één gedecodeerd frame (BGR)."""
+        return self.breedte * self.hoogte * 3
 
     def frame(self, nummer: int) -> Beeld | None:
         """Eén los frame, of None als het buiten de video valt."""
