@@ -74,7 +74,7 @@ begin
   for Poging := 1 to 20 do
   begin
     // Alleen-lezen/systeemkenmerken kunnen verwijderen ook met code 5 laten mislukken
-    SetFileAttributes(Pad, 0);
+    Exec(ExpandConstant('{sys}\attrib.exe'), '-R -S -H "' + Pad + '"', '', SW_HIDE, ewWaitUntilTerminated, Resultaat);
     if DeleteFile(Pad) then Exit;
     // Een bestand dat wel gelezen maar niet verwijderd mag worden, kan vaak nog hernoemd
     if RenameFile(Pad, Pad + '.oud' + IntToStr(GetTickCount)) then Exit;
