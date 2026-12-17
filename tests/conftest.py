@@ -91,3 +91,11 @@ def export(tmp_path: Path) -> Path:
         blokken += BLOK.pack(naam.encode(), START, 0, ruimte)
     (camera_map / "blocks.index").write_bytes(blokken)
     return wortel
+
+
+@pytest.fixture(autouse=True)
+def _eigen_datamap(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Elke test bewaart zijn analyses in een eigen map, nooit in die van de echte gebruiker."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path_factory.mktemp("lokaal")))

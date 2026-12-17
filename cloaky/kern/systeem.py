@@ -14,7 +14,9 @@ from cloaky.kern.detector import (
     MODEL_SNEL,
     MODEL_VOERTUIG,
     Detector,
+    apparaat_keuze,
 )
+from cloaky.kern.objectvolger import volgmodel
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,8 @@ def zelftest() -> None:
     systeeminfo()
     for model in (MODEL_SNEL, MODEL_NAUWKEURIG, MODEL_KENTEKEN, MODEL_VOERTUIG):
         Detector(model).detecteer(np.zeros((480, 640, 3), np.uint8))
+    # Het volgmodel van handmatige maskers compileert op elk apparaat
+    volgmodel(apparaat_keuze())
     # Het terugschrijven van een Sense-export heeft libx264 nodig
     context = av.CodecContext.create("libx264", "w")
     context.width, context.height, context.pix_fmt = 64, 64, "yuv420p"

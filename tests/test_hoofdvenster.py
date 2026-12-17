@@ -12,6 +12,7 @@ from pytestqt.qtbot import QtBot
 
 from cloaky import teksten
 from cloaky.gui.hoofdvenster import Hoofdvenster
+from cloaky.gui.taken import Taken
 from cloaky.gui.tijd import lees_tijd
 from cloaky.kern.analyse import Analyse
 from cloaky.kern.blur import Modus
@@ -379,6 +380,23 @@ def test_object_selecteren_start_meteen_het_volgen(
     assert gevolgd == [1] and len(venster._sessie.maskers) == 2
 
 
+def test_tweede_taak_naast_een_lopende_wordt_geweigerd(
+    qtbot: QtBot, video: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(video), ""))
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._open()
+    venster._masker_nieuw(Vorm.RECHTHOEK)
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    starts: list[str] = []
+    monkeypatch.setattr(venster._taken, "start", lambda *_: starts.append("start"))
+    monkeypatch.setattr(Taken, "bezig", property(lambda _: True))
+    venster._masker_volg()
+    # Anders blijft de eerste taak ongezien doorlopen, buiten het bereik van Annuleren
+    assert starts == [] and venster.statusBar().currentMessage() == teksten.TAAK_BEZIG
+
+
 def test_kaderlabel_toont_nummer_en_naam_los_van_elkaar(qtbot: QtBot) -> None:
     venster = Hoofdvenster()
     qtbot.addWidget(venster)
@@ -415,3 +433,17 @@ def test_naam_wijzigen_vanuit_tijdlijn_en_beeld(
     monkeypatch.setattr(QInputDialog, "getText", lambda *_, **__: ("Deur", True))
     venster._weergave.masker_hernoemen.emit(0)
     assert venster._sessie.maskers[0].naam == "Deur"
+
+
+def test_analyse_wordt_onthouden_bij_opnieuw_openen(qtbot: QtBot, video: Path) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._laad([(video, video.name)])
+    venster._masker_nieuw(Vorm.RECHTHOEK)
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    venster.close()
+
+    nieuw = Hoofdvenster()
+    qtbot.addWidget(nieuw)
+    nieuw._laad([(video, video.name)])
+    assert nieuw._sessie is not None and len(nieuw._sessie.maskers) == 1

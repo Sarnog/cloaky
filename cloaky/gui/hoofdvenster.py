@@ -47,8 +47,10 @@ from cloaky.kern.detector import (
 )
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
 from cloaky.kern.gebeurtenis import gebeurtenissen, volgende, vorige
+from cloaky.kern.geheugen import herstel, onthoud
 from cloaky.kern.masker import Masker, Punt, Vorm
 from cloaky.kern.maskervolgen import volg_masker
+from cloaky.kern.objectvolger import volgapparaat
 from cloaky.kern.project import EXTENSIE, Project, Werk, bewaar, laad
 from cloaky.kern.rapport import maak_rapport
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
@@ -370,15 +372,24 @@ class Hoofdvenster(QMainWindow):
             QMessageBox.critical(self, teksten.FOUT_TITEL, teksten.FOUT_OPENEN.format(reden=fout))
             return
         self._balk.stop()
+        self._onthoud_alles()
         for oud in self._sessies:
             oud.bron.sluit()
-        for sessie, werk in zip(sessies, werken or [], strict=False):
-            sessie.analyse, sessie.afwijkend, sessie.maskers = (
-                werk.analyse,
-                werk.afwijkend,
-                werk.maskers,
-            )
-            sessie.wissels, sessie.namen = werk.wissels, werk.namen
+        # Zonder project: pak op wat Cloaky eerder van deze video onthouden heeft
+        hersteld = werken is None
+        kandidaten: list[Werk | None] = (
+            list(werken) if werken else [herstel(sessie.pad) for sessie in sessies]
+        )
+        for sessie, werk in zip(sessies, kandidaten, strict=False):
+            if werk:
+                sessie.analyse, sessie.afwijkend, sessie.maskers = (
+                    werk.analyse,
+                    werk.afwijkend,
+                    werk.maskers,
+                )
+                sessie.wissels, sessie.namen = werk.wissels, werk.namen
+        if hersteld and any(w and w.analyse for w in kandidaten):
+            self.statusBar().showMessage(teksten.HERSTELD, 8000)
         self._sessies, self._sessie = sessies, None
         self._namen = namen or []
         self._zijpaneel.zet_cameras(self._namen)
@@ -386,6 +397,12 @@ class Hoofdvenster(QMainWindow):
             if sessie.analyse and self._namen:
                 self._zijpaneel.markeer_camera(nummer, self._namen[nummer], True)
         self._activeer(0)
+
+    def _onthoud_alles(self) -> None:
+        """Bewaart het werk aan alle geopende video's, voor de volgende keer dat ze open gaan."""
+        self._onthoud_keuze()
+        for s in self._sessies:
+            onthoud(Werk(s.pad, s.titel, s.analyse, s.afwijkend, s.maskers, s.wissels, s.namen))
 
     def _onthoud_keuze(self) -> None:
         """Bewaart de persoonskeuzes uit het zijpaneel in de huidige sessie."""
@@ -648,11 +665,16 @@ class Hoofdvenster(QMainWindow):
         """Volgt het gekozen masker automatisch vanaf het huidige frame (op een aparte thread)."""
         if not self._sessie or self._sessie.masker is None or not self._bron:
             return
+        # Een tweede taak naast de lopende is niet te annuleren: Annuleren stopt alleen de laatste
+        if self._taken.bezig:
+            self.statusBar().showMessage(teksten.TAAK_BEZIG, 5000)
+            return
         sessie, index, begin = self._sessie, self._sessie.masker, self._balk.nummer
         masker = sessie.maskers[index]
 
         def klaar(nieuw: Masker) -> None:
             sessie.maskers[index] = nieuw
+            self._taken.zet_prestatie(volgapparaat())
             self._toon_maskers()
 
         def volg(voortgang: Voortgang) -> Masker | None:
@@ -776,6 +798,8 @@ class Hoofdvenster(QMainWindow):
         )
         self._zet_tijdlijn(self._sessie)
         self._leg_vast()
+        # Meteen bewaren: een analyse kost veel tijd en mag niet verloren gaan bij een crash
+        self._onthoud_alles()
         self._taken.zet_prestatie(analyse.apparaat)
         self.statusBar().showMessage(
             teksten.KLAAR_ANALYSE.format(aantal=len(analyse.bereiken())), 10000
@@ -972,4 +996,5 @@ class Hoofdvenster(QMainWindow):
         # Een lopende taak eerst netjes stoppen, anders blijft de thread achter
         self._taken.wacht()
         self._balk.stop()
+        self._onthoud_alles()
         super().closeEvent(event)
