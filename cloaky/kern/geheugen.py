@@ -2,8 +2,8 @@
 
 Per video (of Sense-camera) staat één klein projectbestand in `datamap()/analyses`, buiten de
 installatiemap: een update of herinstallatie raakt het niet. De sleutel hangt alleen af van de
-video zelf (grootte en wijzigingstijd), dus niet van de appversie, het pad of de instellingen;
-een verplaatste of hernoemde kopie wordt zo ook herkend. Compatibiliteit loopt via de
+video zelf (grootte, wijzigingstijd, begin en eind van de inhoud), dus niet van de appversie,
+het pad of de instellingen; een verplaatste of hernoemde kopie wordt zo ook herkend. Compatibiliteit loopt via de
 versie van het projectformaat (zie project.py), dat oudere bestanden bij het laden migreert.
 """
 
@@ -17,6 +17,10 @@ from pathlib import Path
 from cloaky.kern.logboek import datamap
 from cloaky.kern.project import EXTENSIE, Project, Werk, bewaar, laad
 
+# Van elk bestand telt ook het begin en het eind mee: ander beeld met dezelfde grootte en tijd
+# (bv. een teruggezette kopie) krijgt zo niet de analyse van het origineel, wat onblurde personen
+# of verkeerd geplaatste maskers zou geven
+KOP_BYTES = 64 * 1024
 # Wat al zoveel dagen niet meer gebruikt is, wordt bij het bewaren van iets nieuws opgeruimd
 BEWAAR_DAGEN = 180
 _DAG_S = 86_400
@@ -31,13 +35,26 @@ def _bestanden(pad: Path) -> list[Path]:
     return sorted(pad.glob("*/*.Video.data")) if pad.is_dir() else [pad]
 
 
+def _vingerafdruk(bestand: Path, hasj: "hashlib._Hash") -> None:
+    """Voegt grootte, wijzigingstijd en begin en eind van de inhoud toe aan `hasj`."""
+    status = bestand.stat()
+    hasj.update(f"{status.st_size}:{status.st_mtime_ns}".encode())
+    with bestand.open("rb") as invoer:
+        hasj.update(invoer.read(KOP_BYTES))
+        invoer.seek(max(status.st_size - KOP_BYTES, 0))
+        hasj.update(invoer.read(KOP_BYTES))
+
+
 def sleutel(pad: Path) -> str | None:
     """Herkenningsteken van de video; None als die (niet meer) bestaat."""
+    hasj = hashlib.sha256()
     try:
-        delen = [f"{(s := f.stat()).st_size}:{s.st_mtime_ns}" for f in _bestanden(pad)]
+        bestanden = _bestanden(pad)
+        for bestand in bestanden:
+            _vingerafdruk(bestand, hasj)
     except OSError:
         return None
-    return hashlib.sha256("|".join(delen).encode()).hexdigest()[:32] if delen else None
+    return hasj.hexdigest()[:32] if bestanden else None
 
 
 def onthoud(werk: Werk) -> None:
