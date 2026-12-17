@@ -38,10 +38,16 @@ def test_gewijzigde_video_of_leeg_werk_geeft_niets(video: Path) -> None:
     assert geheugen.herstel(video) is None
 
 
-def test_andere_inhoud_met_zelfde_grootte_en_tijd_geeft_niets(video: Path) -> None:
+def test_andere_inhoud_met_zelfde_grootte_en_tijd_geeft_niets(tmp_path: Path) -> None:
+    # Groot genoeg dat de stukken niet overlappen; wijziging ver van begin en eind
+    video = tmp_path / "groot.mp4"
+    video.write_bytes(bytes(4 * 1024 * 1024))
     geheugen.onthoud(_werk(video))
     status = video.stat()
-    video.write_bytes(bytes(b ^ 1 for b in video.read_bytes()))
+    with video.open("r+b") as f:
+        # In een van de gelezen stukken in het midden (stuk 16 van 32)
+        f.seek((4 * 1024 * 1024 - geheugen.MONSTER_BYTES) * 16 // 31)
+        f.write(b"x")
     os.utime(video, ns=(status.st_atime_ns, status.st_mtime_ns))
     assert geheugen.herstel(video) is None
 
