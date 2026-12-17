@@ -38,6 +38,14 @@ def test_gewijzigde_video_of_leeg_werk_geeft_niets(video: Path) -> None:
     assert geheugen.herstel(video) is None
 
 
+def test_andere_inhoud_met_zelfde_grootte_en_tijd_geeft_niets(video: Path) -> None:
+    geheugen.onthoud(_werk(video))
+    status = video.stat()
+    video.write_bytes(bytes(b ^ 1 for b in video.read_bytes()))
+    os.utime(video, ns=(status.st_atime_ns, status.st_mtime_ns))
+    assert geheugen.herstel(video) is None
+
+
 def test_onleesbaar_bestand_wordt_opgeruimd(video: Path) -> None:
     geheugen.onthoud(_werk(video))
     (bestand,) = geheugen._map().iterdir()
