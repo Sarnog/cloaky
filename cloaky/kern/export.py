@@ -102,14 +102,7 @@ def exporteer(
             # Drie stappen op eigen threads: decoderen, blurren en (hier) coderen en wegschrijven
             with (
                 bron.vooruit() as frames,
-                _geblurd(
-                    frames,
-                    analyse,
-                    keuze,
-                    breedte,
-                    hoogte,
-                    stroom.codec_context.pix_fmt or "yuv420p",
-                ) as klaar,
+                _geblurd(frames, analyse, keuze, breedte, hoogte, formaat) as klaar,
             ):
                 for teller, (nummer, frame) in enumerate(klaar):
                     frame.pts = teller
