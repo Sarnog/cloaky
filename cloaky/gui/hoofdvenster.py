@@ -49,6 +49,7 @@ from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
 from cloaky.kern.gebeurtenis import gebeurtenissen, volgende, vorige
 from cloaky.kern.masker import Masker, Punt, Vorm
 from cloaky.kern.maskervolgen import volg_masker
+from cloaky.kern.objectvolger import volgapparaat
 from cloaky.kern.project import EXTENSIE, Project, Werk, bewaar, laad
 from cloaky.kern.rapport import maak_rapport
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
@@ -648,11 +649,16 @@ class Hoofdvenster(QMainWindow):
         """Volgt het gekozen masker automatisch vanaf het huidige frame (op een aparte thread)."""
         if not self._sessie or self._sessie.masker is None or not self._bron:
             return
+        # Een tweede taak naast de lopende is niet te annuleren: Annuleren stopt alleen de laatste
+        if self._taken.bezig:
+            self.statusBar().showMessage(teksten.TAAK_BEZIG, 5000)
+            return
         sessie, index, begin = self._sessie, self._sessie.masker, self._balk.nummer
         masker = sessie.maskers[index]
 
         def klaar(nieuw: Masker) -> None:
             sessie.maskers[index] = nieuw
+            self._taken.zet_prestatie(volgapparaat())
             self._toon_maskers()
 
         def volg(voortgang: Voortgang) -> Masker | None:

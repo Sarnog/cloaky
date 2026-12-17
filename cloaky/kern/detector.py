@@ -78,7 +78,7 @@ _BESTAND_SLOT = threading.Lock()
 CPU_REKENEN = "f32"
 
 
-def _nieuwe_core() -> ov.Core:
+def nieuwe_core() -> ov.Core:
     """Een OpenVINO-core met de vaste instellingen van Cloaky."""
     core = ov.Core()
     # Gecompileerde modellen (vooral voor de iGPU, dat is traag) blijven bewaard: de tweede
@@ -94,7 +94,7 @@ def _nieuwe_core() -> ov.Core:
 
 class Detector:
     def __init__(self, model: str = MODEL_SNEL, apparaat_keuze: str | None = AUTOMATISCH) -> None:
-        core = _nieuwe_core()
+        core = nieuwe_core()
         self._profiel = PROFIELEN[model]
         # Wat dit model kan vinden, voor de analyse
         self.soorten = self._profiel.soorten

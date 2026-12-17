@@ -2,11 +2,10 @@
 
 from dataclasses import replace
 
-import cv2
-
 from cloaky.kern.analyse import Voortgang
 from cloaky.kern.bron import Bron
 from cloaky.kern.masker import Masker, Punt
+from cloaky.kern.objectvolger import ObjectVolger
 
 # Elke zoveel frames komt er een sleutelframe bij; ertussen schuift het masker rechtlijnig mee
 STAP = 5
@@ -15,42 +14,35 @@ STAP = 5
 def volg_masker(bron: Bron, masker: Masker, begin: int, voortgang: Voortgang) -> Masker | None:
     """Volgt de inhoud van het masker vanaf frame `begin` tot het einde van het masker.
 
-    Sleutelframes na `begin` worden vervangen door de gevolgde posities; raakt de tracker het
+    Sleutelframes na `begin` worden vervangen door de gevolgde posities; raakt de volger het
     object kwijt, dan stopt het volgen en blijft de laatste stand staan. None bij annuleren.
     """
     start = masker.punten_op(begin)
-    x1, y1, x2, y2 = _omlijning(start)
+    omlijning = _omlijning(start)
+    x1, y1, x2, y2 = omlijning
     sleutels = {f: p for f, p in masker.sleutels.items() if f <= begin}
     sleutels[begin] = start
-    tracker = cv2.TrackerMIL.create()
+    volger = ObjectVolger()
     totaal = max(masker.tot - begin + 1, 1)
-    laatste: int = begin
-    laatste_vak: tuple[float, float, float, float] = (x1, y1, x2 - x1, y2 - y1)
-    for nummer, beeld in bron.frames(begin):
-        if nummer > masker.tot:
-            break
-        if nummer == begin:
-            # De tracker wil een rechthoek (x, y, breedte, hoogte) binnen het beeld
-            hoogte, breedte = beeld.shape[:2]
-            begin_vak = (
-                max(round(x1), 0),
-                max(round(y1), 0),
-                min(max(round(x2 - x1), 4), breedte - max(round(x1), 0)),
-                min(max(round(y2 - y1), 4), hoogte - max(round(y1), 0)),
-            )
-            tracker.init(beeld, begin_vak)
-        else:
-            gevonden, vak = tracker.update(beeld)
-            if not gevonden:
+    laatste, laatste_vak = begin, (x1, y1, x2 - x1, y2 - y1)
+    # Decoderen op een eigen thread, naast het volgen op het gekozen rekenapparaat
+    with bron.vooruit(begin) as frames:
+        for nummer, beeld in frames:
+            if nummer > masker.tot:
                 break
-            laatste, laatste_vak = nummer, (vak[0], vak[1], vak[2], vak[3])
-            if (nummer - begin) % STAP == 0:
-                sleutels[nummer] = _verschuif(start, (x1, y1, x2, y2), laatste_vak)
-        if not voortgang(nummer - begin + 1, totaal):
-            return None
+            if nummer == begin:
+                volger.start(beeld, laatste_vak)
+            elif (vak := volger.volg(beeld)) is None:
+                break
+            else:
+                laatste, laatste_vak = nummer, vak
+                if (nummer - begin) % STAP == 0:
+                    sleutels[nummer] = _verschuif(start, omlijning, vak)
+            if not voortgang(nummer - begin + 1, totaal):
+                return None
     # Het laatst gevolgde frame krijgt altijd een sleutel, ook als het geen veelvoud van STAP is
     if laatste > begin and laatste not in sleutels:
-        sleutels[laatste] = _verschuif(start, (x1, y1, x2, y2), laatste_vak)
+        sleutels[laatste] = _verschuif(start, omlijning, laatste_vak)
     return replace(masker, sleutels=sleutels)
 
 
