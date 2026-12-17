@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QFrame, QScrollArea, QWidget
 
@@ -14,6 +14,8 @@ RIJ_HOOGTE = 18
 ZICHTBARE_RIJEN = 5
 NAAM_BREEDTE = 110
 MARGE = 8
+# Dekking (0-255) van de markering van een gekozen rij
+SELECTIE_ALFA = 90
 # De kleur van de balken per soort; leesbaar op een licht en een donker thema
 KLEUREN = {
     Soort.PERSOON: QColor("#4c8dff"),
@@ -49,6 +51,12 @@ class _Banen(QWidget):
         self._huidig = 0
         self._gekozen: set[int] = set()
         self._afbeelding: QPixmap | None = None
+
+    def changeEvent(self, event: QEvent) -> None:
+        """Bij een themawissel moeten de banen in de nieuwe kleuren opnieuw getekend worden."""
+        if event.type() == QEvent.Type.PaletteChange:
+            self._afbeelding = None
+        super().changeEvent(event)
 
     # --- gegevens -----------------------------------------------------------------------
 
@@ -101,7 +109,10 @@ class _Banen(QWidget):
             vak = QRect(0, rij * RIJ_HOOGTE, self.width(), RIJ_HOOGTE)
             gekozen = baan.id in self._gekozen
             if gekozen:
-                painter.fillRect(vak, palet.highlight().color().lighter(160))
+                # Doorzichtig over de achtergrond: de tekst blijft op licht en donker leesbaar
+                markering = palet.highlight().color()
+                markering.setAlpha(SELECTIE_ALFA)
+                painter.fillRect(vak, markering)
             elif rij % 2:
                 painter.fillRect(vak, palet.alternateBase().color())
             kleur = KLEUREN[soort_van(baan.id)]

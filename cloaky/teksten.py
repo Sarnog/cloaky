@@ -40,6 +40,7 @@ HELP_ONDERWERPEN = (
         (
             ("Scrollen of Ctrl+= / Ctrl+-", "Inzoomen en uitzoomen"),
             ("Ctrl+0", "Zoom herstellen"),
+            ("Menu Beeld, Thema", "Licht, donker of automatisch (zoals Windows); wordt onthouden"),
             ("Rechter muisknop slepen", "Het beeld verschuiven (middelste knop kan ook)"),
         ),
     ),
@@ -317,3 +318,10 @@ MENU_BEELD = "&Beeld"
 MENU_INZOOMEN = "Inzoomen"
 MENU_UITZOOMEN = "Uitzoomen"
 MENU_ZOOM_HERSTEL = "Zoom herstellen"
+MENU_THEMA = "&Thema"
+# Per thema (naam in gui/thema.py) de tekst in het menu
+THEMA_NAMEN = {
+    "AUTOMATISCH": "Automatisch (zoals Windows)",
+    "LICHT": "Licht",
+    "DONKER": "Donker",
+}

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from cloaky import teksten
 from cloaky.gui.hoofdvenster import Hoofdvenster
+from cloaky.gui.thema import start_thema
 from cloaky.kern.detector import voorlaad
 from cloaky.kern.systeem import zelftest
 
@@ -24,6 +25,7 @@ def start() -> int:
     gui = files("cloaky.gui")
     # Het hele uiterlijk komt uit één stylesheet; widgets bevatten geen losse stijlregels
     app.setStyleSheet(gui.joinpath("thema.qss").read_text(encoding="utf-8"))
+    start_thema()
     app.setWindowIcon(QIcon(str(gui.joinpath("cloaky.ico"))))
     venster = Hoofdvenster()
     if "--zelftest" in app.arguments():
