@@ -38,7 +38,7 @@ def controleer(analyse: Analyse, fps: float, keuze: Blurkeuze) -> list[Twijfel]:
     twijfels = []
     for i, lijst in frames.items():
         # Een spoor met een eigen blurwissel is bewust deels scherp en telt niet als vergeten
-        if keuze.modus(i, lijst[0]) is Modus.GEEN and i not in keuze.wissels:
+        if keuze.modus(i, lijst[0]) is Modus.GEEN and not keuze.wissels.get(i):
             twijfels.append(Twijfel(i, lijst[0], Reden.ONGEBLURD))
         elif len(lijst) < KORT_S * fps:
             twijfels.append(Twijfel(i, lijst[0], Reden.KORT))

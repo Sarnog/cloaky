@@ -49,6 +49,8 @@ def test_controle_waarschuwt_voor_wie_niet_geblurd_wordt() -> None:
     ]
     # Een bewuste wissel (deels scherp) is geen vergissing
     assert controleer(analyse, 10, replace(keuze, wissels={1: frozenset({5})})) == []
+    # Een lege wissel (aan- en weer uitgezet op hetzelfde frame) is geen bewuste keuze
+    assert controleer(analyse, 10, replace(keuze, wissels={1: frozenset()}))
 
 
 def test_samenvoegen_vervangt_het_stuk_en_laat_ids_niet_botsen() -> None:
