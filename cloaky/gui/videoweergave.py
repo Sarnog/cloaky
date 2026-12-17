@@ -29,6 +29,8 @@ MIN_VORM = 4.0
 # Een rechtermuisklik die minder dan dit (schermpixels) beweegt opent het menu, anders verschuift
 # hij het beeld
 KLIK_MARGE = 4
+# Kader om iets dat niet geblurd wordt: een vaste grijstint, leesbaar op beeld in elk thema
+NIET_GEBLURD = QColor(160, 160, 160)
 
 
 def _omlijning(punten: tuple[Punt, ...]) -> QRectF:
@@ -196,7 +198,7 @@ class Videoweergave(QWidget):
         # De labels van dit beeld, om er met een dubbelklik de naam van te wijzigen
         self._labels = []
         for kader in self._kaders:
-            kleur = palet.highlight().color() if kader.geblurd else palet.mid().color()
+            kleur = palet.highlight().color() if kader.geblurd else NIET_GEBLURD
             vak = QRectF(scherm((kader.box.x1, kader.box.y1)), scherm((kader.box.x2, kader.box.y2)))
             if kader.gekozen:
                 # Gekozen personen vallen op: gele dikke rand met lichte vulling
@@ -208,7 +210,7 @@ class Videoweergave(QWidget):
                 label = self._teken_naam(painter, vak, kader.label, kleur, max(rect.top(), 0))
                 self._labels.append((label, self.kader_hernoemen, kader.id))
         for masker in self._maskers:
-            kleur = palet.highlight().color() if masker.geblurd else palet.mid().color()
+            kleur = palet.highlight().color() if masker.geblurd else NIET_GEBLURD
             painter.setPen(QPen(kleur, 4 if masker.gekozen else 2, Qt.PenStyle.DashLine))
             hoeken = [scherm(p) for p in masker.punten]
             self._teken_vorm(painter, masker.vorm, hoeken)

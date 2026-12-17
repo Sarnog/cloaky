@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Generator, Iterator
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence, QPalette
 from PySide6.QtWidgets import (
     QGridLayout,
@@ -31,6 +31,8 @@ MAX_SNELHEID = 160
 SCHUIF_BREEDTE = 130
 TEKST_BREEDTE = 52
 NORMAAL_BREEDTE = 44
+# Eigenschap van knoppen met een pictogram in de tekstkleur van het thema
+THEMAKNOP = "pictogram"
 
 
 def _knop(
@@ -39,6 +41,9 @@ def _knop(
     """Een afspeelknop met pictogram; alle knoppen hebben dezelfde maat (thema.qss)."""
     knop = QPushButton()
     knop.setIcon(pictogram(soort, kleur))
+    if kleur is None:
+        # Onthouden om het pictogram opnieuw te tekenen als het thema wisselt
+        knop.setProperty(THEMAKNOP, soort)
     knop.setIconSize(QSize(PICTOGRAM_PX, PICTOGRAM_PX))
     knop.setToolTip(tip)
     knop.setObjectName("transport")
@@ -110,6 +115,14 @@ class Afspeelbalk(QWidget):
         self._normaal_terug.clicked.connect(lambda: self._normale_snelheid(-1))
         self._toon_snelheid()
         self._zoektimer.timeout.connect(lambda: self.zoek(self._schuif.value()))
+
+    def changeEvent(self, event: QEvent) -> None:
+        """Bij een themawissel krijgen de pictogrammen in tekstkleur de nieuwe kleur."""
+        if event.type() == QEvent.Type.PaletteChange:
+            for knop in self.findChildren(QPushButton):
+                if soort := knop.property(THEMAKNOP):
+                    knop.setIcon(pictogram(soort))
+        super().changeEvent(event)
 
     def _bouw_indeling(self) -> None:
         balk = QHBoxLayout(self)

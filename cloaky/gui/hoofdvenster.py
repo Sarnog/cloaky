@@ -27,6 +27,7 @@ from cloaky.gui.afspeelbalk import Afspeelbalk
 from cloaky.gui.help import help_venster
 from cloaky.gui.over import over_venster
 from cloaky.gui.taken import Taken
+from cloaky.gui.thema import voeg_themamenu_toe
 from cloaky.gui.tijd import tijd
 from cloaky.gui.tijdlijn import Baan, Tijdlijn
 from cloaky.gui.videoweergave import Kader, Maskerweergave, Videoweergave
@@ -260,6 +261,8 @@ class Hoofdvenster(QMainWindow):
         beeld.addAction(
             teksten.MENU_ZOOM_HERSTEL, QKeySequence("Ctrl+0"), self._weergave.herstel_zoom
         )
+        beeld.addSeparator()
+        voeg_themamenu_toe(beeld)
         self._bouw_afspeelmenu()
         help_menu = self.menuBar().addMenu(teksten.MENU_HELP)
         help_menu.addAction(
