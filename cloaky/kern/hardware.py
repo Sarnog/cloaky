@@ -49,14 +49,14 @@ def _status() -> _Geheugenstatus:
 def geheugen_mb() -> int:
     """Fysiek geheugen van de pc in MB."""
     if sys.platform == "win32":
-        return _status().totaal // 2**20
+        return int(_status().totaal // 2**20)
     return int(os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2**20)
 
 
 def vrij_mb() -> int:
     """Geheugen dat nu beschikbaar is zonder te wisselen, in MB."""
     if sys.platform == "win32":
-        return _status().vrij // 2**20
+        return int(_status().vrij // 2**20)
     with open("/proc/meminfo", encoding="ascii") as bestand:
         regels = dict(regel.split(":", 1) for regel in bestand)
     return int(regels["MemAvailable"].split()[0]) // 1024
