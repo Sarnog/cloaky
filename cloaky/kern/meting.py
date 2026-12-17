@@ -17,6 +17,7 @@ from functools import partial
 from pathlib import Path
 
 import av
+import numpy as np
 
 from cloaky.kern import hardware
 from cloaky.kern.analyse import Analyse, analyseer
@@ -26,11 +27,13 @@ from cloaky.kern.detector import Detector
 from cloaky.kern.logboek import datamap
 from cloaky.kern.project import Project, Werk, bewaar, laad
 from cloaky.kern.systeem import systeeminfo
+from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon
 
 STAP_VLAG = "--meet-stap"
 # Zoveel beelden uit de video worden gemeten: genoeg voor een stabiel tempo, kort genoeg voor snel
 STANDAARD_FRAMES = 200
-Stap = Callable[[Path], str]
+# Een stap bereidt voor (telt niet mee) en geeft dan de handeling die gemeten wordt
+Stap = Callable[[Path], Callable[[], str]]
 
 
 def _knip(pad: Path, frames: int, doel: Path) -> None:
@@ -91,36 +94,48 @@ def _export(pad: Path, encoder: str | None = None) -> str:
     return f"encoder {gebruikt}"
 
 
-def _bewaar_en_laad(pad: Path) -> str:
-    analyse = _analyse(pad)
-    with tempfile.TemporaryDirectory() as map_:
-        doel = Path(map_) / "meting.cloaky"
-        tijden = []
-        for stap in (
-            lambda: bewaar(Project([Werk(pad, "meting", analyse)]), doel),
-            lambda: laad(doel),
-        ):
+def _bewaar_en_laad(pad: Path) -> Callable[[], str]:
+    """Bewaren en laden van een nagemaakte analyse: een uur video met 5 personen in beeld."""
+    punten = np.zeros((AANTAL_PUNTEN, 3), np.float32)
+    persoon = Persoon(Box(0, 0, 100, 200), punten, 0.9)
+    analyse = Analyse({n: dict.fromkeys(range(5), persoon) for n in range(72_000)}, "-")
+
+    def uitvoer() -> str:
+        with tempfile.TemporaryDirectory() as map_:
+            doel = Path(map_) / "meting.cloaky"
             begin = time.perf_counter()
-            stap()
-            tijden.append(time.perf_counter() - begin)
-        return f"bewaren {tijden[0]:.2f}s, laden {tijden[1]:.2f}s, {doel.stat().st_size} B"
+            bewaar(Project([Werk(pad, "meting", analyse)]), doel)
+            bewaard = time.perf_counter()
+            laad(doel)
+            geladen = time.perf_counter()
+            return (
+                f"bewaren {bewaard - begin:.2f}s, laden {geladen - bewaard:.2f}s, "
+                f"{doel.stat().st_size // 1024} kB"
+            )
+
+    return uitvoer
+
+
+def _direct(stap: Callable[[Path], str]) -> Stap:
+    """Een stap zonder voorbereiding: alles wat `stap` doet telt mee in de meting."""
+    return lambda pad: partial(stap, pad)
 
 
 # De naam is wat in het rapport staat; de volgorde is de volgorde van de stappen in de app
 STAPPEN: dict[str, Stap] = {
-    "openen": _open,
-    "decoderen software, alle threads": _decodeer,
-    "decoderen software, 1 thread": lambda p: _decodeer(p, threads="NONE"),
-    "decoderen d3d11va": lambda p: _decodeer(p, "d3d11va"),
-    "decoderen cuda": lambda p: _decodeer(p, "cuda"),
-    "decoderen qsv": lambda p: _decodeer(p, "qsv"),
-    "analyseren automatisch": _analyseer,
-    "analyseren alleen CPU": lambda p: _analyseer(p, "CPU"),
-    "analyseren alleen GPU": lambda p: _analyseer(p, "GPU"),
+    "openen": _direct(_open),
+    "decoderen software, alle threads": _direct(_decodeer),
+    "decoderen software, 1 thread": _direct(partial(_decodeer, threads="NONE")),
+    "decoderen d3d11va": _direct(partial(_decodeer, hw="d3d11va")),
+    "decoderen cuda": _direct(partial(_decodeer, hw="cuda")),
+    "decoderen qsv": _direct(partial(_decodeer, hw="qsv")),
+    "analyseren automatisch": _direct(_analyseer),
+    "analyseren alleen CPU": _direct(partial(_analyseer, apparaat="CPU")),
+    "analyseren alleen GPU": _direct(partial(_analyseer, apparaat="GPU")),
     "bewaren en laden": _bewaar_en_laad,
-    "exporteren automatisch": _export,
+    "exporteren automatisch": _direct(_export),
     **{
-        f"exporteren {naam}": partial(_export, encoder=naam)
+        f"exporteren {naam}": _direct(partial(_export, encoder=naam))
         for naam in ("libx264", "h264_qsv", "h264_nvenc", "h264_amf", "mpeg4")
     },
 }
@@ -128,9 +143,10 @@ STAPPEN: dict[str, Stap] = {
 
 def _meet_stap(naam: str, pad: Path, frames: int) -> dict[str, object]:
     """Voert één stap uit in dit proces en geeft de meting terug."""
-    wand, cpu = time.perf_counter(), time.process_time()
     try:
-        detail = STAPPEN[naam](pad)
+        handeling = STAPPEN[naam](pad)
+        wand, cpu = time.perf_counter(), time.process_time()
+        detail = handeling()
     except Exception as fout:
         return {"stap": naam, "fout": f"{type(fout).__name__}: {fout}"[:200]}
     wand, cpu = time.perf_counter() - wand, time.process_time() - cpu
@@ -145,23 +161,22 @@ def _meet_stap(naam: str, pad: Path, frames: int) -> dict[str, object]:
     }
 
 
-def _stap_in_eigen_proces(naam: str, pad: Path, frames: int) -> dict[str, object]:
-    # Bij de geïnstalleerde app is sys.executable Cloaky.exe zelf; vandaar de vlag in plaats van een
-    # scriptpad
+def _stap_in_eigen_proces(naam: str, pad: Path, frames: int, uitvoer: Path) -> dict[str, object]:
+    """Meet één stap in een eigen proces; het resultaat komt via een bestand terug, want de
+    geïnstalleerde app heeft geen console (en dus geen stdout)."""
+    # Bij de geïnstalleerde app is sys.executable Cloaky.exe zelf; vandaar de vlag in plaats van
+    # een scriptpad
     opdracht = [sys.executable, *([] if getattr(sys, "frozen", False) else ["-m", "cloaky"])]
-    uitvoer = subprocess.run(
-        [*opdracht, STAP_VLAG, naam, str(pad), str(frames)],
+    proces = subprocess.run(
+        [*opdracht, STAP_VLAG, naam, str(pad), str(frames), str(uitvoer)],
         capture_output=True,
         text=True,
         check=False,
     )
-    regels = uitvoer.stdout.strip().splitlines()
-    if regels:
-        return dict(json.loads(regels[-1]))
-    return {
-        "stap": naam,
-        "fout": uitvoer.stderr[-200:] or f"afgesloten met code {uitvoer.returncode}",
-    }
+    if uitvoer.exists():
+        return dict(json.loads(uitvoer.read_text(encoding="utf-8")))
+    fout = proces.stderr[-200:] or f"afgesloten met code {proces.returncode}"
+    return {"stap": naam, "fout": fout}
 
 
 def meet(video: Path, frames: int = STANDAARD_FRAMES) -> Path:
@@ -170,7 +185,10 @@ def meet(video: Path, frames: int = STANDAARD_FRAMES) -> Path:
     with tempfile.TemporaryDirectory() as map_:
         kort = Path(map_) / "meting.mp4"
         _knip(video, frames, kort)
-        resultaten = [_stap_in_eigen_proces(naam, kort, frames) for naam in STAPPEN]
+        resultaten = [
+            _stap_in_eigen_proces(naam, kort, frames, Path(map_) / f"stap{n}.json")
+            for n, naam in enumerate(STAPPEN)
+        ]
     rapport = {
         "systeem": {
             "kernen": hardware.kernen(),
@@ -189,13 +207,16 @@ def meet(video: Path, frames: int = STANDAARD_FRAMES) -> Path:
 
 
 def main(argumenten: list[str]) -> int:
-    """`--meet video [frames]` meet alles; `--meet-stap naam video frames` is het kindproces."""
+    """`--meet video [frames]` meet alles; `--meet-stap naam video frames uitvoer` is het kind."""
     if argumenten[0] == STAP_VLAG:
-        naam, pad, frames = argumenten[1], Path(argumenten[2]), int(argumenten[3])
-        print(json.dumps(_meet_stap(naam, pad, frames)))
+        naam, pad, frames, uitvoer = argumenten[1:5]
+        meting = _meet_stap(naam, Path(pad), int(frames))
+        Path(uitvoer).write_text(json.dumps(meting), encoding="utf-8")
         return 0
     doel = meet(
         Path(argumenten[1]), int(argumenten[2]) if len(argumenten) > 2 else STANDAARD_FRAMES
     )
-    print(doel.read_text(encoding="utf-8"))
+    # De geïnstalleerde app heeft geen console: dan staat het rapport alleen in het bestand
+    if sys.stdout:
+        print(doel.read_text(encoding="utf-8"))
     return 0
