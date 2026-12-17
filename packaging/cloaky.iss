@@ -77,7 +77,7 @@ begin
     Exec(ExpandConstant('{sys}\attrib.exe'), '-R -S -H "' + Pad + '"', '', SW_HIDE, ewWaitUntilTerminated, Resultaat);
     if DeleteFile(Pad) then Exit;
     // Een bestand dat wel gelezen maar niet verwijderd mag worden, kan vaak nog hernoemd
-    if RenameFile(Pad, Pad + '.oud' + IntToStr(GetTickCount)) then Exit;
+    if RenameFile(Pad, Pad + '.oud' + IntToStr(Random(1000000))) then Exit;
     Sleep(500);
   end;
   Result := False;
