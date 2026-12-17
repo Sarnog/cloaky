@@ -4,6 +4,10 @@ import ctypes
 import os
 import sys
 from ctypes import wintypes
+from typing import Any, cast
+
+# windll bestaat alleen op Windows; voor mypy op elk platform als Any
+_windll: Any = cast(Any, ctypes).windll if sys.platform == "win32" else None
 
 
 class _Geheugenstatus(ctypes.Structure):
@@ -26,7 +30,7 @@ class _Procesgeheugen(ctypes.Structure):
         ("fouten", wintypes.DWORD),
         ("piek", ctypes.c_size_t),
         ("werkset", ctypes.c_size_t),
-        *((naam, ctypes.c_size_t) for naam in ("a", "b", "c", "d", "e", "f", "g")),
+        *((naam, ctypes.c_size_t) for naam in ("a", "b", "c", "d", "e", "f")),
     ]
 
 
@@ -38,7 +42,7 @@ def kernen() -> int:
 def _status() -> _Geheugenstatus:
     status = _Geheugenstatus()
     status.lengte = ctypes.sizeof(status)
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))  # type: ignore[attr-defined]
+    _windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
     return status
 
 
@@ -46,7 +50,7 @@ def geheugen_mb() -> int:
     """Fysiek geheugen van de pc in MB."""
     if sys.platform == "win32":
         return _status().totaal // 2**20
-    return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2**20
+    return int(os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2**20)
 
 
 def vrij_mb() -> int:
@@ -75,11 +79,13 @@ def piek_mb() -> int:
     if sys.platform == "win32":
         teller = _Procesgeheugen()
         teller.lengte = ctypes.sizeof(teller)
-        proces = ctypes.windll.kernel32.GetCurrentProcess()  # type: ignore[attr-defined]
-        ctypes.windll.psapi.GetProcessMemoryInfo(  # type: ignore[attr-defined]
-            proces, ctypes.byref(teller), teller.lengte
-        )
-        return teller.piek // 2**20
+        # Zonder deze typen wordt de 64-bit proceshandle als 32-bit getal doorgegeven
+        _windll.kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        meet = _windll.psapi.GetProcessMemoryInfo
+        meet.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+        if not meet(_windll.kernel32.GetCurrentProcess(), ctypes.byref(teller), teller.lengte):
+            raise OSError(ctypes.get_last_error())
+        return int(teller.piek // 2**20)
     import resource
 
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024)
