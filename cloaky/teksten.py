@@ -196,6 +196,7 @@ TIP_ANNULEREN = "Stopt de lopende analyse of export (Esc); er blijft niets half 
 STOPPEN = "Bezig met stoppen..."
 GEANNULEERD = "Geannuleerd."
 TAAK_BEZIG = "Er loopt al een taak: wacht tot die klaar is of annuleer hem eerst."
+HERSTELD = "Eerder onthouden analyse en keuzes teruggezet."
 KLAAR_ANALYSE = "Analyse klaar. Gevonden personen: {aantal}."
 PRESTATIE = "{apparaat} · {fps:.1f} fps"
 GEEN_PRESTATIE = "Nog geen analyse"
