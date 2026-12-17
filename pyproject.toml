@@ -53,7 +53,7 @@ packages = ["cloaky", "tests"]
 
 [[tool.mypy.overrides]]
 # OpenVINO levert geen typehints mee
-module = ["openvino", "cv2"]
+module = ["openvino", "openvino.preprocess", "cv2"]
 ignore_missing_imports = true
 
 [tool.vulture]

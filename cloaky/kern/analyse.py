@@ -1,8 +1,9 @@
 """Analyse van een hele video: personen detecteren en over frames volgen."""
 
 from collections import defaultdict, deque
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Future
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from math import ceil, hypot
 from pathlib import Path
@@ -10,8 +11,10 @@ from pathlib import Path
 import numpy as np
 
 from cloaky.kern.beweging import Beweging
-from cloaky.kern.bron import Beeld
+from cloaky.kern.bron import Beeld, Bron
 from cloaky.kern.detector import Detector, Gemengd
+from cloaky.kern.draad import vooruit_lezen
+from cloaky.kern.hardware import frames_in_budget
 from cloaky.kern.sense import open_bron
 from cloaky.kern.tracker import SNELHEID_FRAMES, Tracker, interpoleer, snelheid, verbind
 from cloaky.kern.typen import Box, PersonenPerFrame, Persoon, Soort, bereiken, soort_van, volgnummer
@@ -22,6 +25,10 @@ from cloaky.kern.uiterlijk import handtekening, verklein
 TIJDSMARGE_S = 1.0
 # Sporen die binnen zoveel seconden na elkaar beginnen en eindigen worden als één persoon gezien
 MAX_GAT_S = 2.0
+# Zoveel frames loopt de bewegingsdetectie hooguit vooruit (minder bij weinig geheugen, tot
+# 1/DEEL_BEWEGING van het geheugen)
+VOORUIT_BEWEGING = 3
+DEEL_BEWEGING = 32
 # Zoveel plekken waar personen voor het eerst opdoken blijven bewaakt in rustige beelden
 INTREDES = 6
 # Vóór en na een spoor loopt de blur door met de snelheid van de persoon, maar niet verder dan dit
@@ -160,7 +167,6 @@ class _Pijplijn:
         self._begin, self._einde, self._fps = bereik[0], bereik[1], fps
         self._ronde = round(RONDE_S * fps)
         self._tracker = Tracker()
-        self._beweging = Beweging()
         self._ritme = _Ritme()
         self._per_frame: PersonenPerFrame = {}
         # Frames met een echte detectie per persoon, en waar personen voor het eerst opdoken
@@ -171,10 +177,8 @@ class _Pijplijn:
         self._kleuren: dict[int, tuple[np.ndarray, int]] = {}
         self._tegels, self._schaal = 1.0, 1.0
 
-    def voeg_toe(self, nummer: int, beeld: Beeld) -> bool:
+    def voeg_toe(self, nummer: int, beeld: Beeld, bewegend: list[Box]) -> bool:
         """Dient een frame in en verwerkt wat klaar moet; False als de gebruiker annuleert."""
-        # Elk frame, ook zonder detectie: het achtergrondmodel leert van alles mee
-        bewegend = self._beweging.gebieden(beeld)
         detectie, klein = self._detecteer_personen(nummer, beeld, bewegend)
         extra = [zoeker.zoek(nummer, beeld, bewegend) for zoeker in self._zoekers]
         self._wachtend.append(_Wacht(nummer, detectie, extra, klein))
@@ -252,6 +256,20 @@ class _Pijplijn:
         return self._voortgang(nummer - self._begin + 1, self._einde - self._begin + 1)
 
 
+def _met_beweging(
+    frames: Iterator[tuple[int, Beeld]], bron: Bron
+) -> AbstractContextManager[Iterator[tuple[int, Beeld, list[Box]]]]:
+    """Voegt per frame de bewegende gebieden toe, op een eigen thread.
+
+    Het achtergrondmodel leert van elk frame en moet ze dus allemaal op volgorde zien; juist
+    daarom hoort het hier, naast het decoderen, en niet bij de aanvoer van het model: de
+    hoofdthread (die ook de tegels klaarzet) was er een derde van de tijd mee bezig.
+    """
+    beweging = Beweging()
+    diepte = frames_in_budget(bron.breedte * bron.hoogte * 3, DEEL_BEWEGING, 1, VOORUIT_BEWEGING)
+    return vooruit_lezen(((n, b, beweging.gebieden(b)) for n, b in frames), diepte)
+
+
 def analyseer(
     pad: Path,
     detector: Detector | Gemengd,
@@ -277,11 +295,11 @@ def analyseer(
         einde = min(bereik[1], bron.aantal - 1) if bereik else bron.aantal - 1
         zoekers = [_Zoeker(d, soorten, bron.fps) for d in extra if d.soorten & soorten]
         pijplijn = _Pijplijn(detector, zoekers, interval, voortgang, (begin, einde), bron.fps)
-        with bron.vooruit(begin) as frames:
-            for nummer, beeld in frames:
+        with bron.vooruit(begin) as frames, _met_beweging(frames, bron) as bewogen:
+            for nummer, beeld, bewegend in bewogen:
                 if nummer > einde:
                     break
-                if not pijplijn.voeg_toe(nummer, beeld):
+                if not pijplijn.voeg_toe(nummer, beeld, bewegend):
                     return None
         if not pijplijn.leeg():
             return None

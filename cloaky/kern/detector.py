@@ -17,6 +17,8 @@ from time import perf_counter
 import cv2
 import numpy as np
 import openvino as ov
+from openvino import Layout, Type
+from openvino.preprocess import ColorFormat, PrePostProcessor
 
 from cloaky import teksten
 from cloaky.kern.bron import Beeld
@@ -102,7 +104,7 @@ class Detector:
         self.soorten = self._profiel.soorten
         duur, apparaten, self._wachtrij = _beste_opstelling(
             core,
-            core.read_model(str(files("cloaky.modellen").joinpath(model))),
+            lees_model(core, model),
             model,
             self._profiel.alleen_cpu,
             apparaat_keuze,
@@ -171,7 +173,7 @@ class Detector:
             # Eén tegel tegelijk omzetten houdt het geheugen laag, ook bij 4K/8K
             canvas, schaal, dx, dy = _canvas(tegel)
             indeling.append((schaal, dx, dy))
-            self._wachtrij.start_async({0: _invoer(canvas)}, userdata=(index, ontvang))
+            self._wachtrij.start_async({0: canvas[None]}, userdata=(index, ontvang))
         return toezegging
 
 
@@ -473,9 +475,22 @@ PROFIELEN = {
 _SLOTEN = {m: threading.Lock() for m in PROFIELEN}
 
 
-def _invoer(canvas: Beeld) -> np.ndarray:
-    """BGR naar RGB, HWC naar NCHW, 0-255 naar 0-1."""
-    return canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
+def lees_model(core: ov.Core, naam: str) -> ov.Model:
+    """Leest een model dat het 8-bit BGR-canvas (NHWC) rechtstreeks aanneemt.
+
+    De omzetting naar RGB, 0-1 en NCHW zit in het model zelf en draait zo op het rekenapparaat
+    (GPU of CPU-kernels) in plaats van in Python op de hoofdthread: dat was een tiende van de
+    analysetijd op de laptop (gemeten) en het kost een vierde van het geheugen per tegel.
+    """
+    model = core.read_model(str(files("cloaky.modellen").joinpath(naam)))
+    ppp = PrePostProcessor(model)
+    invoer = ppp.input()
+    invoer.tensor().set_element_type(Type.u8).set_layout(Layout("NHWC")).set_color_format(
+        ColorFormat.BGR
+    )
+    invoer.model().set_layout(Layout("NCHW"))
+    invoer.preprocess().convert_element_type(Type.f32).convert_color(ColorFormat.RGB).scale(255.0)
+    return ppp.build()
 
 
 def _beste_opstelling(
@@ -558,7 +573,7 @@ def _compileer(
 
 def _meet(wachtrij: ov.AsyncInferQueue) -> float:
     """Gemiddelde seconden per tegel bij zoveel tegels tegelijk als de opstelling aankan."""
-    invoer = _invoer(np.full((INVOER, INVOER, 3), GRIJS, np.uint8))
+    invoer = np.full((1, INVOER, INVOER, 3), GRIJS, np.uint8)
     aantal = len(wachtrij) * TEGELS_METING
 
     def ronde() -> float:
