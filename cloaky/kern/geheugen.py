@@ -3,8 +3,9 @@
 Per video (of Sense-camera) staat één klein projectbestand in `datamap()/analyses`, buiten de
 installatiemap: een update of herinstallatie raakt het niet. De sleutel hangt alleen af van de
 video zelf (grootte, wijzigingstijd, begin en eind van de inhoud), dus niet van de appversie,
-het pad of de instellingen; een verplaatste of hernoemde kopie wordt zo ook herkend. Compatibiliteit loopt via de
-versie van het projectformaat (zie project.py), dat oudere bestanden bij het laden migreert.
+het pad of de instellingen; een verplaatste of hernoemde kopie wordt zo ook herkend.
+Compatibiliteit loopt via de versie van het projectformaat (zie project.py), dat oudere
+bestanden bij het laden migreert.
 """
 
 import hashlib
