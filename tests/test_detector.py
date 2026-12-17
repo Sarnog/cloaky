@@ -202,8 +202,11 @@ def _namen(core: _NepCore, alleen_cpu: bool = False, keuze: str | None = None) -
 
 
 def test_opstellingen_kennen_een_en_meerdere_gpus() -> None:
-    # Eén GPU: "GPU"; meer dan één: GPU.0, GPU.1 (en een NPU wordt overgeslagen)
-    assert _namen(_NepCore("CPU", "GPU", "NPU")) == ["GPU", "CPU", "AUTO:GPU,CPU"]
+    # Eén GPU: "GPU"; meer dan één: GPU.0, GPU.1
+    assert _namen(_NepCore("CPU", "GPU")) == ["GPU", "CPU", "AUTO:GPU,CPU"]
+    # Een NPU doet mee als apparaat en in de combinatie, maar niet voor het kentekenmodel
+    assert _namen(_NepCore("CPU", "GPU", "NPU")) == ["GPU", "NPU", "CPU", "AUTO:GPU,NPU,CPU"]
+    assert _namen(_NepCore("CPU", "NPU"), alleen_cpu=True) == ["CPU"]
     assert _namen(_NepCore("CPU", "GPU.0", "GPU.1")) == [
         "GPU.0",
         "GPU.1",

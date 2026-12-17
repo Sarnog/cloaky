@@ -60,8 +60,10 @@ OVERLAP = 0.25
 RAND = 10
 # Twee boxen met meer overlap dan dit zijn dezelfde persoon, in twee tegels gevonden
 DUBBEL = 0.5
-# Cloaky gebruikt de CPU en alle Intel-GPU's (OpenVINO noemt die "GPU" of, bij meer dan één,
-# "GPU.0", "GPU.1", ...); andere apparaten (bv. een NPU) blijven buiten beeld
+# Cloaky gebruikt de CPU, alle Intel-GPU's (OpenVINO noemt die "GPU" of, bij meer dan één,
+# "GPU.0", "GPU.1", ...) en een Intel-NPU ("NPU"); elk apparaat wordt gemeten en alleen het
+# snelste (of de snelste combinatie) wordt gebruikt, dus een trage of defecte NPU doet niet mee
+VERSNELLERS = ("GPU", "NPU")
 AUTOMATISCH = None
 # Een opstelling wordt gemeten met zoveel tegels per gelijktijdig verzoek (na een opwarmronde)
 TEGELS_METING = 6
@@ -295,13 +297,17 @@ def kies_apparaat(keuze: str | None) -> None:
     _gecached.cache_clear()
 
 
+def _is_rekenapparaat(apparaat: str) -> bool:
+    return apparaat == "CPU" or apparaat.startswith(VERSNELLERS)
+
+
 def rekenapparaten() -> dict[str, str]:
-    """Id en volledige naam van elk rekenapparaat dat Cloaky kan gebruiken (CPU en GPU's)."""
+    """Id en volledige naam van elk rekenapparaat dat Cloaky kan gebruiken (CPU, GPU's, NPU)."""
     core = ov.Core()
     return {
         a: core.get_property(a, "FULL_DEVICE_NAME")
         for a in core.available_devices
-        if a == "CPU" or a.startswith("GPU")
+        if _is_rekenapparaat(a)
     }
 
 
@@ -345,7 +351,7 @@ def _opstellingen(core: ov.Core, alleen_cpu: bool, keuze: str | None) -> list[Op
             (
                 a
                 for a in core.available_devices
-                if a == "CPU" or (a.startswith("GPU") and not alleen_cpu)
+                if a == "CPU" or (_is_rekenapparaat(a) and not alleen_cpu)
             ),
             # GPU's voor de CPU
             key=lambda a: a == "CPU",

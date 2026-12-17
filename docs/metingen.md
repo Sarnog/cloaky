@@ -46,3 +46,13 @@ Op een ruime pc blijven alle waarden op hun oude maximum, dus daar verandert nie
 
 De winst is bescheiden (-13%) en kost geen snelheid; de rest is libx264 en de decoder. Verdere
 winst vraagt een lichtere encoder bij weinig geheugen (hardware-encoder, zie hardware-metingen).
+
+## NPU en TPU
+
+- **Intel-NPU** (Core Ultra): OpenVINO ziet hem als apparaat `NPU`. Cloaky meet hem nu mee zoals
+  elke GPU (los en in de combinatie `AUTO`) en gebruikt hem alleen als hij de snelste is; compileert
+  het model niet, dan valt hij af. De plug-in zit in de installer. **Ongemeten**: er was geen NPU
+  beschikbaar. De stap "analyseren alleen NPU" in `--meet` toont op zo'n pc de echte snelheid.
+- **TPU** (bijvoorbeeld Google Coral): werkt niet met OpenVINO. Het vraagt een eigen runtime
+  (TFLite met Edge-TPU-driver), een int8-gekwantiseerd model en een USB- of PCIe-driver; dat past niet
+  in een offline installer zonder drivers en is niet in te bouwen zonder zo'n apparaat om te meten.

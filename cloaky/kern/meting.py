@@ -132,6 +132,7 @@ STAPPEN: dict[str, Stap] = {
     "analyseren automatisch": _direct(_analyseer),
     "analyseren alleen CPU": _direct(partial(_analyseer, apparaat="CPU")),
     "analyseren alleen GPU": _direct(partial(_analyseer, apparaat="GPU")),
+    "analyseren alleen NPU": _direct(partial(_analyseer, apparaat="NPU")),
     "bewaren en laden": _bewaar_en_laad,
     "exporteren automatisch": _direct(_export),
     **{
