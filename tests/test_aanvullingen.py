@@ -1,12 +1,13 @@
 """Gebeurtenissen, controle, uiterlijk en blurkracht."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
 from cloaky.kern.analyse import Analyse, analyseer, voeg_samen
 from cloaky.kern.batch import uitvoerpad, verwerk
-from cloaky.kern.blur import Blurkeuze, Sterkte, blur_frame
+from cloaky.kern.blur import Blurkeuze, Modus, Sterkte, blur_frame
 from cloaky.kern.controle import Reden, controleer
 from cloaky.kern.gebeurtenis import gebeurtenissen, volgende, vorige
 from cloaky.kern.masker import Masker, Vorm
@@ -35,8 +36,19 @@ def test_controle_vindt_korte_en_onzekere_sporen() -> None:
     for f in range(20):
         per_frame[f][2] = _persoon(0.3)
     per_frame[3][3] = _persoon(0.9)
-    twijfels = controleer(Analyse(per_frame, "-"), fps=10)
+    twijfels = controleer(Analyse(per_frame, "-"), 10, Blurkeuze())
     assert {(t.persoon_id, t.reden) for t in twijfels} == {(2, Reden.ONZEKER), (3, Reden.KORT)}
+
+
+def test_controle_waarschuwt_voor_wie_niet_geblurd_wordt() -> None:
+    analyse = Analyse({f: {1: _persoon(0.9), 2: _persoon(0.9)} for f in range(20)}, "-")
+    # Standaard op niet blurren: iedereen blijft herkenbaar, behalve wie een eigen keuze heeft
+    keuze = Blurkeuze(standaard=Modus.GEEN, afwijkend={2: Modus.PERSOON})
+    assert [(t.persoon_id, t.reden) for t in controleer(analyse, 10, keuze)] == [
+        (1, Reden.ONGEBLURD)
+    ]
+    # Een bewuste wissel (deels scherp) is geen vergissing
+    assert controleer(analyse, 10, replace(keuze, wissels={1: frozenset({5})})) == []
 
 
 def test_samenvoegen_vervangt_het_stuk_en_laat_ids_niet_botsen() -> None:

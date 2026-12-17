@@ -929,10 +929,10 @@ class Hoofdvenster(QMainWindow):
         )
 
     def _controle_akkoord(self) -> bool:
-        """Waarschuwt voor korte of onzekere sporen; False als de gebruiker eerst wil nakijken."""
+        """Waarschuwt voor korte, onzekere of ongeblurde sporen; False bij eerst nakijken."""
         if not self._analyse or not self._bron:
             return True
-        twijfels = controleer(self._analyse, self._bron.fps)
+        twijfels = controleer(self._analyse, self._bron.fps, self._keuze())
         if not twijfels:
             return True
         fps = self._bron.fps

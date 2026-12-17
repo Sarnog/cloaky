@@ -124,11 +124,11 @@ VOORTGANG_BATCH = "Batch: frame {gedaan} van {totaal} · {fps:.1f} fps"
 KLAAR_BATCH = "Batch klaar: {aantal} video's geblurd."
 CONTROLE_TITEL = "Controle voor het exporteren"
 CONTROLE_VRAAG = (
-    "Deze sporen zijn kort of onzeker en kunnen een vergissing zijn:\n\n{lijst}\n\n"
-    "Wil je ze eerst nakijken?"
+    "Deze sporen zijn kort of onzeker (mogelijk een vergissing) of staan op niet blurren, "
+    "dus blijven ze herkenbaar in de export:\n\n{lijst}\n\nWil je ze eerst nakijken?"
 )
 CONTROLE_REGEL = "  · {naam} ({tijd}, {reden})"
-CONTROLE_REDEN = {"kort": "heel kort", "onzeker": "onzeker"}
+CONTROLE_REDEN = {"kort": "heel kort", "onzeker": "onzeker", "ongeblurd": "niet geblurd"}
 CONTROLE_TOCH = "Toch exporteren"
 CONTROLE_NAKIJKEN = "Eerst nakijken"
 STUK_BEGIN = "Vanaf hier"
