@@ -104,7 +104,8 @@ class _Gebied:
 def blur_frame(
     beeld: Beeld, personen: Mapping[int, Persoon], keuze: Blurkeuze, nummer: int = 0
 ) -> Beeld:
-    """Pixeleert het beeld volgens de keuze (op een kopie) en geeft het resultaat terug.
+    """Pixeleert het beeld volgens de keuze (op een kopie) en geeft het resultaat terug; is er
+    niets te blurren, dan komt het beeld zelf terug (geen kopie van een heel frame).
 
     `personen` is per persoon-id de persoon in dit frame, `nummer` het framenummer voor de
     maskers. Met `keuze.achtergrond` gaat het hele beeld eerst op slot en komt alleen scherp terug
@@ -127,6 +128,8 @@ def blur_frame(
             xs, ys = [p[0] for p in punten], [p[1] for p in punten]
             gebied = _Gebied(Box(min(xs), min(ys), max(xs), max(ys)), masker.vorm, punten, 0.0)
             (blur if masker.blurren else vrij).append(gebied)
+    if not (blur or keuze.achtergrond):
+        return beeld
     resultaat = beeld.copy()
     hoogte, breedte = beeld.shape[:2]
     if keuze.achtergrond:
