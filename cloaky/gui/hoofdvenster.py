@@ -56,7 +56,7 @@ from cloaky.kern.project import EXTENSIE, Project, Werk, bewaar, laad
 from cloaky.kern.rapport import maak_rapport
 from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
 from cloaky.kern.tijdlijn import segmenten
-from cloaky.kern.typen import Soort
+from cloaky.kern.typen import Soort, standaardnaam
 
 # Voor een export met alleen handmatige maskers: geen automatisch gevonden personen
 LEGE_ANALYSE = Analyse({}, "-")
@@ -576,6 +576,15 @@ class Hoofdvenster(QMainWindow):
             keuze, maskers=list(self._sessie.maskers), wissels=dict(self._sessie.wissels)
         )
 
+    def _sessiekeuze(self, sessie: Sessie) -> Blurkeuze:
+        """De blurkeuze voor één camera: de algemene instellingen met zijn eigen keuzes."""
+        return replace(
+            self._zijpaneel.keuze(),
+            afwijkend=dict(sessie.afwijkend),
+            maskers=list(sessie.maskers),
+            wissels=dict(sessie.wissels),
+        )
+
     # --- handmatige maskers ---------------------------------------------------------------
 
     def _maskers_in_beeld(self) -> list[Maskerweergave]:
@@ -834,20 +843,10 @@ class Hoofdvenster(QMainWindow):
     def _exporteer_sense(self) -> None:
         """Alle geanalyseerde camera's in één keer naar een nieuwe export."""
         assert self._sessie
-        keuze = self._zijpaneel.keuze()
-        self._sessie.afwijkend = self._zijpaneel.afwijkend()
+        self._onthoud_keuze()
         # Standaard en omkeren gelden voor alle camera's; uitzonderingen per persoon per camera
         taken = [
-            SenseTaak(
-                s.pad,
-                s.analyse or LEGE_ANALYSE,
-                replace(
-                    keuze,
-                    afwijkend=dict(s.afwijkend),
-                    maskers=list(s.maskers),
-                    wissels=dict(s.wissels),
-                ),
-            )
+            SenseTaak(s.pad, s.analyse or LEGE_ANALYSE, self._sessiekeuze(s))
             for s in self._sessies
             if s.bewerkt
         ]
@@ -869,7 +868,7 @@ class Hoofdvenster(QMainWindow):
             return
         doel = Path(gekozen) / (wortel.name + teksten.EXPORT_SENSE_SUFFIX)
         rapport = "\n".join(
-            self._rapport(s, s.titel, doel.name, replace(keuze, afwijkend=dict(s.afwijkend)))
+            self._rapport(s, s.titel, doel.name, self._sessiekeuze(s))
             for s in self._sessies
             if s.bewerkt
         )
@@ -929,20 +928,28 @@ class Hoofdvenster(QMainWindow):
         )
 
     def _controle_akkoord(self) -> bool:
-        """Waarschuwt voor korte, onzekere of ongeblurde sporen; False bij eerst nakijken."""
-        if not self._analyse or not self._bron:
-            return True
-        twijfels = controleer(self._analyse, self._bron.fps, self._keuze())
+        """Waarschuwt voor korte, onzekere of ongeblurde sporen in alle te exporteren camera's;
+        False als de gebruiker die eerst wil nakijken."""
+        self._onthoud_keuze()
+        # Bij een gewone video is dit de ene sessie, bij een Sense-export elke geanalyseerde camera
+        sessies = [s for s in self._sessies if s.bewerkt]
+        twijfels = [
+            (s, t)
+            for s in sessies
+            for t in controleer(s.analyse or LEGE_ANALYSE, s.bron.fps, self._sessiekeuze(s))
+        ]
         if not twijfels:
             return True
-        fps = self._bron.fps
+        # Bij meer camera's staat de cameranaam voor elke regel
+        meer = len(self._sessies) > 1
         lijst = "\n".join(
             teksten.CONTROLE_REGEL.format(
-                naam=self._zijpaneel.naam_van(t.persoon_id),
-                tijd=tijd(t.frame / fps),
+                naam=(f"{self._namen[self._sessies.index(s)]}: " if meer else "")
+                + (s.namen.get(t.persoon_id) or standaardnaam(t.persoon_id)),
+                tijd=tijd(t.frame / s.bron.fps),
                 reden=teksten.CONTROLE_REDEN[t.reden.value],
             )
-            for t in twijfels[:8]
+            for s, t in twijfels[:8]
         )
         vraag = QMessageBox(self)
         vraag.setWindowTitle(teksten.CONTROLE_TITEL)
@@ -953,7 +960,10 @@ class Hoofdvenster(QMainWindow):
         vraag.exec()
         if vraag.clickedButton() is toch:
             return True
-        self._balk.zoek(twijfels[0].frame)
+        sessie, eerste = twijfels[0]
+        if sessie is not self._sessie:
+            self._activeer(self._sessies.index(sessie))
+        self._balk.zoek(eerste.frame)
         return False
 
     def _klaar_export(self, doel: str, encoder: str, rapport: str) -> None:
