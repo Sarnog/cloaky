@@ -95,6 +95,7 @@ def exporteer(
         breedte, hoogte = bron.breedte // 2 * 2, bron.hoogte // 2 * 2
         rate = Fraction(bron.fps).limit_denominator(1000)
         uit, stroom, encoder = _open_uitvoer(pad_uit, breedte, hoogte, rate)
+        formaat = stroom.codec_context.pix_fmt or "yuv420p"
         geluid = _geluidsstroom(pad_in, uit)
         afgebroken = False
         try:

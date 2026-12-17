@@ -9,6 +9,39 @@ hardware-decoder of -encoder) staat als fout in het rapport.
 
 De cpu-belasting is het gemiddelde over alle kernen (100% = elke kern de hele tijd bezig).
 
+## Baseline op de laptop, 2026-12-17 (versie 1.14.0)
+
+Intel i5-8265U (4 kernen, 8 threads), 8 GB (tijdens de meting weinig vrij), UHD 620, OpenVINO
+2026.5.1, FFmpeg 9.1. Zelfde video (2560x1920, 200 beelden). Gpu-belasting uit Taakbeheer ("3D"-motor,
+hele pc).
+
+| Stap | Tempo | CPU Cloaky | GPU gem./piek | CPU pc gem./piek |
+|---|---|---|---|---|
+| Decoderen software, alle threads | 73 fps | 47% | | |
+| Decoderen software, 1 thread | 55 fps | 40% | | |
+| Decoderen D3D11VA | 43 fps | 22% | | |
+| Decoderen QSV | 40 fps | 25% | | |
+| Analyseren automatisch (koos GPU) | 10-12 fps | 23% | 29% / 57% | 52% / 100% |
+| Analyseren alleen GPU (31 ms/tegel) | 11,4 fps | 25% | 42% / 86% | 41% / 55% |
+| Analyseren alleen CPU (73 ms/tegel) | 7,5 fps | 63% | 6% / 19% | 81% / 100% |
+| Exporteren libx264 | 22 fps | 59% | 8% / 9% | 74% / 97% |
+| Exporteren mpeg4 (terugval) | 33 fps | 55% | | |
+
+Bevindingen en wat ermee gedaan is:
+
+1. **QSV-encoder werd nooit gebruikt.** `h264_qsv` opent alleen met pixelformaat nv12; Cloaky bood
+   yuv420p aan, dus viel hij stil terug op libx264. Met nv12: 22,6 naar 27,7 fps, CPU 59% naar 42%,
+   piekgeheugen 711 naar 526 MB (proef op de laptop). **Opgelost in 1.14.0** (pixelformaat per encoder).
+   Beeldkwaliteit en bestandsgrootte zijn nog niet vergeleken.
+2. **Hardware-decode is hier trager dan software** (43 en 40 tegen 73 fps) en haalt alleen CPU weg
+   (22% tegen 47%). De decoder is nooit de bottleneck (analyse haalt 10 fps), dus Cloaky houdt
+   software-decode. Heroverwegen bij 4K/8K HEVC, waar software-decode wel knelt: nog niet gemeten.
+3. **De iGPU wordt bij analyseren niet vol benut** (gemiddeld 42%): ruimte voor meer gelijktijdig werk
+   of een snellere voorbereiding van de tegels (open punt).
+4. Piekgeheugen stond altijd op 0 door ontbrekende types bij de Windows-aanroep. **Opgelost.**
+5. De Intel-driver schrijft `kernel.errors.txt` in de werkmap van de app (open punt: werkmap op de
+   datamap zetten).
+
 ## Baseline 2026-12-17 (versie 1.13.x, vóór optimalisaties)
 
 Meetomgeving: cloud-container, 4 vcpu Intel Xeon 2,1 GHz, 16 GB, **geen gpu**, FFmpeg 9.1,
