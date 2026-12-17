@@ -433,3 +433,17 @@ def test_naam_wijzigen_vanuit_tijdlijn_en_beeld(
     monkeypatch.setattr(QInputDialog, "getText", lambda *_, **__: ("Deur", True))
     venster._weergave.masker_hernoemen.emit(0)
     assert venster._sessie.maskers[0].naam == "Deur"
+
+
+def test_analyse_wordt_onthouden_bij_opnieuw_openen(qtbot: QtBot, video: Path) -> None:
+    venster = Hoofdvenster()
+    qtbot.addWidget(venster)
+    venster._laad([(video, video.name)])
+    venster._masker_nieuw(Vorm.RECHTHOEK)
+    venster._getekend(Vorm.RECHTHOEK, ((10.0, 10.0), (60.0, 60.0)))
+    venster.close()
+
+    nieuw = Hoofdvenster()
+    qtbot.addWidget(nieuw)
+    nieuw._laad([(video, video.name)])
+    assert nieuw._sessie is not None and len(nieuw._sessie.maskers) == 1
