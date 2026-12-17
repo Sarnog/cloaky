@@ -118,3 +118,9 @@ def test_kenteken_wordt_nooit_als_gezicht_geblurd() -> None:
     assert uit.modus(1, 0) is Modus.PERSOON
     # Een eigen keuze per object wint van het vinkje van de soort
     assert Blurkeuze(afwijkend={PLAAT: Modus.GEEN}).modus(PLAAT, 0) is Modus.GEEN
+
+
+def test_zonder_blur_komt_het_beeld_zelf_terug() -> None:
+    # Geen kopie van een heel frame als er niets te blurren valt
+    beeld = np.zeros((20, 20, 3), np.uint8)
+    assert blur_frame(beeld, {}, Blurkeuze()) is beeld

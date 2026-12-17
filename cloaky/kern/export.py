@@ -2,6 +2,7 @@
 
 import shutil
 from collections.abc import Iterator
+from contextlib import AbstractContextManager
 from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple, cast
@@ -16,6 +17,7 @@ from cloaky import teksten
 from cloaky.kern.analyse import Analyse, Voortgang
 from cloaky.kern.blur import Blurkeuze, blur_frame
 from cloaky.kern.bron import Beeld, Videobron
+from cloaky.kern.draad import vooruit_lezen
 from cloaky.kern.sense import (
     Camera,
     FragmentSchrijver,
@@ -46,6 +48,9 @@ ENCODERS_8K: tuple[tuple[str, dict[str, str]], ...] = (
 # Vanaf zoveel pixels per beeld
 GROOT_BEELD = 4096 * 2304
 
+# Zoveel geblurde frames staan klaar voor de encoder (yuv420p: bij 8K ruim 50 MB per frame)
+KLAAR = 3
+
 SENSE_ENCODER = "libx264"
 SENSE_OPTIES = {
     "preset": "veryfast",
@@ -69,7 +74,7 @@ def exporteer(
     # Schrijven naar het bronbestand (ook via een hardlink) wist het origineel voor het gelezen is
     if pad_uit.exists() and pad_uit.samefile(pad_in):
         raise ValueError(teksten.FOUT_EXPORT_ZELFDE)
-    with Videobron(pad_in) as bron, bron.vooruit() as frames:
+    with Videobron(pad_in) as bron:
         # Even afmetingen zijn voor yuv420p verplicht; een oneven laatste rij/kolom vervalt
         breedte, hoogte = bron.breedte // 2 * 2, bron.hoogte // 2 * 2
         rate = Fraction(bron.fps).limit_denominator(1000)
@@ -77,16 +82,17 @@ def exporteer(
         geluid = _geluidsstroom(pad_in, uit)
         afgebroken = False
         try:
-            for teller, (nummer, beeld) in enumerate(frames):
-                personen = analyse.per_frame.get(nummer, {})
-                frame = av.VideoFrame.from_ndarray(
-                    blur_frame(beeld, personen, keuze, nummer)[:hoogte, :breedte], format="bgr24"
-                )
-                frame.pts = teller
-                uit.mux(stroom.encode(frame))
-                if not voortgang(nummer + 1, bron.aantal):
-                    afgebroken = True
-                    break
+            # Drie stappen op eigen threads: decoderen, blurren en (hier) coderen en wegschrijven
+            with (
+                bron.vooruit() as frames,
+                _geblurd(frames, analyse, keuze, breedte, hoogte) as klaar,
+            ):
+                for teller, (nummer, frame) in enumerate(klaar):
+                    frame.pts = teller
+                    uit.mux(stroom.encode(frame))
+                    if not voortgang(nummer + 1, bron.aantal):
+                        afgebroken = True
+                        break
             if not afgebroken:
                 # Leegmaken van de encoder: de laatste frames zitten nog in de wachtrij
                 uit.mux(stroom.encode())
@@ -98,6 +104,25 @@ def exporteer(
         pad_uit.unlink()
         return None
     return encoder
+
+
+def _geblurd(
+    frames: Iterator[tuple[int, Beeld]],
+    analyse: Analyse,
+    keuze: Blurkeuze,
+    breedte: int,
+    hoogte: int,
+) -> AbstractContextManager[Iterator[tuple[int, av.VideoFrame]]]:
+    """De frames geblurd en omgezet naar yuv420p, op een eigen thread: de omzetting hoort bij het
+    blurren, zodat de encoder alleen nog hoeft te coderen."""
+
+    def blur() -> Iterator[tuple[int, av.VideoFrame]]:
+        for nummer, beeld in frames:
+            geblurd = blur_frame(beeld, analyse.per_frame.get(nummer, {}), keuze, nummer)
+            frame = av.VideoFrame.from_ndarray(geblurd[:hoogte, :breedte], format="bgr24")
+            yield nummer, frame.reformat(format="yuv420p")
+
+    return vooruit_lezen(blur(), KLAAR)
 
 
 def _geluidsstroom(pad_in: Path, uit: av.container.OutputContainer) -> AudioStream | None:
@@ -175,8 +200,13 @@ def exporteer_sense(taken: list[SenseTaak], uit: Path, voortgang: Voortgang) -> 
     try:
         for taak, bron in zip(taken, brons, strict=True):
             nieuw = uit / taak.camera_map.relative_to(wortel)
-            with bron, bron.vooruit() as frames:
-                klaar = _schrijf_camera(bron, frames, nieuw, taak, deel(voortgang, gedaan, totaal))
+            hoogte, breedte = bron.hoogte // 2 * 2, bron.breedte // 2 * 2
+            with (
+                bron,
+                bron.vooruit() as frames,
+                _geblurd(frames, taak.analyse, taak.keuze, breedte, hoogte) as geblurd,
+            ):
+                klaar = _schrijf_camera(bron, geblurd, nieuw, deel(voortgang, gedaan, totaal))
             if not klaar:
                 shutil.rmtree(uit)
                 return None
@@ -194,19 +224,18 @@ def deel(voortgang: Voortgang, begin: int, totaal: int) -> Voortgang:
 
 def _schrijf_camera(
     bron: SenseBron,
-    frames: Iterator[tuple[int, Beeld]],
+    frames: Iterator[tuple[int, av.VideoFrame]],
     nieuw: Path,
-    taak: SenseTaak,
     voortgang: Voortgang,
 ) -> bool:
-    """Blurt alle frames en schrijft ze per fragment; False als de gebruiker annuleert."""
+    """Schrijft de geblurde frames per fragment; False als de gebruiker annuleert."""
     groottes: dict[str, int] = {}
     fragmenten = [lees_fragment(f) for f in bron.camera.fragmenten]
     fragment = -1
     schrijver: FragmentSchrijver | None = None
     encoder: VideoCodecContext | None = None
     try:
-        for nummer, beeld in frames:
+        for nummer, frame in frames:
             # Een nieuw fragment krijgt zijn eigen bestand en encoder: het begint met een
             # sleutelframe
             if fragment < 0 or nummer >= bron.begin[fragment + 1]:
@@ -221,13 +250,6 @@ def _schrijf_camera(
                 encoder = _sense_encoder(bron)
                 groottes[pad.parent.name + "/" + pad.name.removesuffix(".Video.data")] = 0
             assert schrijver and encoder
-            personen = taak.analyse.per_frame.get(nummer, {})
-            frame = av.VideoFrame.from_ndarray(
-                blur_frame(beeld, personen, taak.keuze, nummer)[
-                    : bron.hoogte // 2 * 2, : bron.breedte // 2 * 2
-                ],
-                format="bgr24",
-            )
             frame.pts = nummer - bron.begin[fragment]
             # Sleutelframes staan vast in de kop van elk record: de encoder volgt het origineel
             if fragmenten[fragment][1][nummer - bron.begin[fragment]].sleutel:
