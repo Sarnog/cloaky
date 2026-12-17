@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication
 from cloaky import teksten
 from cloaky.gui.hoofdvenster import Hoofdvenster
 from cloaky.kern.detector import voorlaad
+from cloaky.kern.logboek import start_logboek
 from cloaky.kern.systeem import zelftest
 
 ZELFTEST_LOG = "cloaky-zelftest.log"
@@ -19,6 +20,7 @@ ZELFTEST_LOG = "cloaky-zelftest.log"
 
 def main() -> int:
     """Start de GUI en geeft de exitcode van de Qt-eventlus terug."""
+    start_logboek()
     app = QApplication(sys.argv)
     app.setApplicationName(teksten.APP_NAAM)
     gui = files("cloaky.gui")

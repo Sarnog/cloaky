@@ -1,7 +1,6 @@
 """YOLO26 via OpenVINO: per frame alle personen (met lichaamspunten), kentekens en voertuigen."""
 
 import json
-import os
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future
@@ -21,6 +20,7 @@ import openvino as ov
 
 from cloaky import teksten
 from cloaky.kern.bron import Beeld
+from cloaky.kern.logboek import datamap
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon, Soort
 
 # Het snelle (n) en het nauwkeurige (s) model; s is ruim twee keer trager maar vindt meer personen
@@ -331,7 +331,7 @@ def gedeelde_detector(kwaliteit: Kwaliteit = Kwaliteit.SNEL) -> Detector | Gemen
 
 
 def _cachemap() -> Path:
-    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "Cloaky" / "modelcache"
+    return datamap() / "modelcache"
 
 
 def _opstellingen(core: ov.Core, alleen_cpu: bool, keuze: str | None) -> list[Opstelling]:
