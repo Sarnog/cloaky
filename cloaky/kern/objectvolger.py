@@ -27,6 +27,9 @@ SJABLOON = (2, 128)
 ZOEKEN = (4, 256)
 # Het model geeft het object terug op een raster van zoveel cellen
 RASTER = 16
+# Het zoekgebied weegt zwaarder naar het midden (Hann-venster, zoals bij OSTrack), zodat een
+# gelijkend voorwerp aan de rand het object niet overneemt; zoveel is het aandeel van het venster
+VENSTER = 0.49
 # Onder deze zekerheid van het model is het object kwijt
 MIN_SCORE = 0.2
 # Invoer: RGB met de ImageNet-waarden
@@ -37,6 +40,8 @@ MIN_ZIJDE = 4
 # Een meting is opwarmen en daarna het gemiddelde van zoveel rondes
 OPWARMEN = 2
 METING = 5
+
+HANN = np.outer(np.hanning(RASTER), np.hanning(RASTER)).astype(np.float32)
 
 Vak = tuple[float, float, float, float]
 
@@ -60,21 +65,27 @@ def volgmodel(keuze: str | None) -> Volgmodel:
     """Compileert het model op elk rekenapparaat (CPU en iedere GPU) en houdt het snelste.
 
     Volgen gaat frame na frame, dus telt de wachttijd per frame en niet de doorvoer: apparaten
-    combineren helpt hier niet, het snelste apparaat wel. Een gekozen apparaat
-    wordt niet vergeleken.
+    combineren helpt hier niet, het snelste apparaat wel.
     """
     core = nieuwe_core()
     model = core.read_model(str(files("cloaky.modellen").joinpath(MODEL)))
-    apparaten = rekenapparaten()
+    apparaten = list(rekenapparaten())
+    # Een gekozen apparaat wordt niet vergeleken; werkt het niet (driver), dan alle apparaten
+    for groep in ([keuze] if keuze in apparaten else [], apparaten):
+        kandidaten = _compileer_en_meet(core, model, groep)
+        if kandidaten:
+            return min(kandidaten, key=attrgetter("duur"))
+    raise RuntimeError(teksten.FOUT_GEEN_CPU)
+
+
+def _compileer_en_meet(core: ov.Core, model: ov.Model, apparaten: list[str]) -> list[Volgmodel]:
     kandidaten = []
-    for apparaat in [keuze] if keuze in apparaten else apparaten:
-        # Een defecte driver laat dit apparaat afvallen; de CPU is er altijd
+    for apparaat in apparaten:
+        # Een defecte driver laat dit apparaat afvallen
         with suppress(RuntimeError):
             gecompileerd = core.compile_model(model, apparaat, {"PERFORMANCE_HINT": "LATENCY"})
             kandidaten.append(Volgmodel(gecompileerd, apparaat, _meet(gecompileerd)))
-    if not kandidaten:
-        raise RuntimeError(teksten.FOUT_GEEN_CPU)
-    return min(kandidaten, key=attrgetter("duur"))
+    return kandidaten
 
 
 def volgapparaat() -> str:
@@ -139,7 +150,8 @@ class ObjectVolger:
         score, grootte, verschuiving = self._verzoek.infer(
             {"template": self._sjabloon, "search": zoek}
         ).values()
-        rij, kolom = np.unravel_index(np.argmax(score[0, 0]), score.shape[2:])
+        gewogen = score[0, 0] * (1 - VENSTER) + HANN * VENSTER
+        rij, kolom = np.unravel_index(np.argmax(gewogen), gewogen.shape)
         if score[0, 0, rij, kolom] < MIN_SCORE:
             return None
         # Midden (met verschuiving binnen de cel) en afmeting als aandeel van de uitsnede, terug

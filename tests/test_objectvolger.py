@@ -1,7 +1,10 @@
 """Een object volgen met het ViT-model: uitsnede, volgen over frames en kiezen van het apparaat."""
 
 import numpy as np
+import openvino as ov
+from pytest import MonkeyPatch
 
+from cloaky.kern import objectvolger
 from cloaky.kern.detector import rekenapparaten
 from cloaky.kern.objectvolger import ZOEKEN, ObjectVolger, _uitsnede, volgmodel
 
@@ -48,3 +51,16 @@ def test_gekozen_apparaat_wordt_gebruikt_en_onbekend_valt_terug() -> None:
     assert cpu.apparaat == "CPU" and cpu.duur > 0 and "CPU" in cpu.beschrijving
     # Een apparaat dat er niet is, wordt automatisch gekozen uit wat er wel is
     assert volgmodel("GPU.9").apparaat in rekenapparaten()
+
+
+def test_defect_vastgezet_apparaat_valt_terug_op_de_rest(monkeypatch: MonkeyPatch) -> None:
+    echte = ov.Core.compile_model
+
+    def compileer(self: ov.Core, model: ov.Model, apparaat: str, opties: dict[str, str]) -> object:
+        if apparaat == "GPU.7":
+            raise RuntimeError("driver defect")
+        return echte(self, model, apparaat, opties)
+
+    monkeypatch.setattr(objectvolger, "rekenapparaten", lambda: {"GPU.7": "kapot", "CPU": "cpu"})
+    monkeypatch.setattr(ov.Core, "compile_model", compileer)
+    assert volgmodel("GPU.7").apparaat == "CPU"
