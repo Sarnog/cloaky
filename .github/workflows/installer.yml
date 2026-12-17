@@ -42,6 +42,17 @@ jobs:
             Get-Content "$env:TEMP\cloaky-zelftest.log" -ErrorAction SilentlyContinue
             throw "Zelftest mislukt met code $($test.ExitCode)"
           }
+          # Update over een bestaande installatie, met Cloaky nog draaiend en het exe-bestand
+          # kortstondig vastgehouden (zoals een virusscanner): de setup moet dit zelf oplossen
+          $draait = Start-Process "$app\Cloaky.exe" -PassThru
+          Start-Sleep 3
+          $slot = [IO.File]::Open("$app\Cloaky.exe", "Open", "Read", "Read")
+          $update = Start-Process $setup -ArgumentList "/VERYSILENT", "/CURRENTUSER" -PassThru
+          Start-Sleep 4
+          $slot.Dispose()
+          $update.WaitForExit()
+          if ($update.ExitCode -ne 0) { throw "Update mislukt met code $($update.ExitCode)" }
+          if (-not (Test-Path "$app\Cloaky.exe")) { throw "Update liet Cloaky.exe niet achter" }
           Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT" -Wait
           if (Test-Path "$app\Cloaky.exe") { throw "Verwijderen liet Cloaky.exe achter" }
           "Installatie: $((Get-Item $setup).Length / 1MB) MB setup, zelftest en verwijderen geslaagd"
