@@ -28,23 +28,31 @@ from cloaky.kern.sense import (
     pas_blokken_aan,
 )
 
+
+class Encoder(NamedTuple):
+    naam: str
+    opties: dict[str, str]
+    # De hardware-encoders van Intel (QSV) openen alleen met nv12 (gemeten: met yuv420p valt QSV
+    # stil af en gaat de export op de CPU); de andere nemen yuv420p
+    formaat: str = "yuv420p"
+
+
 # Op volgorde van voorkeur, met de kwaliteitsinstelling per encoder: de hardware-encoders van de
 # GPU (Intel QSV, Nvidia NVENC, AMD AMF) zijn het snelst, en een encoder zonder passende hardware
 # valt bij het openen af; libx264 en mpeg4 werken overal
-ENCODERS: tuple[tuple[str, dict[str, str]], ...] = (
-    ("h264_qsv", {"global_quality": "23"}),
-    ("h264_nvenc", {"rc": "vbr", "cq": "23"}),
-    ("h264_amf", {"rc": "cqp", "qp_i": "23", "qp_p": "23"}),
-    ("libx264", {"crf": "20", "preset": "veryfast"}),
-    ("mpeg4", {"qscale": "3"}),
+ENCODERS: tuple[Encoder, ...] = (
+    Encoder("h264_qsv", {"global_quality": "23"}, "nv12"),
+    Encoder("h264_nvenc", {"rc": "vbr", "cq": "23"}),
+    Encoder("h264_amf", {"rc": "cqp", "qp_i": "23", "qp_p": "23"}),
+    Encoder("libx264", {"crf": "20", "preset": "veryfast"}),
+    Encoder("mpeg4", {"qscale": "3"}),
 )
 
-
 # Boven 4K kunnen de H.264-hardware-encoders niet meer (AVC-limiet): dan eerst HEVC proberen
-ENCODERS_8K: tuple[tuple[str, dict[str, str]], ...] = (
-    ("hevc_qsv", {"global_quality": "23"}),
-    ("hevc_nvenc", {"rc": "vbr", "cq": "23"}),
-    ("hevc_amf", {"rc": "cqp", "qp_i": "23", "qp_p": "23"}),
+ENCODERS_8K: tuple[Encoder, ...] = (
+    Encoder("hevc_qsv", {"global_quality": "23"}, "nv12"),
+    Encoder("hevc_nvenc", {"rc": "vbr", "cq": "23"}),
+    Encoder("hevc_amf", {"rc": "cqp", "qp_i": "23", "qp_p": "23"}),
 )
 # Vanaf zoveel pixels per beeld
 GROOT_BEELD = 4096 * 2304
@@ -93,7 +101,14 @@ def exporteer(
             # Drie stappen op eigen threads: decoderen, blurren en (hier) coderen en wegschrijven
             with (
                 bron.vooruit() as frames,
-                _geblurd(frames, analyse, keuze, breedte, hoogte) as klaar,
+                _geblurd(
+                    frames,
+                    analyse,
+                    keuze,
+                    breedte,
+                    hoogte,
+                    stroom.codec_context.pix_fmt or "yuv420p",
+                ) as klaar,
             ):
                 for teller, (nummer, frame) in enumerate(klaar):
                     frame.pts = teller
@@ -120,15 +135,16 @@ def _geblurd(
     keuze: Blurkeuze,
     breedte: int,
     hoogte: int,
+    formaat: str = "yuv420p",
 ) -> AbstractContextManager[Iterator[tuple[int, av.VideoFrame]]]:
-    """De frames geblurd en omgezet naar yuv420p, op een eigen thread: de omzetting hoort bij het
-    blurren, zodat de encoder alleen nog hoeft te coderen."""
+    """De frames geblurd en omgezet naar het pixelformaat van de encoder, op een eigen thread: de
+    omzetting hoort bij het blurren, zodat de encoder alleen nog hoeft te coderen."""
 
     def blur() -> Iterator[tuple[int, av.VideoFrame]]:
         for nummer, beeld in frames:
             geblurd = blur_frame(beeld, analyse.per_frame.get(nummer, {}), keuze, nummer)
             frame = av.VideoFrame.from_ndarray(geblurd[:hoogte, :breedte], format="bgr24")
-            yield nummer, frame.reformat(format="yuv420p")
+            yield nummer, frame.reformat(format=formaat)
 
     diepte = frames_in_budget(breedte * hoogte * 3 // 2, DEEL_KLAAR, 1, KLAAR)
     return vooruit_lezen(blur(), diepte)
@@ -160,14 +176,14 @@ def _open_uitvoer(
     pad: Path, breedte: int, hoogte: int, rate: Fraction
 ) -> tuple[av.container.OutputContainer, VideoStream, str]:
     """Opent de eerste encoder uit ENCODERS die op deze pc werkt."""
-    for naam, opties in (ENCODERS_8K if breedte * hoogte > GROOT_BEELD else ()) + ENCODERS:
+    for naam, opties, formaat in (ENCODERS_8K if breedte * hoogte > GROOT_BEELD else ()) + ENCODERS:
         uit = av.open(str(pad), "w")
         try:
             if naam == "libx264":
                 kijk = frames_in_budget(breedte * hoogte * 3, DEEL_ENCODER, 2, VOORUIT_ENCODER)
                 opties = {**opties, "rc-lookahead": str(kijk)}
             stroom = cast(VideoStream, uit.add_stream(naam, rate=rate, options=opties))
-            stroom.width, stroom.height, stroom.pix_fmt = breedte, hoogte, "yuv420p"
+            stroom.width, stroom.height, stroom.pix_fmt = breedte, hoogte, formaat
             stroom.codec_context.open()
         except (av.error.FFmpegError, ValueError):
             # Encoder ontbreekt of de hardware ontbreekt: volgende proberen
