@@ -32,7 +32,7 @@ from cloaky.gui.tijdlijn import Baan, Tijdlijn
 from cloaky.gui.videoweergave import Kader, Maskerweergave, Videoweergave
 from cloaky.gui.werker import Werker
 from cloaky.gui.zijpaneel import Zijpaneel
-from cloaky.kern.analyse import Analyse, analyseer, voeg_samen
+from cloaky.kern.analyse import Analyse, Voortgang, analyseer, voeg_samen
 from cloaky.kern.batch import uitvoerpad, verwerk
 from cloaky.kern.blur import Blurkeuze, Modus, blur_frame
 from cloaky.kern.bron import Bron
@@ -655,8 +655,13 @@ class Hoofdvenster(QMainWindow):
             sessie.maskers[index] = nieuw
             self._toon_maskers()
 
+        def volg(voortgang: Voortgang) -> Masker | None:
+            # Eigen bron: een videobestand is niet thread-safe en het venster leest de zijne ook
+            with open_bron(sessie.pad) as eigen:
+                return volg_masker(eigen, masker, begin, voortgang)
+
         self._taken.start(
-            lambda voortgang: volg_masker(sessie.bron, masker, begin, voortgang),
+            volg,
             teksten.VOORTGANG_VOLGEN,
             klaar,
         )

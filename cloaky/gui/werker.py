@@ -1,5 +1,6 @@
 """Zware taken (analyse, export) op een aparte thread, zodat het venster bruikbaar blijft."""
 
+import logging
 from collections.abc import Callable
 
 from PySide6.QtCore import QThread, Signal
@@ -20,6 +21,7 @@ class Werker(QThread):
         try:
             self.klaar.emit(self._taak(self._meld))
         except Exception as fout:
+            logging.exception("Taak mislukt")
             self.mislukt.emit(str(fout))
 
     def _meld(self, gedaan: int, totaal: int) -> bool:
