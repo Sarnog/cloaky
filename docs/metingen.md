@@ -137,6 +137,6 @@ De grens (detectie minstens om de 2 beelden bij beweging) dekte meer, maar maakt
 
 Snelheid ~2,3x boven de variant met grens (7-8 fps). Zonder startregel was het gemist-aantal hoger (Sense cam1 146, cam2 104, juezmx 74).
 
-## Detectie-interval "Automatisch, nauwkeuriger" (1.17.0)
+## Detectie-interval "Automatisch, nauwkeuriger" (1.18.0)
 
 Laptopmeting op deurbel_juezmx, alleen personen: het grotere model (Nauwkeurig) sluit de gaten niet (81/120 beelden met vak in 41-47 s bij elk beeld, gelijk aan Gemengd; auto 18/120 voor beide) en kost fps (12,4 tegen 18,5). Een vaker hele-beeld-ronde helpt weinig (1 s: 24/120 bij 13,1 fps). Het gat zit dus in het detectie-interval van de automatische stand. Daarom een extra keuze in de lijst die het automatische interval op 2 begrenst (trager, vaker detecteren). Kentekens en voertuigen: automatisch even goed gedekt als bij elk beeld (0 gemist, behalve 150 van 20275 automerken op Sense 2).
