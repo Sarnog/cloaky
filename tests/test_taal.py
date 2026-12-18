@@ -35,6 +35,12 @@ def _plaatshouders(waarde: Any) -> set[str]:
     return set().union(*(_plaatshouders(i) for i in items))
 
 
+def test_eerste_macos_taal_uit_defaults() -> None:
+    assert taal._eerste_macos_taal('(\n    "nl-NL",\n    "en-NL"\n)') == "nl-NL"
+    assert taal._eerste_macos_taal("(\n    fr\n)") == "fr"
+    assert taal._eerste_macos_taal("") == ""
+
+
 def test_vier_talen_zijn_beschikbaar() -> None:
     assert taal.beschikbaar() == {
         "de": "Deutsch",

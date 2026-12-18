@@ -20,7 +20,15 @@ _crashbestand: TextIO | None = None
 
 
 def datamap() -> Path:
-    """Map voor alles wat Cloaky lokaal bewaart (modelcache, instellingen, logboek)."""
+    """Map voor alles wat Cloaky lokaal bewaart (modelcache, instellingen, logboek).
+
+    CLOAKY_DATAMAP wijst een andere map aan (tests, draagbaar gebruik); anders de gebruikelijke
+    plek van het systeem: %LOCALAPPDATA% op Windows, ~/Library/Application Support op macOS.
+    """
+    if gekozen := os.environ.get("CLOAKY_DATAMAP"):
+        return Path(gekozen)
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Cloaky"
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "Cloaky"
 
 

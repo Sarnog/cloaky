@@ -100,4 +100,4 @@ def _eigen_datamap(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Elke test bewaart zijn analyses in een eigen map, nooit in die van de echte gebruiker."""
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path_factory.mktemp("lokaal")))
+    monkeypatch.setenv("CLOAKY_DATAMAP", str(tmp_path_factory.mktemp("lokaal")))

@@ -1,9 +1,12 @@
 # PyInstaller-spec: bundelt Cloaky met Python, Qt, OpenVINO en FFmpeg in één map (onedir)
+import sys
+from importlib.metadata import version
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
 
 bron = Path(SPECPATH).parent / "cloaky"
+icns = str(Path(SPECPATH).parent / "Cloaky.icns")
 
 # De apparaat-plugins van OpenVINO (CPU, GPU, AUTO) worden pas tijdens het draaien op bestandsnaam
 # gezocht en zijn dus onzichtbaar voor de analyse van PyInstaller: zonder deze regel start de app
@@ -28,7 +31,20 @@ exe = EXE(
     a.scripts,
     exclude_binaries=True,
     name="Cloaky",
-    icon=str(bron / "gui" / "cloaky.ico"),
+    # Windows: .ico in de exe; macOS: .icns, door packaging/macos/bouw.sh klaargezet
+    icon=str(bron / "gui" / "cloaky.ico") if sys.platform == "win32" else icns,
     console=False,
 )
-COLLECT(exe, a.binaries, a.datas, name="Cloaky")
+verzameling = COLLECT(exe, a.binaries, a.datas, name="Cloaky")
+
+if sys.platform == "darwin":
+    # De .app-map die in de dmg komt. Zonder Apple-ontwikkelaarsaccount is hij niet genotariseerd:
+    # bouw.sh zet een ad-hoc handtekening (verplicht op Apple-chips), de gebruiker bevestigt eenmalig
+    BUNDLE(
+        verzameling,
+        name="Cloaky.app",
+        icon=icns,
+        bundle_identifier="nl.sarnog.cloaky",
+        version=version("cloaky"),
+        info_plist={"NSHighResolutionCapable": True, "LSMinimumSystemVersion": "12.0"},
+    )

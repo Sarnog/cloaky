@@ -81,7 +81,7 @@
     ],
     [
      "Menu Affichage, Thème",
-     "Clair, sombre ou automatique (comme Windows) ; mémorisé"
+     "Clair, sombre ou automatique (comme le système) ; mémorisé"
     ],
     [
      "Glisser avec le bouton droit",
@@ -353,7 +353,7 @@
  "MENU_ZOOM_HERSTEL": "Réinitialiser le zoom",
  "MENU_THEMA": "&Thème",
  "THEMA_NAMEN": {
-  "AUTOMATISCH": "Automatique (comme Windows)",
+  "AUTOMATISCH": "Automatique (comme le système)",
   "LICHT": "Clair",
   "DONKER": "Sombre"
  },

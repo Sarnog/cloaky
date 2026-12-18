@@ -81,7 +81,7 @@
     ],
     [
      "Menu Beeld, Thema",
-     "Licht, donker of automatisch (zoals Windows); wordt onthouden"
+     "Licht, donker of automatisch (zoals het systeem); wordt onthouden"
     ],
     [
      "Rechter muisknop slepen",
@@ -353,7 +353,7 @@
  "MENU_ZOOM_HERSTEL": "Zoom herstellen",
  "MENU_THEMA": "&Thema",
  "THEMA_NAMEN": {
-  "AUTOMATISCH": "Automatisch (zoals Windows)",
+  "AUTOMATISCH": "Automatisch (zoals het systeem)",
   "LICHT": "Licht",
   "DONKER": "Donker"
  },

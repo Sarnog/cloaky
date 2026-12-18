@@ -81,7 +81,7 @@
     ],
     [
      "View menu, Theme",
-     "Light, dark or automatic (like Windows); remembered"
+     "Light, dark or automatic (like the system); remembered"
     ],
     [
      "Drag with right mouse button",
@@ -353,7 +353,7 @@
  "MENU_ZOOM_HERSTEL": "Reset zoom",
  "MENU_THEMA": "&Theme",
  "THEMA_NAMEN": {
-  "AUTOMATISCH": "Automatic (like Windows)",
+  "AUTOMATISCH": "Automatic (like the system)",
   "LICHT": "Light",
   "DONKER": "Dark"
  },

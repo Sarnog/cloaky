@@ -81,7 +81,7 @@
     ],
     [
      "Menü Ansicht, Design",
-     "Hell, dunkel oder automatisch (wie Windows); wird gemerkt"
+     "Hell, dunkel oder automatisch (wie das System); wird gemerkt"
     ],
     [
      "Rechte Maustaste ziehen",
@@ -353,7 +353,7 @@
  "MENU_ZOOM_HERSTEL": "Zoom zurücksetzen",
  "MENU_THEMA": "&Design",
  "THEMA_NAMEN": {
-  "AUTOMATISCH": "Automatisch (wie Windows)",
+  "AUTOMATISCH": "Automatisch (wie das System)",
   "LICHT": "Hell",
   "DONKER": "Dunkel"
  },

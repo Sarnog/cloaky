@@ -30,6 +30,16 @@ def test_vrij_geheugen_telt_mee(monkeypatch: pytest.MonkeyPatch) -> None:
     assert frames_in_budget(FRAME_8K, 8, 1, 100) == 512 * MB // FRAME_8K
 
 
+def test_vrij_geheugen_op_macos_telt_vrij_inactief_en_speculatief() -> None:
+    vm_stat = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               1000.
+Pages active:                             5000.
+Pages inactive:                           2000.
+Pages speculative:                         500.
+"""
+    assert hardware._vrij_macos(vm_stat) == 3500 * 16384 // MB
+
+
 def test_meting_van_dit_proces_is_plausibel() -> None:
     assert hardware.geheugen_mb() >= hardware.vrij_mb() > 0
     assert hardware.kernen() >= 1

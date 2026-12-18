@@ -37,13 +37,17 @@ class Encoder(NamedTuple):
     formaat: str = "yuv420p"
 
 
+VIDEOTOOLBOX = {"flags": "+qscale", "global_quality": str(65 * 118)}  # 118 = FF_QP2LAMBDA
+
 # Op volgorde van voorkeur, met de kwaliteitsinstelling per encoder: de hardware-encoders van de
-# GPU (Intel QSV, Nvidia NVENC, AMD AMF) zijn het snelst, en een encoder zonder passende hardware
-# valt bij het openen af; libx264 en mpeg4 werken overal
+# GPU (Intel QSV, Nvidia NVENC, AMD AMF, Apple VideoToolbox) zijn het snelst, en een encoder zonder
+# passende hardware valt bij het openen af; libx264 en mpeg4 werken overal
 ENCODERS: tuple[Encoder, ...] = (
     Encoder("h264_qsv", {"global_quality": "23"}, "nv12"),
     Encoder("h264_nvenc", {"rc": "vbr", "cq": "23"}),
     Encoder("h264_amf", {"rc": "cqp", "qp_i": "23", "qp_p": "23"}),
+    # Apple (VideoToolbox, ook in de Apple-chip): kwaliteit 0-100, hoger is beter
+    Encoder("h264_videotoolbox", VIDEOTOOLBOX),
     Encoder("libx264", {"crf": "20", "preset": "veryfast"}),
     Encoder("mpeg4", {"qscale": "3"}),
 )
@@ -53,6 +57,7 @@ ENCODERS_8K: tuple[Encoder, ...] = (
     Encoder("hevc_qsv", {"global_quality": "23"}, "nv12"),
     Encoder("hevc_nvenc", {"rc": "vbr", "cq": "23"}),
     Encoder("hevc_amf", {"rc": "cqp", "qp_i": "23", "qp_p": "23"}),
+    Encoder("hevc_videotoolbox", VIDEOTOOLBOX),
 )
 # Vanaf zoveel pixels per beeld
 GROOT_BEELD = 4096 * 2304
