@@ -125,3 +125,14 @@ een eerder gezien 94% was een testproces van de meting.
 ## Besluit: geen 2-beeldengrens bij beweging (1.16.0)
 
 De grens (detectie minstens om de 2 beelden bij beweging) dekte meer, maar maakte de analyse 2-3x trager (deurbel_juezmx 73 -> 170 s). Sarnog kiest snelheid: handmatig nabewerken is acceptabel. De grens is verwijderd; het automatische interval is weer `OVERHEAD` x rekentijd, begrensd op `MAX_INTERVAL`. De spoorstart-regel (>= 10 zichtbare punten en zekerheid >= 0,30) blijft: die zit alleen in de tracker en kost geen modeltijd. Bovenstaande dekkingsmetingen zijn met de grens gedaan en moeten zonder grens opnieuw bevestigd worden.
+
+### Meting laptop op 06adea7 (zonder grens, met startregel)
+
+| Video | gemist | fps | tijd |
+|---|---|---|---|
+| deurbel_person | 24 van 119 | 17,1 | 7 s |
+| Sense cam1 | 113 van 246 | 21,9 | 27 s |
+| Sense cam2 | 98 van 195 | 16,2 | 37 s |
+| deurbel_juezmx | 66 van 74 (49 van 67 valse vlakken geblurd) | 16,7 | 80 s |
+
+Snelheid ~2,3x boven de variant met grens (7-8 fps). Zonder startregel was het gemist-aantal hoger (Sense cam1 146, cam2 104, juezmx 74).
