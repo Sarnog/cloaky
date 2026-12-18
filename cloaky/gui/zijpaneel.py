@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from cloaky import teksten
 from cloaky.gui.soortkeuze import Soortkeuze
+from cloaky.kern.analyse import MAX_INTERVAL
 from cloaky.kern.blur import Blurkeuze, Modus, Sterkte
 from cloaky.kern.detector import Kwaliteit
 from cloaky.kern.masker import Vorm
@@ -122,8 +123,8 @@ class Zijpaneel(QWidget):
         self._camera = QComboBox()
         self._camera_label = QLabel(teksten.LABEL_CAMERA)
         self._detectie = QComboBox()
-        for naam, interval in teksten.DETECTIE_KEUZES:
-            self._detectie.addItem(naam, interval)
+        for naam, interval, maximum in teksten.DETECTIE_KEUZES:
+            self._detectie.addItem(naam, (interval, maximum or MAX_INTERVAL))
         self._model = QComboBox()
         self._model.setToolTip(teksten.TIP_MODEL)
         for naam, kwaliteit in (
@@ -317,7 +318,8 @@ class Zijpaneel(QWidget):
         lijst.setItemWidget(item, rij)
 
     @property
-    def interval(self) -> int | None:
+    def interval(self) -> tuple[int | None, int]:
+        """Vast interval (None = automatisch) en het grootste interval bij automatisch."""
         return self._detectie.currentData()  # type: ignore[no-any-return]
 
     @property

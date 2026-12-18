@@ -722,7 +722,8 @@ class Hoofdvenster(QMainWindow):
     def _analyseer(self) -> None:
         if self._pad is None:
             return
-        pad, interval, kwaliteit = self._pad, self._zijpaneel.interval, self._zijpaneel.kwaliteit
+        pad, (interval, maximum) = self._pad, self._zijpaneel.interval
+        kwaliteit = self._zijpaneel.kwaliteit
         soorten = self._zijpaneel.soorten
         stuk = self._sessie.stuk if self._sessie else None
         self._taken.start(
@@ -734,6 +735,7 @@ class Hoofdvenster(QMainWindow):
                 extra_detectors(soorten),
                 soorten,
                 stuk,
+                maximum,
             ),
             teksten.VOORTGANG_ANALYSE,
             lambda analyse: self._analyse_klaar(analyse, stuk),

@@ -112,10 +112,10 @@ class _Ritme:
         return True
 
 
-def _automatische_stap(rekentijd_per_frame: float) -> int:
+def _automatische_stap(rekentijd_per_frame: float, maximum: int) -> int:
     """Om de hoeveel frames gedetecteerd wordt: het kleinste interval waarbij de detectie het
-    tempo van de video bijhoudt, hoogstens MAX_INTERVAL."""
-    return min(max(ceil(OVERHEAD * rekentijd_per_frame), 1), MAX_INTERVAL)
+    tempo van de video bijhoudt, hoogstens `maximum`."""
+    return min(max(ceil(OVERHEAD * rekentijd_per_frame), 1), maximum)
 
 
 def _gebieden(bewegend: list[Box], trackers: Iterable[Tracker], nummer: int) -> list[Box]:
@@ -168,12 +168,13 @@ class _Pijplijn:
         detector: Detector | Gemengd,
         zoekers: list[_Zoeker],
         interval: int | None,
+        max_interval: int,
         voortgang: Voortgang,
         bereik: tuple[int, int],
         fps: float,
     ) -> None:
         self._detector, self._zoekers = detector, zoekers
-        self._interval, self._voortgang = interval, voortgang
+        self._interval, self._max_interval, self._voortgang = interval, max_interval, voortgang
         self._begin, self._einde, self._fps = bereik[0], bereik[1], fps
         self._ronde = round(RONDE_S * fps)
         self._tracker = Tracker()
@@ -228,7 +229,7 @@ class _Pijplijn:
         self, nummer: int, beeld: Beeld, bewegend: list[Box]
     ) -> tuple[Future[list[Persoon]] | None, np.ndarray | None]:
         stap = self._interval or _automatische_stap(
-            self._detector.tegelduur * self._tegels * self._fps
+            self._detector.tegelduur * self._tegels * self._fps, self._max_interval
         )
         if not self._ritme.aan_de_beurt(nummer, stap):
             return None, None
@@ -287,6 +288,7 @@ def analyseer(
     extra: Sequence[Detector] = (),
     soorten: frozenset[Soort] = frozenset(Soort),
     bereik: tuple[int, int] | None = None,
+    max_interval: int = MAX_INTERVAL,
 ) -> Analyse | None:
     """Detecteert om de `interval` frames en volgt daartussen; None bij annuleren.
 
@@ -297,13 +299,16 @@ def analyseer(
     waarbij de detectie het tempo van de video bijhoudt. Met `extra` detectors (kentekens,
     voertuigen) worden die op dezelfde manier gezocht en gevolgd, maar minder vaak; van wat ze
     vinden telt alleen wat in `soorten` zit, en elke soort heeft zijn eigen id-reeks (zie Soort).
-    Met `bereik` (eerste en laatste frame) wordt alleen dat stuk geanalyseerd.
+    Met `bereik` (eerste en laatste frame) wordt alleen dat stuk geanalyseerd. `max_interval`
+    begrenst het automatische interval (lager = vaker detecteren: nauwkeuriger maar trager).
     """
     with open_bron(pad) as bron:
         begin = bereik[0] if bereik else 0
         einde = min(bereik[1], bron.aantal - 1) if bereik else bron.aantal - 1
         zoekers = [_Zoeker(d, soorten, bron.fps) for d in extra if d.soorten & soorten]
-        pijplijn = _Pijplijn(detector, zoekers, interval, voortgang, (begin, einde), bron.fps)
+        pijplijn = _Pijplijn(
+            detector, zoekers, interval, max_interval, voortgang, (begin, einde), bron.fps
+        )
         with bron.vooruit(begin) as frames, _met_beweging(frames, bron) as bewogen:
             for nummer, beeld, bewegend in bewogen:
                 if nummer > einde:

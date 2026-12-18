@@ -260,19 +260,28 @@
  "DETECTIE_KEUZES": [
   [
    "Automatique (recommandé)",
+   null,
    null
   ],
   [
-   "Chaque image",
-   1
-  ],
-  [
-   "Toutes les 2 images",
+   "Automatique, plus précis (plus lent)",
+   null,
    2
   ],
   [
+   "Chaque image",
+   1,
+   null
+  ],
+  [
+   "Toutes les 2 images",
+   2,
+   null
+  ],
+  [
    "Toutes les 4 images",
-   4
+   4,
+   null
   ]
  ],
  "LABEL_MODEL": "Modèle de détection",

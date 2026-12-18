@@ -260,19 +260,28 @@
  "DETECTIE_KEUZES": [
   [
    "Automatisch (empfohlen)",
+   null,
    null
   ],
   [
-   "Jedes Bild",
-   1
-  ],
-  [
-   "Alle 2 Bilder",
+   "Automatisch, genauer (langsamer)",
+   null,
    2
   ],
   [
+   "Jedes Bild",
+   1,
+   null
+  ],
+  [
+   "Alle 2 Bilder",
+   2,
+   null
+  ],
+  [
    "Alle 4 Bilder",
-   4
+   4,
+   null
   ]
  ],
  "LABEL_MODEL": "Erkennungsmodell",
