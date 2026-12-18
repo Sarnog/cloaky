@@ -1,6 +1,7 @@
 """De geopende video van de webversie: het werk eraan, de blurkeuze en de voorvertoning."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -8,8 +9,11 @@ from cloaky.kern import geheugen
 from cloaky.kern.analyse import LEGE_ANALYSE, Analyse
 from cloaky.kern.blur import Blurkeuze, Modus, Sterkte, blur_frame
 from cloaky.kern.project import Project, Werk, masker_naar_json, masker_uit_json
+from cloaky.kern.sense import open_bron, vind_cameras
 from cloaky.kern.typen import Soort, soort_van, volgnummer
+from cloaky.web import vertaling
 from cloaky.web.beeldlezer import Beeldlezer, als_jpeg
+from cloaky.web.bestanden import BestandsFout
 
 # Hoe elke algemene instelling uit JSON gelezen wordt
 _ALGEMEEN: dict[str, Callable[[Any], Any]] = {
@@ -33,32 +37,76 @@ def _wijzig[T](
     return nieuw
 
 
+def bewerkt(werk: Werk) -> bool:
+    """Is er iets om te exporteren: een analyse of handmatige maskers?"""
+    return werk.analyse is not None or bool(werk.maskers)
+
+
 class Geopend:
-    """Eén video met zijn analyse, keuzes en maskers; alles wat de browser kan bewerken.
+    """Eén video, of de camera's van een Sense-export, met analyse, keuzes en maskers; alles wat
+    de browser kan bewerken. Er is steeds één camera actief: die zie en bewerk je.
 
     Een eerder gedane analyse komt vanzelf terug (zie geheugen.py), net als in de app.
     """
 
     def __init__(self, pad: Path) -> None:
-        self.lezer = Beeldlezer(pad)
-        self.project = geheugen.herstel_project(pad) or Project([Werk(pad, pad.name)])
+        cameras = vind_cameras(pad) if pad.is_dir() else []
+        if pad.is_dir() and not cameras:
+            raise BestandsFout(vertaling.FOUT_GEEN_SENSE, 422)
+        bronnen = [(c.map, f"{pad.name} · {c.naam}") for c in cameras] or [(pad, pad.name)]
+        werken = [Werk(map_, titel) for map_, titel in bronnen]
+        project = Project(werken, [c.naam for c in cameras])
+        for nummer, werk in enumerate(werken):
+            if hersteld := geheugen.herstel_project(werk.pad):
+                werken[nummer] = hersteld.werken[0]
+                # De instellingen (standaard, omkeren, soorten) volgen de eerste camera met werk
+                if not any(w.analyse or w.maskers for w in werken[:nummer]):
+                    project = replace(hersteld, werken=werken, camera_namen=project.camera_namen)
+        self.pad, self.project = pad, project
+        self.actief = 0
+        self._fps: dict[Path, float] = {}
+        self.lezer = Beeldlezer(self.werk.pad)
 
     @property
     def werk(self) -> Werk:
-        return self.project.werken[0]
+        return self.project.werken[self.actief]
+
+    @property
+    def sense(self) -> bool:
+        return bool(self.project.camera_namen)
 
     @property
     def bewerkt(self) -> bool:
         """Is er iets om te exporteren: een analyse of handmatige maskers?"""
-        return self.werk.analyse is not None or bool(self.werk.maskers)
+        return any(bewerkt(w) for w in self.project.werken)
 
-    def analyse(self) -> Analyse:
+    def fps(self, werk: Werk) -> float:
+        """Het aantal beelden per seconde van een camera (die van een export verschillen)."""
+        if werk is self.werk:
+            return self.lezer.fps
+        if werk.pad not in self._fps:
+            bron = open_bron(werk.pad)
+            self._fps[werk.pad] = bron.fps
+            bron.sluit()
+        return self._fps[werk.pad]
+
+    def kies_camera(self, nummer: int) -> None:
+        """Wisselt van camera; de beeldlezer van de vorige gaat dicht (er is er maar één open)."""
+        if not 0 <= nummer < len(self.project.werken):
+            raise ValueError("onbekende camera")
+        if nummer != self.actief:
+            self.lezer.sluit()
+            self.actief = nummer
+            self.lezer = Beeldlezer(self.werk.pad)
+
+    def analyse(self, werk: Werk | None = None) -> Analyse:
         """De analyse; zonder analyse (alleen handmatige maskers) een lege."""
-        return self.werk.analyse or LEGE_ANALYSE
+        return (werk or self.werk).analyse or LEGE_ANALYSE
 
-    def keuze(self) -> Blurkeuze:
-        """De blurkeuze zoals de kern die verwacht (net als het zijpaneel van de app)."""
-        werk, project = self.werk, self.project
+    def keuze(self, werk: Werk | None = None) -> Blurkeuze:
+        """De blurkeuze zoals de kern die verwacht (net als het zijpaneel van de app). Standaard
+        en omkeren gelden voor alle camera's; de uitzonderingen zijn per camera."""
+        werk, project = werk or self.werk, self.project
         return Blurkeuze(
             project.standaard,
             dict(werk.afwijkend),
@@ -70,13 +118,14 @@ class Geopend:
         )
 
     def bewaar(self) -> None:
-        """Onthoudt het werk, zodat het na een herstart van de server terugkomt."""
-        geheugen.onthoud_project(self.project)
+        """Onthoudt het werk per camera, zodat het na een herstart van de server terugkomt."""
+        for werk in self.project.werken:
+            geheugen.onthoud_project(replace(self.project, werken=[werk], camera_namen=[]))
 
-    def zet_analyse(self, analyse: Analyse) -> None:
+    def zet_analyse(self, werk: Werk, analyse: Analyse) -> None:
         """Een nieuwe analyse vervangt de keuzes en namen van de vorige (net als in de app)."""
-        self.werk.analyse = analyse
-        self.werk.afwijkend, self.werk.wissels, self.werk.namen = {}, {}, {}
+        werk.analyse = analyse
+        werk.afwijkend, werk.wissels, werk.namen = {}, {}, {}
         self.bewaar()
 
     def zet_keuze(self, data: dict[str, Any]) -> None:
@@ -118,6 +167,12 @@ class Geopend:
             "fps": self.lezer.fps,
             "aantal": self.lezer.aantal,
             "geanalyseerd": werk.analyse is not None,
+            # Bij een Sense-export de camera's (met ✓ als er werk aan is) en de actieve
+            "cameras": [
+                {"naam": naam, "geanalyseerd": w.analyse is not None}
+                for naam, w in zip(project.camera_namen, project.werken, strict=False)
+            ],
+            "camera": self.actief,
             "standaard": project.standaard.value,
             "achtergrond": project.achtergrond,
             "sterkte": project.sterkte.name,

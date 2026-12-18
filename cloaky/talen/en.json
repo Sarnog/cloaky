@@ -421,6 +421,9 @@
   "fout_niets_te_exporteren": "Analyse the video or draw a mask first.",
   "geen_toegang": "No access. Open the link with the token that Cloaky showed at startup (or send the token as 'Authorization: Bearer <token>').",
   "start": "Cloaky web version is running. Open this link (with the access token): {adres}",
-  "waarschuwing_onversleuteld": "Note: this connection is not encrypted. Use --tls-cert and --tls-sleutel, or put Cloaky behind a reverse proxy with https, as soon as other PCs can reach it."
+  "waarschuwing_onversleuteld": "Note: this connection is not encrypted. Use --tls-cert and --tls-sleutel, or put Cloaky behind a reverse proxy with https, as soon as other PCs can reach it.",
+  "camera": "Camera",
+  "kies_map": "Upload Sense export (folder)",
+  "map_upload": "Uploading: file {gedaan} of {totaal}"
  }
 }

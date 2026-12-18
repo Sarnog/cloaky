@@ -40,7 +40,11 @@
         <label class="knop"><span data-t="kies_bestand"></span>
           <input id="bestand" type="file" accept=".mp4,.m4v,.mkv,.avi,.mov,video/*" hidden>
         </label>
+        <label class="knop"><span data-t="kies_map"></span>
+          <input id="map" type="file" webkitdirectory hidden>
+        </label>
         <progress id="upload" hidden max="100"></progress>
+        <label id="camerakeuze" hidden><span data-t="camera"></span><select id="camera"></select></label>
         <ul id="invoer" class="lijst"></ul>
       </section>
       <section class="kaart">
@@ -95,6 +99,7 @@
   <dialog id="controle">
     <h2 data-t="controle_titel"></h2>
     <ul id="twijfels"></ul>
+    <p id="ongeanalyseerd" hidden></p>
     <div class="rij">
       <button id="nakijken" type="button" class="hoofd" data-t="controle_nakijken"></button>
       <button id="toch" type="button" data-t="controle_toch"></button>

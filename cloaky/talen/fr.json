@@ -421,6 +421,9 @@
   "fout_niets_te_exporteren": "Analysez la vidéo ou dessinez d'abord un masque.",
   "geen_toegang": "Accès refusé. Ouvrez le lien avec le jeton affiché par Cloaky au démarrage (ou envoyez le jeton sous la forme 'Authorization: Bearer <jeton>').",
   "start": "La version web de Cloaky fonctionne. Ouvrez ce lien (avec le jeton d'accès) : {adres}",
-  "waarschuwing_onversleuteld": "Attention : cette connexion n'est pas chiffrée. Utilisez --tls-cert et --tls-sleutel, ou placez Cloaky derrière un proxy inverse en https, dès que d'autres PC peuvent y accéder."
+  "waarschuwing_onversleuteld": "Attention : cette connexion n'est pas chiffrée. Utilisez --tls-cert et --tls-sleutel, ou placez Cloaky derrière un proxy inverse en https, dès que d'autres PC peuvent y accéder.",
+  "camera": "Caméra",
+  "kies_map": "Téléverser un export Sense (dossier)",
+  "map_upload": "Téléversement : fichier {gedaan} sur {totaal}"
  }
 }

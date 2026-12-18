@@ -421,6 +421,9 @@
   "fout_niets_te_exporteren": "Analyseer de video of teken eerst een masker.",
   "geen_toegang": "Geen toegang. Open de link met het token die Cloaky bij het starten toonde (of stuur het token mee als 'Authorization: Bearer <token>').",
   "start": "Cloaky webversie draait. Open deze link (met het toegangstoken): {adres}",
-  "waarschuwing_onversleuteld": "Let op: deze verbinding is niet versleuteld. Gebruik --tls-cert en --tls-sleutel, of zet Cloaky achter een omgekeerde proxy met https, zodra andere pc's erbij kunnen."
+  "waarschuwing_onversleuteld": "Let op: deze verbinding is niet versleuteld. Gebruik --tls-cert en --tls-sleutel, of zet Cloaky achter een omgekeerde proxy met https, zodra andere pc's erbij kunnen.",
+  "camera": "Camera",
+  "kies_map": "Sense-export uploaden (map)",
+  "map_upload": "Uploaden: bestand {gedaan} van {totaal}"
  }
 }

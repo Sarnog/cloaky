@@ -19,7 +19,7 @@ export function toonInvoer(bestanden, geopend, { open, verwijder }) {
     bestanden.map((b) =>
       el("li", { className: b.naam === geopend ? "gekozen" : "" },
         el("span", { className: "chip" }),
-        el("span", { textContent: `${b.naam} · ${grootte(b.grootte)}` }),
+        el("span", { textContent: `${b.map ? "📁 " : ""}${b.naam} · ${grootte(b.grootte)}` }),
         el("span", { className: "rij" }, knop(t("openen"), () => open(b.naam)), knop("✕", () => verwijder(b.naam), { title: t("verwijderen") })),
       )),
     t("geen_video"),
@@ -32,7 +32,7 @@ export function toonUitvoer(bestanden, { verwijder }) {
     bestanden.map((b) =>
       el("li", {},
         el("span", { className: "chip" }),
-        el("a", { href: `/api/uitvoer/${encodeURIComponent(b.naam)}`, textContent: `${b.naam} · ${grootte(b.grootte)}`, title: t("downloaden") }),
+        el("a", { href: `/api/uitvoer/${encodeURIComponent(b.naam)}`, textContent: `${b.map ? "📁 " : ""}${b.naam} · ${grootte(b.grootte)}`, title: t("downloaden") }),
         knop("✕", () => verwijder(b.naam), { title: t("verwijderen") }),
       )),
     t("geen_uitvoer"),
@@ -82,4 +82,13 @@ export function bouwSoorten(aan, bij) {
       return el("label", { className: "vink" }, vink, el("span", { textContent: gedeeld("soort_keuze", soort) }));
     }),
   );
+}
+
+// De keuzelijst met camera's van een Sense-export (✓ = er is werk aan); verborgen bij één video
+export function toonCameras(video, kies) {
+  $("camerakeuze").hidden = !video.cameras.length;
+  $("camera").replaceChildren(
+    ...video.cameras.map((c, n) => el("option", { value: n, selected: n === video.camera, textContent: `${c.geanalyseerd ? "✓ " : ""}${c.naam}` })),
+  );
+  $("camera").onchange = () => kies(Number($("camera").value));
 }

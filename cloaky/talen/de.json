@@ -421,6 +421,9 @@
   "fout_niets_te_exporteren": "Analysieren Sie das Video oder zeichnen Sie zuerst eine Maske.",
   "geen_toegang": "Kein Zugriff. Öffnen Sie den Link mit dem Token, den Cloaky beim Start angezeigt hat (oder senden Sie das Token als 'Authorization: Bearer <token>').",
   "start": "Cloaky-Webversion läuft. Öffnen Sie diesen Link (mit dem Zugriffstoken): {adres}",
-  "waarschuwing_onversleuteld": "Achtung: Diese Verbindung ist nicht verschlüsselt. Verwenden Sie --tls-cert und --tls-sleutel oder setzen Sie Cloaky hinter einen Reverse-Proxy mit https, sobald andere PCs zugreifen können."
+  "waarschuwing_onversleuteld": "Achtung: Diese Verbindung ist nicht verschlüsselt. Verwenden Sie --tls-cert und --tls-sleutel oder setzen Sie Cloaky hinter einen Reverse-Proxy mit https, sobald andere PCs zugreifen können.",
+  "camera": "Kamera",
+  "kies_map": "Sense-Export hochladen (Ordner)",
+  "map_upload": "Hochladen: Datei {gedaan} von {totaal}"
  }
 }

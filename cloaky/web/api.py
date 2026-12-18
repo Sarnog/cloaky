@@ -9,18 +9,21 @@ from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from cloaky import taal
 from cloaky.kern.controle import controleer
 from cloaky.kern.detector import Kwaliteit
+from cloaky.kern.typen import soort_van, volgnummer
 from cloaky.web import vertaling
 from cloaky.web.bestanden import BestandsFout
 from cloaky.web.beveiliging import Toegangscontrole
 from cloaky.web.taken import Bezig
+from cloaky.web.video import bewerkt
 from cloaky.web.werkruimte import Werkruimte
+from cloaky.web.zipstroom import zip_van_map
 
 # Een kader of vorm verandert bij elke wijziging; de browser mag een beeld dus nooit onthouden
 GEEN_CACHE = {"Cache-Control": "no-store"}
@@ -62,8 +65,37 @@ def verwijder_invoer(verzoek: Request) -> Response:
     return Response(status_code=204)
 
 
+async def begin_map(verzoek: Request) -> Response:
+    _ruimte(verzoek).invoer.begin_map(verzoek.path_params["naam"])
+    return Response(status_code=201)
+
+
+async def upload_in_map(verzoek: Request) -> Response:
+    """Eén bestand van een Sense-export die per bestand binnenkomt; bij een fout is alles weg."""
+    invoer, naam = _ruimte(verzoek).invoer, verzoek.path_params["naam"]
+    verwacht = int(verzoek.headers.get("content-length") or 0)
+    try:
+        await invoer.ontvang_in(naam, verzoek.path_params["relatief"], verzoek.stream(), verwacht)
+    except BaseException:
+        invoer.breek_map_af(naam)
+        raise
+    return Response(status_code=201)
+
+
+def rond_map_af(verzoek: Request) -> Response:
+    _ruimte(verzoek).invoer.rond_map_af(verzoek.path_params["naam"])
+    return Response(status_code=201)
+
+
 def download(verzoek: Request) -> Response:
+    """Een bestand; een map (Sense-export) komt als zip, terwijl hij verstuurd wordt."""
     pad = _ruimte(verzoek).uitvoer.bestand(verzoek.path_params["naam"])
+    if pad.is_dir():
+        return StreamingResponse(
+            zip_van_map(pad),
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{pad.name}.zip"'},
+        )
     return FileResponse(pad, filename=pad.name)
 
 
@@ -85,6 +117,12 @@ def video_info(verzoek: Request) -> Response:
     """De geopende video, of null als er geen is (de pagina vraagt dit bij elk bezoek)."""
     video = _ruimte(verzoek).huidige
     return JSONResponse(video.info() if video else None)
+
+
+async def kies_camera(verzoek: Request) -> Response:
+    video = _ruimte(verzoek).geopend
+    await run_in_threadpool(video.kies_camera, (await _json(verzoek))["camera"])
+    return JSONResponse(video.info())
 
 
 async def zet_keuze(verzoek: Request) -> Response:
@@ -120,9 +158,21 @@ def kaders(verzoek: Request) -> Response:
 def controle(verzoek: Request) -> Response:
     """Sporen die kort, onzeker of ongeblurd zijn, om vóór het exporteren na te kijken."""
     video = _ruimte(verzoek).geopend
-    twijfels = controleer(video.analyse(), video.lezer.fps, video.keuze())
     return JSONResponse(
-        [{"id": t.persoon_id, "frame": t.frame, "reden": t.reden.value} for t in twijfels]
+        [
+            {
+                "camera": nummer,
+                "id": t.persoon_id,
+                "soort": soort_van(t.persoon_id).name,
+                "nr": volgnummer(t.persoon_id),
+                "naam": werk.namen.get(t.persoon_id, ""),
+                "frame": t.frame,
+                "reden": t.reden.value,
+            }
+            for nummer, werk in enumerate(video.project.werken)
+            if bewerkt(werk)
+            for t in controleer(video.analyse(werk), video.fps(werk), video.keuze(werk))
+        ]
     )
 
 
@@ -197,11 +247,15 @@ def maak_app(werkruimte: Werkruimte, token: str) -> Starlette:
         Route("/api/invoer", _lijst("invoer")),
         Route("/api/invoer/{naam}", upload, methods=["PUT"]),
         Route("/api/invoer/{naam}", verwijder_invoer, methods=["DELETE"]),
+        Route("/api/invoer-map/{naam}", begin_map, methods=["POST"]),
+        Route("/api/invoer-map/{naam}/klaar", rond_map_af, methods=["POST"]),
+        Route("/api/invoer-map/{naam}/{relatief:path}", upload_in_map, methods=["PUT"]),
         Route("/api/uitvoer", _lijst("uitvoer")),
         Route("/api/uitvoer/{naam}", download),
         Route("/api/uitvoer/{naam}", verwijder_uitvoer, methods=["DELETE"]),
         Route("/api/video", open_video, methods=["POST"]),
         Route("/api/video", video_info),
+        Route("/api/video/camera", kies_camera, methods=["PUT"]),
         Route("/api/video/keuze", zet_keuze, methods=["PATCH"]),
         Route("/api/video/maskers", zet_maskers, methods=["PUT"]),
         Route("/api/video/frame/{nummer:int}.jpg", frame),

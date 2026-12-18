@@ -1,7 +1,10 @@
 """De webinterface van begin tot eind: uploaden, bekijken, bewerken, analyseren en exporteren."""
 
+import io
+import shutil
 import threading
 import time
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -189,7 +192,17 @@ def test_analyse_export_en_download(client: TestClient, open_video: dict[str, An
     assert client.get("/api/video/frame/2/kaders").json()["personen"] == []
     # Een persoon op "niet blurren" is een waarschuwing waard voor het exporteren
     client.patch("/api/video/keuze", json={"afwijkend": {"1": "geen"}})
-    assert client.get("/api/video/controle").json() == [{"id": 1, "frame": 5, "reden": "ongeblurd"}]
+    assert client.get("/api/video/controle").json() == [
+        {
+            "camera": 0,
+            "id": 1,
+            "soort": "PERSOON",
+            "nr": 1,
+            "naam": "",
+            "frame": 5,
+            "reden": "ongeblurd",
+        }
+    ]
     client.patch("/api/video/keuze", json={"afwijkend": {"1": ""}})
     assert client.post("/api/taak/export").status_code == 202
     taak = _wacht(client)
@@ -236,3 +249,52 @@ def test_mislukte_taak_meldt_de_fout(
     taak = _wacht(client)
     assert (taak["status"], taak["uitkomst"]) == ("mislukt", "model ontbreekt")
     assert client.post("/api/taak/analyse", json={"kwaliteit": "onzin"}).status_code == 400
+
+
+def _upload_map(client: TestClient, map_: Path, naam: str) -> None:
+    """Zoals de pagina: begin, elk bestand met zijn relatieve pad, en klaar."""
+    assert client.post(f"/api/invoer-map/{naam}").status_code == 201
+    for pad in sorted(p for p in map_.rglob("*") if p.is_file()):
+        relatief = pad.relative_to(map_).as_posix()
+        antwoord = client.put(f"/api/invoer-map/{naam}/{relatief}", content=pad.read_bytes())
+        assert antwoord.status_code == 201
+    assert client.post(f"/api/invoer-map/{naam}/klaar").status_code == 201
+
+
+def test_sense_export_uploaden_analyseren_en_downloaden(client: TestClient, export: Path) -> None:
+    tweede = export / "Data" / "Export_test" / "Store" / "DivaStore_002"
+    shutil.copytree(tweede.with_name("DivaStore_001"), tweede)
+    _upload_map(client, export, "Export")
+    (item,) = client.get("/api/invoer").json()
+    assert (item["naam"], item["map"]) == ("Export", True)
+    info = client.post("/api/video", json={"naam": "Export"}).json()
+    assert [c["naam"] for c in info["cameras"]] == ["Camera 1", "Camera 2"] and info["camera"] == 0
+    # Camera 2 analyseren; camera 1 blijft zonder werk
+    info = client.put("/api/video/camera", json={"camera": 1}).json()
+    assert info["camera"] == 1 and info["aantal"] == 40
+    _start_analyse(client)
+    assert [c["geanalyseerd"] for c in client.get("/api/video").json()["cameras"]] == [False, True]
+    assert {t["camera"] for t in client.get("/api/video/controle").json()} == {1}
+    assert client.post("/api/taak/export", json={}).status_code == 202
+    assert _wacht(client)["uitkomst"] == "Export_geblurd"
+    namen = {b["naam"]: b["map"] for b in client.get("/api/uitvoer").json()}
+    assert namen == {"Export_geblurd": True, "Export_geblurd_rapport.txt": False}
+    gezipt = zipfile.ZipFile(io.BytesIO(client.get("/api/uitvoer/Export_geblurd").content))
+    assert "Export_geblurd/Program/SensePlayer.exe" in gezipt.namelist()
+    assert client.delete("/api/uitvoer/Export_geblurd").status_code == 204
+
+
+def test_sense_upload_weigert_pad_buiten_de_map(client: TestClient) -> None:
+    for relatief in ("%2e%2e/boven.txt", "a/%2e%2e/%2e%2e/b.txt", "a//b.txt"):
+        assert client.post("/api/invoer-map/Export").status_code == 201
+        assert client.put(f"/api/invoer-map/Export/{relatief}", content=b"x").status_code == 400
+        # Na een fout is de hele upload weg: er kan opnieuw begonnen worden
+    assert client.post("/api/invoer-map/Export").status_code == 201
+    assert client.get("/api/invoer").json() == []
+
+
+def test_map_zonder_cameras_is_geen_sense(client: TestClient, tmp_path: Path) -> None:
+    (tmp_path / "leeg").mkdir()
+    (tmp_path / "leeg" / "x.txt").write_text("x")
+    _upload_map(client, tmp_path / "leeg", "Leeg")
+    assert client.post("/api/video", json={"naam": "Leeg"}).json()["fout"] == "fout_geen_sense"
