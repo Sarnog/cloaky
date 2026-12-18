@@ -97,7 +97,7 @@ def volgnummer(object_id: int) -> int:
 
 def standaardnaam(object_id: int) -> str:
     """De naam zolang de gebruiker er geen gaf, bv. "Persoon 3" of "Kenteken 2"."""
-    return teksten.SOORT_NAAM[soort_van(object_id).name].format(nr=volgnummer(object_id))
+    return str(teksten.SOORT_NAAM[soort_van(object_id).name]).format(nr=volgnummer(object_id))
 
 
 # Aantal lichaamspunten van het pose-model (COCO); punt 0-4 vormen het hoofd

@@ -1,0 +1,380 @@
+{
+ "_naam": "Français",
+ "VENSTERTITEL": "{app} {versie}",
+ "MENU_HELP": "&Aide",
+ "MENU_OVER": "À &propos de {app}",
+ "MENU_SNELTOETSEN": "&Raccourcis et commandes",
+ "HELP_TITEL": "Raccourcis et commandes",
+ "HELP_ONDERWERPEN": [
+  [
+   "Fichier et édition",
+   [
+    [
+     "Ctrl+O",
+     "Ouvrir une vidéo"
+    ],
+    [
+     "Ctrl+Maj+O",
+     "Ouvrir un projet"
+    ],
+    [
+     "Ctrl+S",
+     "Enregistrer le projet"
+    ],
+    [
+     "Ctrl+E",
+     "Exporter la vidéo floutée"
+    ],
+    [
+     "Ctrl+Z / Ctrl+Y",
+     "Annuler / rétablir (masques, noms et choix de flou)"
+    ],
+    [
+     "Échap",
+     "Arrêter l'analyse, l'export ou le dessin en cours"
+    ]
+   ]
+  ],
+  [
+   "Lecture et navigation",
+   [
+    [
+     "Espace / Maj+espace",
+     "Lecture ou pause / lecture arrière"
+    ],
+    [
+     "Flèche gauche / droite",
+     "Une image en arrière ou en avant"
+    ],
+    [
+     "Maj+flèche gauche / droite",
+     "10 secondes en arrière ou en avant"
+    ],
+    [
+     "Début / Fin",
+     "Au début / à la fin"
+    ],
+    [
+     "[ et ]",
+     "Lecture plus lente et plus rapide (jusqu'à 16x)"
+    ],
+    [
+     "Ctrl+G / Ctrl+Maj+G",
+     "Aller au temps / à l'image"
+    ],
+    [
+     "Ctrl+flèche gauche / droite",
+     "Événement précédent / suivant (quelqu'un arrive ou part)"
+    ]
+   ]
+  ],
+  [
+   "Affichage",
+   [
+    [
+     "Molette ou Ctrl+= / Ctrl+-",
+     "Zoom avant et arrière"
+    ],
+    [
+     "Ctrl+0",
+     "Réinitialiser le zoom"
+    ],
+    [
+     "Menu Affichage, Thème",
+     "Clair, sombre ou automatique (comme Windows) ; mémorisé"
+    ],
+    [
+     "Glisser avec le bouton droit",
+     "Déplacer l'image (le bouton du milieu fonctionne aussi)"
+    ]
+   ]
+  ],
+  [
+   "Personnes, véhicules et plaques",
+   [
+    [
+     "Clic",
+     "Sélectionne la personne, le véhicule ou la plaque sous la souris"
+    ],
+    [
+     "Tracer un cadre",
+     "Sélectionne tout ce que le cadre touche (Ctrl ou Maj ajoute)"
+    ],
+    [
+     "B ou double-clic dans l'image",
+     "Changer le mode de flou de la sélection"
+    ],
+    [
+     "Ctrl+D",
+     "Annuler la sélection"
+    ],
+    [
+     "Double-clic sur une étiquette ou un nom de la chronologie",
+     "Renommer"
+    ],
+    [
+     "Bouton droit sur un cadre",
+     "Menu : renommer, flou activé/désactivé"
+    ]
+   ]
+  ],
+  [
+   "Masques manuels",
+   [
+    [
+     "Sélectionner et suivre un objet",
+     "Tracer un cadre autour de quelque chose : {app} le floute et le suit"
+    ],
+    [
+     "Nouveau masque",
+     "Dessiner une ellipse, un rectangle ou un polygone (Entrée ou double-clic ferme)"
+    ],
+    [
+     "Image clé ici",
+     "Redessiner la forme sur cette image ; entre deux, elle suit le mouvement"
+    ],
+    [
+     "Faire glisser le masque choisi",
+     "Le déplace (crée une image clé)"
+    ],
+    [
+     "Bouton droit sur un masque",
+     "Menu : renommer, suivre, supprimer"
+    ]
+   ]
+  ]
+ ],
+ "OVER_TITEL": "À propos de {app}",
+ "OVER_TEKST": "\n<h3>{app} {versie}</h3>\n<p>Rend méconnaissables les visages et les personnes dans des images de caméra enregistrées.\nTout s'exécute sur ce PC ; aucune image n'en sort.</p>\n<p>Logiciel libre sous la licence GNU Affero General Public License v3.0, sans aucune garantie.\nCode source : <a href=\"{broncode}\">{broncode}</a></p>\n",
+ "OVER_ONDERDELEN": "<p><b>Composants</b><br>OpenVINO {openvino}<br>FFmpeg {ffmpeg}<br>Qt {qt}</p>",
+ "OVER_APPARATEN": "<p><b>Périphériques de calcul</b><br>{apparaten}</p>",
+ "OVER_PRESTATIE": "<p><b>Dernière analyse</b><br>{prestatie}</p>",
+ "FOUT_GEEN_CPU": "OpenVINO ne trouve aucun périphérique de calcul, pas même le processeur. L'installation est incomplète : réinstallez {app}.",
+ "FOUT_EXPORT_ZELFDE": "Choisissez un autre nom : l'original ne doit pas être écrasé.",
+ "FOUT_GEEN_ENCODER": "Aucun codec vidéo n'est disponible pour enregistrer le résultat.",
+ "FOUT_EXPORT_BESTAAT": "Un dossier portant ce nom existe déjà à cet endroit : choisissez un autre emplacement.",
+ "FOUT_EXPORT_AANTAL": "Le codec vidéo a produit un nombre d'images différent de l'original.",
+ "FOUT_SENSE_FORMAAT": "{naam} n'est pas un enregistrement Sense que {app} connaît (version inconnue ou endommagé).",
+ "FOUT_GEEN_SENSE": "Ce dossier ne contient aucun enregistrement Sense (dossiers DivaStore).",
+ "SENSE_CAMERA": "Caméra {nr}",
+ "LEGE_STAAT": "Ouvrez une vidéo pour commencer\n(Fichier > Ouvrir une vidéo, Ctrl+O)",
+ "MENU_BESTAND": "&Fichier",
+ "MENU_OPENEN": "&Ouvrir une vidéo…",
+ "MENU_OPENEN_SENSE": "Ouvrir un export &Sense…",
+ "MENU_PROJECT_OPENEN": "Ouvrir un &projet…",
+ "MENU_PROJECT_OPSLAAN": "En&registrer le projet…",
+ "KIES_PROJECT_OPEN": "Ouvrir un projet",
+ "KIES_PROJECT_OPSLAAN": "Enregistrer le projet",
+ "FILTER_PROJECT": "Projet {app} (*.cloaky)",
+ "KLAAR_PROJECT": "Projet enregistré sous {pad}.",
+ "FOUT_PROJECT": "Ce projet ne peut pas être ouvert :\n{reden}",
+ "MENU_BEWERKEN": "&Édition",
+ "MENU_ONGEDAAN": "Annuler",
+ "MENU_BLUR_SELECTIE": "Changer le flou de la sélection",
+ "MENU_SELECTIE_WIS": "Annuler la sélection",
+ "MENU_OPNIEUW": "Rétablir",
+ "MENU_VOLGENDE": "Événement suivant",
+ "MENU_VORIGE": "Événement précédent",
+ "MENU_BATCH": "&Lot : traiter plusieurs vidéos…",
+ "KIES_BATCH": "Choisissez les vidéos à flouter",
+ "VRAAG_BATCH": "{aantal} vidéos seront analysées et floutées l'une après l'autre, avec les réglages actuels (modèle, plaques, choix de flou). Le résultat est placé à côté de chaque original sous le nom <nom>_flou.mp4, avec un rapport. Continuer ?",
+ "BATCH_NIETS": "La version floutée de ces vidéos existe déjà ; il n'y a rien à faire.",
+ "VOORTGANG_BATCH": "Lot : image {gedaan} sur {totaal} · {fps:.1f} i/s",
+ "KLAAR_BATCH": "Lot terminé : {aantal} vidéos floutées.",
+ "CONTROLE_TITEL": "Vérification avant l'export",
+ "CONTROLE_VRAAG": "Vérifiez ces pistes : courtes ou incertaines (peut-être une erreur), ou non floutées (donc reconnaissables dans l'export) :\n\n{lijst}\n\nVoulez-vous d'abord les vérifier ?",
+ "CONTROLE_REGEL": "  · {naam} ({tijd}, {reden})",
+ "CONTROLE_REDEN": {
+  "kort": "très courte",
+  "onzeker": "incertaine",
+  "ongeblurd": "non floutée"
+ },
+ "CONTROLE_TOCH": "Exporter quand même",
+ "CONTROLE_NAKIJKEN": "Vérifier d'abord",
+ "STUK_BEGIN": "À partir d'ici",
+ "STUK_EINDE": "Jusqu'ici",
+ "STUK_ALLES": "Toute la vidéo",
+ "TIP_STUK": "Analyse uniquement la partie entre ces deux points ; le reste reste tel quel.",
+ "STUK_TEKST": "Partie : de {van} à {tot}",
+ "STUK_GEEN": "Partie : toute la vidéo",
+ "STERKTE_NORMAAL": "Normal",
+ "STERKTE_FIJN": "Fin (moins grossier)",
+ "STERKTE_STERK": "Fort (plus grossier)",
+ "STERKTE_ZWART": "Couvrir en noir",
+ "TIP_STERKTE": "Degré de grossièreté du flou, ou noir complet.",
+ "MENU_EXPORTEREN": "&Exporter la vidéo floutée…",
+ "MENU_AFSLUITEN": "&Quitter",
+ "KIES_VIDEO": "Choisissez une vidéo",
+ "KIES_SENSE": "Choisissez le dossier de l'export Sense (le dossier contenant Program et Data)",
+ "KIES_EXPORT_MAP": "Choisissez où placer l'export Sense flouté",
+ "LABEL_CAMERA": "Caméra",
+ "CAMERA_KLAAR": "{naam} ✓",
+ "VRAAG_ONGEANALYSEERD": "Ces caméras n'ont pas été analysées et sont copiées sans modification (donc non floutées) :\n{namen}\n\nContinuer ?",
+ "FILTER_VIDEO": "Vidéos (*.mp4 *.m4v *.mkv *.avi *.mov);;Tous les fichiers (*)",
+ "FILTER_EXPORT": "Vidéo MP4 (*.mp4)",
+ "KIES_EXPORT": "Enregistrer la vidéo floutée",
+ "EXPORT_SUFFIX": "_flou",
+ "FOUT_OPENEN": "Cette vidéo ne peut pas être ouverte :\n{reden}",
+ "FOUT_TITEL": "Une erreur s'est produite",
+ "KLAAR_EXPORT": "Enregistré sous {pad} ({encoder}, {fps:.1f} i/s).",
+ "EXPORT_SENSE_SUFFIX": "_flou",
+ "TIJD": "{nu} / {totaal} · image {frame} / {frames}",
+ "TIP_BEGIN": "Au début (Début)",
+ "TIP_TERUG_GROOT": "10 secondes en arrière (Maj+Flèche gauche)",
+ "TIP_TERUG": "Une image en arrière (Flèche gauche)",
+ "TIP_VOORUIT": "Une image en avant (Flèche droite)",
+ "TIP_VOORUIT_GROOT": "10 secondes en avant (Maj+Flèche droite)",
+ "TIP_EINDE": "À la fin (Fin)",
+ "TIP_SPEEL": "Lecture ou pause (espace)",
+ "TIP_SPEEL_TERUG": "Lecture arrière ou pause (Maj+espace)",
+ "TIP_SNELHEID": "Vitesse de lecture : normale au milieu (1x), plus rapide vers l'avant à droite (vert), vers l'arrière à gauche (rouge), jusqu'à 16x par pas de 0,1. [ plus lent, ] plus rapide",
+ "KNOP_NORMAAL": "1x",
+ "TIP_NORMAAL": "Lire tout de suite vers l'avant à vitesse normale (1x)",
+ "KNOP_NORMAAL_TERUG": "-1x",
+ "TIP_NORMAAL_TERUG": "Lire tout de suite vers l'arrière à vitesse normale (-1x)",
+ "MENU_AFSPELEN": "&Lecture",
+ "MENU_SPRING_TIJD": "Aller au temps…",
+ "MENU_SPRING_FRAME": "Aller à l'image…",
+ "SPRING_TIJD_TITEL": "Aller au temps",
+ "SPRING_TIJD_VRAAG": "Temps (hh:mm:ss, mm:ss ou secondes) :",
+ "SPRING_FRAME_TITEL": "Aller à l'image",
+ "SPRING_FRAME_VRAAG": "Numéro d'image (1 à {frames}) :",
+ "MENU_LUS": "Répéter",
+ "MENU_SNELHEID_OMHOOG": "Plus rapide",
+ "MENU_SNELHEID_OMLAAG": "Plus lent",
+ "MODEL_LADEN": "Chargement du modèle…",
+ "VOORTGANG_ANALYSE": "Analyse : image {gedaan} sur {totaal} · {fps:.1f} i/s",
+ "VOORTGANG_EXPORT": "Export : image {gedaan} sur {totaal} · {fps:.1f} i/s",
+ "ANNULEREN": "Annuler",
+ "TIP_ANNULEREN": "Arrête l'analyse ou l'export en cours (Échap) ; rien ne reste à moitié fait",
+ "STOPPEN": "Arrêt en cours...",
+ "GEANNULEERD": "Annulé.",
+ "TAAK_BEZIG": "Une tâche est déjà en cours : attendez qu'elle se termine ou annulez-la d'abord.",
+ "HERSTELD": "Analyse et choix mémorisés précédemment restaurés.",
+ "KLAAR_ANALYSE": "Analyse terminée. Personnes trouvées : {aantal}.",
+ "PRESTATIE": "{apparaat} · {fps:.1f} i/s",
+ "GEEN_PRESTATIE": "Pas encore d'analyse",
+ "KNOP_ANALYSEREN": "Analyser la vidéo",
+ "KNOP_EXPORTEREN": "Exporter la vidéo floutée",
+ "LABEL_DETECTIE": "Intervalle de détection",
+ "DETECTIE_KEUZES": [
+  [
+   "Automatique (recommandé)",
+   null
+  ],
+  [
+   "Chaque image",
+   1
+  ],
+  [
+   "Toutes les 2 images",
+   2
+  ],
+  [
+   "Toutes les 4 images",
+   4
+  ]
+ ],
+ "LABEL_MODEL": "Modèle de détection",
+ "MODEL_GEMENGD": "Mixte (recommandé)",
+ "MODEL_SNEL": "Rapide",
+ "MODEL_NAUWKEURIG": "Précis (plus lent)",
+ "TIP_MODEL": "Rapide : petit modèle. Précis : grand modèle, trouve plus de personnes éloignées mais est plus de deux fois plus lent. Mixte : le petit modèle partout, le grand là où il y a du mouvement ou une personne.",
+ "LABEL_APPARAAT": "Périphérique de calcul",
+ "APPARAAT_AUTOMATISCH": "Automatique (recommandé)",
+ "APPARAAT_GEKOZEN": "Périphérique de calcul modifié ; les modèles sont rechargés pour la prochaine analyse.",
+ "TIP_APPARAAT": "En mode Automatique, {app} mesure le processeur et toutes les cartes graphiques (Intel) et choisit le plus rapide, ou tous ensemble. Choisissez ici un périphérique fixe pour l'imposer ; cela vaut dès la prochaine analyse.",
+ "LABEL_BLUR": "Flouter (par défaut pour tous)",
+ "BLUR_PERSOON": "Personnes entières",
+ "BLUR_GEZICHT": "Visages seulement",
+ "BLUR_GEEN": "Ne pas flouter",
+ "BLUR_STANDAARD": "Par défaut",
+ "TIP_STANDAARD": "S'applique à chaque personne réglée sur Par défaut ci-dessous.",
+ "LABEL_SOORTEN": "Aussi chercher et flouter",
+ "SOORT_KEUZE": {
+  "KENTEKEN": "Plaques d'immatriculation",
+  "FIETS": "Vélos",
+  "MOTOR": "Mobylettes et motos",
+  "AUTO": "Voitures",
+  "VRACHT": "Camions et bus"
+ },
+ "TIP_SOORT": "Cherche aussi ce type et le floute entièrement. Chaque type demande du temps de calcul supplémentaire et apparaît dans la liste comme « Vélo 1 », « Voiture 2 »... Un type coché après l'analyse n'est trouvé qu'à la prochaine analyse ; le décocher agit immédiatement.",
+ "ACHTERGROND": "Inverser : flouter aussi l'arrière-plan",
+ "TIP_ACHTERGROND": "Toute l'image est floutée. Les personnes réglées sur Ne pas flouter restent nettes, celles réglées sur Visages seulement restent nettes avec un visage flouté.",
+ "VOORVERTONING": "Afficher le flou dans l'image",
+ "KADERS": "Afficher des cadres autour des personnes",
+ "NAMEN": "Afficher les noms aux cadres (désactivé : seulement le numéro)",
+ "MENU_NAAM": "Renommer...",
+ "HERNOEM_TITEL": "Renommer",
+ "HERNOEM_VRAAG": "Nouveau nom (vide = nom par défaut) :",
+ "KADER_NUMMER": "{nr}",
+ "KADER_LABEL": "{nr} · {naam}",
+ "MASKER_NUMMER": "M{nr}",
+ "LABEL_PERSONEN": "Personnes et leur mode de flou",
+ "SOORT_NAAM": {
+  "PERSOON": "Personne {nr}",
+  "KENTEKEN": "Plaque {nr}",
+  "FIETS": "Vélo {nr}",
+  "MOTOR": "Moto {nr}",
+  "AUTO": "Voiture {nr}",
+  "VRACHT": "Camion {nr}"
+ },
+ "TIJDSPAN": "de {van} à {tot}",
+ "TIP_NAAM": "Cliquez sur le nom pour le modifier.",
+ "KNOP_STANDAARD": "Tout sur Par défaut",
+ "KNOP_WISSEL": "Flou activé/désactivé ici",
+ "TIP_WISSEL": "Choisissez une personne et cliquez sur l'image où son flou doit s'arrêter ; cliquez sur une image ultérieure pour la flouter de nouveau. Le cadre devient gris là où le flou est désactivé.",
+ "TIP_PERSONEN": "Cliquez sur une personne dans l'image ou tracez un cadre pour en choisir plusieurs (Ctrl ou Maj ajoute). Double-cliquez dans l'image ou appuyez sur B pour changer le mode de flou de la sélection. Double-cliquez dans cette liste pour aller à la personne.",
+ "LABEL_MASKERS": "Masques (manuels)",
+ "MASKER_NIEUW": "Nouveau masque",
+ "MASKER_SLEUTEL": "Image clé ici",
+ "MASKER_OBJECT": "Sélectionner et suivre un objet",
+ "TIP_MASKER_OBJECT": "Tracez un cadre autour d'une personne ou d'un objet (même ce que l'analyse manque) : {app} le floute et le suit automatiquement à partir de cette image.",
+ "MASKER_VOLG": "Suivre automatiquement",
+ "TIP_MASKER_VOLG": "Fait suivre au masque, à partir de cette image, ce qui se trouve en dessous.",
+ "VOORTGANG_VOLGEN": "Suivi du masque : image {gedaan} sur {totaal} · {fps:.1f} i/s",
+ "MASKER_BEGIN": "Commence ici",
+ "MASKER_EINDE": "Se termine ici",
+ "MASKER_VERWIJDER": "Supprimer",
+ "MASKER_BLURREN": "Flouter (désactivé : reste net avec Inverser)",
+ "MASKER_NAAM": "Masque {nr}",
+ "MASKER_INFO": "{vorm}  ·  de {van} à {tot}",
+ "TIP_MASKERS": "Un masque floute une zone dessinée à la main. Placez une image clé sur une autre image pour le faire suivre le mouvement : entre deux, la forme se déplace avec lui.",
+ "VORMEN": {
+  "ellips": "Ellipse",
+  "rechthoek": "Rectangle",
+  "veelhoek": "Polygone"
+ },
+ "TEKEN_SLEPEN": "Faites glisser dans l'image pour dessiner le masque. Échap arrête.",
+ "TEKEN_KLIKKEN": "Cliquez sur les sommets dans l'image ; double-clic ou Entrée ferme la forme. Échap arrête.",
+ "MENU_BEELD": "&Affichage",
+ "MENU_INZOOMEN": "Zoom avant",
+ "MENU_UITZOOMEN": "Zoom arrière",
+ "MENU_ZOOM_HERSTEL": "Réinitialiser le zoom",
+ "MENU_THEMA": "&Thème",
+ "THEMA_NAMEN": {
+  "AUTOMATISCH": "Automatique (comme Windows)",
+  "LICHT": "Clair",
+  "DONKER": "Sombre"
+ },
+ "MENU_TAAL": "&Langue",
+ "TAAL_HERSTART": "Redémarrez {app} pour continuer en français.",
+ "RAPPORT_TITEL": "Rapport {app}",
+ "RAPPORT_GEMAAKT": "Créé le : {tijdstip:%d/%m/%Y %H:%M}",
+ "RAPPORT_BRON": "Source : {bron}",
+ "RAPPORT_UITVOER": "Sortie : {uitvoer}",
+ "RAPPORT_INSTELLINGEN": "Par défaut : {standaard} ; force du flou : {sterkte} ; arrière-plan inversé : {achtergrond}",
+ "RAPPORT_ANALYSE": "Analyse : {apparaat}",
+ "RAPPORT_PERSONEN": "Personnes, plaques et véhicules (de - à, flou) :",
+ "RAPPORT_WISSELT": " ; le flou change à {tijden}",
+ "RAPPORT_MASKERS": "Masques manuels :",
+ "RAPPORT_GEBLURD": "flouté",
+ "RAPPORT_SCHERP": "reste net (inverser)",
+ "RAPPORT_JA": "oui",
+ "RAPPORT_NEE": "non",
+ "RAPPORT_MODUS": {
+  "PERSOON": "personne entière",
+  "GEZICHT": "visage seulement",
+  "GEEN": "non"
+ }
+}

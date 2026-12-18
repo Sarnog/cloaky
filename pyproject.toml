@@ -70,7 +70,7 @@ ignore_missing_imports = true
 paths = ["cloaky", "tests"]
 min_confidence = 60
 # Qt roept deze methoden zelf aan; PyAV leest deze attributen
-ignore_names = ["paintEvent", "mousePressEvent", "mouseMoveEvent", "mouseReleaseEvent", "mouseDoubleClickEvent", "wheelEvent", "keyPressEvent", "closeEvent", "_eigen_datamap", "run", "LICHT", "DONKER", "thread_type", "pix_fmt", "pts", "pict_type", "options", "thread_count", "stream", "sample_rate"]
+ignore_names = ["paintEvent", "mousePressEvent", "mouseMoveEvent", "mouseReleaseEvent", "mouseDoubleClickEvent", "wheelEvent", "keyPressEvent", "closeEvent", "_eigen_datamap", "_herstel_taal", "__getattr__", "run", "LICHT", "DONKER", "thread_type", "pix_fmt", "pts", "pict_type", "options", "thread_count", "stream", "sample_rate"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

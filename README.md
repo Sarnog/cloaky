@@ -1,5 +1,7 @@
 # Cloaky
 
+*[English version](README.en.md)*
+
 Cloaky is een Windows 11-app die gezichten of complete personen in opgenomen camerabeelden onherkenbaar maakt. Je kiest wie geblurd wordt; Cloaky volgt die personen over alle frames en exporteert een nieuwe video. Het origineel blijft onaangeroerd.
 
 > **Status:** werkend en in ontwikkeling. Cloaky opent video's en Sense-exports, vindt en volgt personen, kentekens en voertuigen, laat je kiezen wat geblurd wordt (ook met handmatige maskers), toont een tijdlijn en exporteert een geblurde video (met geluid) of een complete geblurde Sense-export. Nog niet met echte opnames getest: H.265 in Sense-exports, HEVC-export boven 4K en geluid in Sense-exports.
@@ -9,6 +11,10 @@ Cloaky is een Windows 11-app die gezichten of complete personen in opgenomen cam
 Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com/Sarnog/cloaky/releases) en start hem. De setup bevat alles (Python, Qt, OpenVINO, FFmpeg) en werkt zonder internet; Python hoeft niet op de pc te staan. Standaard installeert Cloaky alleen voor de huidige gebruiker, zonder beheerdersrechten. Verwijderen gaat via *Instellingen > Apps*.
 
 *Help > Over Cloaky* toont de geladen onderdelen, de gevonden rekenapparaten (CPU en iGPU) en het apparaat en de snelheid (frames per seconde) van de laatste analyse. Cloaky meet bij de start iGPU, CPU en beide samen (de tegels van een beeld worden dan over beide verdeeld) en kiest de snelste. Zitten er meer Intel-GPU's in (bv. iGPU en Arc), dan worden ze allemaal gemeten en ook samen gebruikt. Wil je een vast apparaat, kies het dan in het zijpaneel onder *Rekenapparaat*. Nvidia- en AMD-kaarten worden voor het herkennen niet gebruikt (OpenVINO ondersteunt alleen Intel), maar wel voor het exporteren (NVENC en AMF, mits aanwezig). Bij *Detectie > Automatisch* detecteert het alleen zo vaak als de pc bijhoudt en volgt het de personen daartussen, zodat ook een oudere laptop (bv. i5 8e generatie) het aankan.
+
+## Talen
+
+Cloaky is er in het Nederlands, Engels, Duits en Frans. De setup vraagt om een taal en die wordt ook de taal van de app; zonder keuze volgt Cloaky de taal van Windows en valt terug op Nederlands. Wisselen kan altijd via *Beeld > Taal* (geldt na een herstart). Ook het rapport bij een export staat in de gekozen taal.
 
 ## Privacy (AVG)
 
@@ -82,6 +88,13 @@ pyinstaller --noconfirm packaging/cloaky.spec
 iscc /DVersie=1.0.0 packaging\cloaky.iss   # resultaat: dist\Cloaky-1.0.0-setup.exe (versie naar keuze)
 ```
 
+### Een taal toevoegen
+
+1. Kopieer `cloaky/talen/nl.json` naar `cloaky/talen/<code>.json` (bv. `es.json`) en vertaal de waarden; zet bij `_naam` de taal in zijn eigen woorden. Laat de `{plaatshouders}` staan. Een ontbrekende sleutel valt terug op het Nederlands.
+2. Voeg in `packaging/cloaky.iss` een regel toe bij `[Languages]` (met dezelfde code) en een regel `<code>.ExeVast=…` bij `[CustomMessages]`.
+
+Het taalmenu en de taalkeuze pikken het bestand vanzelf op; `tests/test_taal.py` controleert dat de sleutels en plaatshouders kloppen.
+
 Bij elke commit en in CI draaien dezelfde controles: `ruff` (lint en opmaak), `mypy` (types), `vulture` (dode code) en `pytest`.
 
 ## Prestaties meten
@@ -97,7 +110,8 @@ cloaky/
   kern/      # video, modellen, tracking en blur; kent geen Qt
   gui/       # PySide6-interface en thema.qss; roept alleen de kern aan
   web/       # webversie: Starlette-server en browserpagina (static/); roept alleen de kern aan
-  teksten.py # alle Nederlandse UI-teksten op één plek
+  talen/     # alle UI-teksten, één JSON-bestand per taal (nl, en, de, fr)
+  taal.py    # taalkeuze en laden van de teksten; teksten.py geeft er toegang toe
 tests/       # pytest, spiegelt de pakketstructuur
 docs/        # metingen en achtergrond
 packaging/   # PyInstaller-spec en Inno Setup-script voor de Windows-installer
