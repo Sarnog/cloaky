@@ -1,6 +1,6 @@
 // Het beeld met kaders en maskers, en het tekenen van een nieuw masker.
 import { $ } from "./dom.js";
-import { haal } from "./api.js";
+import { haal, persoonNaam } from "./api.js";
 
 const KLEUREN = { PERSOON: "#2fbf71", KENTEKEN: "#e0a53b", voertuig: "#4aa3df", masker: "#c14ae0" };
 // Een muisbeweging kleiner dan dit (in schermpixels) is een klik, geen sleepbeweging
@@ -34,7 +34,7 @@ export class Beeld {
   zetVideo(video) {
     this.video = video;
     this.pas();
-    this._namen = Object.fromEntries(video.personen.map((p) => [p.id, p.naam]));
+    this._namen = Object.fromEntries(video.personen.map((p) => [p.id, persoonNaam(p)]));
     this._soorten = Object.fromEntries(video.personen.map((p) => [p.id, p.soort]));
   }
 

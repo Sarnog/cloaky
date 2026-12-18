@@ -38,6 +38,7 @@ body {
 .kop h1 { margin: 0; font-size: 1.5rem; }
 .kop p { margin: 0; color: var(--zacht); }
 .privacy { margin-left: auto !important; }
+.kop label { margin-left: 0.5rem; }
 #melding {
   margin: 0 1.2rem 0.6rem;
   padding: 0.5rem 0.8rem;

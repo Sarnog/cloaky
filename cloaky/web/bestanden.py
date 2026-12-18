@@ -5,9 +5,9 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from cloaky.web import teksten
+from cloaky.web import vertaling
 
-# Dezelfde bronnen als de app zelf (zie FILTER_VIDEO in teksten.py)
+# Dezelfde bronnen als de app zelf (zie FILTER_VIDEO in de taalbestanden)
 VIDEO_EXTENSIES = frozenset({".mp4", ".m4v", ".mkv", ".avi", ".mov"})
 # Een upload die onderweg stukgaat blijft hier staan tot hij af is, nooit onder de echte naam
 DEEL = ".deel"
@@ -16,11 +16,12 @@ RESERVE_BYTES = 512 * 1024**2
 
 
 class BestandsFout(Exception):
-    """Een fout die de gebruiker moet horen; `status` is de HTTP-statuscode."""
+    """Een fout die de gebruiker moet horen: `sleutel` is de tekst (zie vertaling.py), `status`
+    de HTTP-statuscode en `reden` wat de tekst nog invult."""
 
-    def __init__(self, tekst: str, status: int = 400) -> None:
-        super().__init__(tekst)
-        self.status = status
+    def __init__(self, sleutel: str, status: int = 400, reden: str = "") -> None:
+        super().__init__(sleutel)
+        self.status, self.reden = status, reden
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,7 @@ class Map:
         """Het pad van een bestaand bestand in deze map; een naam met mappen wordt geweigerd."""
         pad = self._pad(naam)
         if not pad.is_file():
-            raise BestandsFout(teksten.FOUT_NIET_GEVONDEN, 404)
+            raise BestandsFout(vertaling.FOUT_NIET_GEVONDEN, 404)
         return pad
 
     def verwijder(self, naam: str) -> None:
@@ -61,9 +62,9 @@ class Map:
         """Schrijft een upload stuk voor stuk weg; er wordt nooit alles in het geheugen gehouden."""
         pad = self._pad(naam)
         if pad.exists():
-            raise BestandsFout(teksten.FOUT_BESTAAT_AL, 409)
+            raise BestandsFout(vertaling.FOUT_BESTAAT_AL, 409)
         if verwacht and verwacht > shutil.disk_usage(self.pad).free - RESERVE_BYTES:
-            raise BestandsFout(teksten.FOUT_SCHIJF_VOL, 507)
+            raise BestandsFout(vertaling.FOUT_SCHIJF_VOL, 507)
         deel = pad.with_name(pad.name + DEEL)
         try:
             with deel.open("wb") as uit:
@@ -82,5 +83,5 @@ class Map:
         # Alleen een kale bestandsnaam: geen mappen, geen verborgen bestanden, geen ongewenst type
         pad = self.pad / naam
         if not naam or Path(naam).name != naam or naam.startswith(".") or not self._toegestaan(pad):
-            raise BestandsFout(teksten.FOUT_NAAM)
+            raise BestandsFout(vertaling.FOUT_NAAM)
         return pad

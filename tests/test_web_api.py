@@ -66,8 +66,11 @@ def _jpeg(antwoord: Any) -> np.ndarray:
 
 def test_pagina_en_teksten_zijn_er(client: TestClient) -> None:
     assert "Cloaky" in client.get("/").text
-    teksten = client.get("/api/teksten").json()
-    assert teksten["analyseer"] and "KENTEKEN" in teksten["soort_keuze"]
+    teksten = client.get("/api/teksten?taal=en").json()
+    assert teksten["analyseer"] == "Analyse video" and "KENTEKEN" in teksten["soort_keuze"]
+    # Een onbekende taal valt terug op die van de server
+    assert client.get("/api/teksten?taal=xx").json()["analyseer"]
+    assert client.get("/api/talen").json()["talen"]["de"] == "Deutsch"
 
 
 def test_geen_video_geopend(client: TestClient) -> None:
@@ -91,7 +94,9 @@ def test_upload_openen_en_frame_tonen(client: TestClient, open_video: dict[str, 
 
 
 def test_ongeldige_upload_en_video(client: TestClient) -> None:
-    assert client.put("/api/invoer/virus.exe", content=b"x").status_code == 400
+    geweigerd = client.put("/api/invoer/virus.exe", content=b"x")
+    # De server stuurt de sleutel van de tekst; de pagina vertaalt hem
+    assert (geweigerd.status_code, geweigerd.json()["fout"]) == (400, "fout_naam")
     assert client.put("/api/invoer/kapot.mp4", content=b"geen video").status_code == 201
     assert client.post("/api/video", json={"naam": "kapot.mp4"}).status_code == 422
     assert client.put("/api/invoer/kapot.mp4", content=b"x").status_code == 409
@@ -141,7 +146,7 @@ def test_keuzes_per_persoon_en_algemeen(client: TestClient, open_video: dict[str
     info = client.patch(
         "/api/video/keuze", json={"afwijkend": {"1": ""}, "namen": {"1": ""}}
     ).json()
-    assert (info["personen"][0]["modus"], info["personen"][0]["naam"]) == ("", "Persoon 1")
+    assert (info["personen"][0]["naam"], info["personen"][0]["nr"]) == ("", 1)
     assert client.patch("/api/video/keuze", json={"standaard": "onzin"}).status_code == 400
     assert client.patch("/api/video/keuze", json={"soorten": ["ONZIN"]}).status_code == 400
 

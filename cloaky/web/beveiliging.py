@@ -12,7 +12,7 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse, RedirectResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from cloaky.web import teksten
+from cloaky.web import vertaling
 
 COOKIE = "cloaky_token"
 # Wie een eigen token wil (bv. in een container) zet dit; anders wordt er bij elke start een nieuw
@@ -55,4 +55,4 @@ class Toegangscontrole:
                 COOKIE, self._token, httponly=True, samesite="strict", secure=url.scheme == "https"
             )
             return antwoord
-        return PlainTextResponse(teksten.GEEN_TOEGANG, status_code=401)
+        return PlainTextResponse(vertaling.tekst("geen_toegang"), status_code=401)

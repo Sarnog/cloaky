@@ -61,7 +61,8 @@ def test_alle_gebruikte_teksten_bestaan() -> None:
     sleutels = set(taal.catalogus("nl")) - {taal.NAAM_SLEUTEL}
     assert gebruikt - sleutels == {"APP_NAAM"}
     # TAAL_HERSTART wordt rechtstreeks uit de gekozen (nog niet actieve) taal gelezen
-    assert sleutels - gebruikt == {"TAAL_HERSTART"}
+    # WEB (de webteksten) wordt als groep gelezen, zie web/vertaling.py
+    assert sleutels - gebruikt == {"TAAL_HERSTART", "WEB"}
 
 
 def test_teksten_volgen_de_actieve_taal() -> None:

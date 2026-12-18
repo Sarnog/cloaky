@@ -1,7 +1,7 @@
 // De pagina: houdt de toestand bij en verbindt beeld, lijsten en server.
 import { $, el } from "./dom.js";
 import { Beeld } from "./beeld.js";
-import { gedeeld, haal, laadTeksten, meld, t, tijd } from "./api.js";
+import { foutTekst, gedeeld, haal, laadTeksten, meld, persoonNaam, t, tijd } from "./api.js";
 import { bouwSoorten, toonInvoer, toonMaskers, toonPersonen, toonUitvoer } from "./lijsten.js";
 import { volgTaak } from "./taak.js";
 
@@ -170,7 +170,7 @@ function upload(bestand) {
     aanvraag.onload = () => {
       balk.hidden = true;
       if (aanvraag.status < 300) klaar();
-      else mis(new Error(JSON.parse(aanvraag.responseText || "{}").fout ?? `${aanvraag.status}`));
+      else mis(new Error(foutTekst(JSON.parse(aanvraag.responseText || "{}"), aanvraag.status)));
     };
     aanvraag.onerror = () => mis(new Error(t("fout_netwerk")));
     aanvraag.send(bestand);
@@ -200,7 +200,7 @@ async function taakKlaar(taak) {
 const exporteer = veilig(async () => {
   const twijfels = await haal("/api/video/controle");
   if (!twijfels.length) return startExport();
-  const namen = Object.fromEntries(video.personen.map((p) => [p.id, p.naam]));
+  const namen = Object.fromEntries(video.personen.map((p) => [p.id, persoonNaam(p)]));
   $("twijfels").replaceChildren(...twijfels.slice(0, 8).map((x) => el("li", { textContent: `${namen[x.id]} (${tijd(x.frame / video.fps)}, ${gedeeld("controle_reden", x.reden)})` })));
   $("nakijken").onclick = () => { $("controle").close(); spring(twijfels[0].frame); };
   $("toch").onclick = () => { $("controle").close(); startExport(); };
@@ -242,8 +242,20 @@ function koppel() {
   });
 }
 
+// De taal van de bezoeker: de eigen keuze (bewaard in de browser), anders die van de server
+async function kiesTaal() {
+  const { talen, standaard } = await haal("/api/talen");
+  const code = talen[localStorage.getItem("taal")] ? localStorage.getItem("taal") : standaard;
+  $("taal").replaceChildren(...Object.entries(talen).map(([c, naam]) => el("option", { value: c, textContent: naam, selected: c === code })));
+  $("taal").addEventListener("change", () => {
+    localStorage.setItem("taal", $("taal").value);
+    location.reload();
+  });
+  return code;
+}
+
 async function start() {
-  await laadTeksten();
+  await laadTeksten(await kiesTaal());
   bouwKeuzelijsten();
   stopAfspelen();
   koppel();

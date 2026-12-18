@@ -7,14 +7,14 @@ import webbrowser
 from pathlib import Path
 
 from cloaky.kern.logboek import datamap, start_logboek
-from cloaky.web import teksten
+from cloaky.web import vertaling
 
 LOCALHOST = "127.0.0.1"
 STANDAARD_POORT = 8080
 
 
 def lees_argumenten(argumenten: list[str] | None = None) -> argparse.Namespace:
-    ouder = argparse.ArgumentParser(prog="cloaky-web", description=teksten.PAGINA["ondertitel"])
+    ouder = argparse.ArgumentParser(prog="cloaky-web", description=vertaling.tekst("ondertitel"))
     ouder.add_argument(
         "--host", default=LOCALHOST, help="adres om op te luisteren (standaard: alleen deze pc)"
     )
@@ -42,9 +42,9 @@ def main(argumenten: list[str] | None = None) -> int:
     token = nieuw_token()
     versleuteld = bool(opties.tls_cert and opties.tls_sleutel)
     adres = f"{'https' if versleuteld else 'http'}://{opties.host}:{opties.poort}/?token={token}"
-    print(teksten.START.format(adres=adres), flush=True)
+    print(vertaling.tekst("start").format(adres=adres), flush=True)
     if opties.host != LOCALHOST and not versleuteld:
-        print(teksten.WAARSCHUWING_ONVERSLEUTELD, file=sys.stderr, flush=True)
+        print(vertaling.tekst("waarschuwing_onversleuteld"), file=sys.stderr, flush=True)
     if opties.host == LOCALHOST and not opties.geen_browser:
         threading.Timer(1.0, webbrowser.open, args=(adres,)).start()
     voorlaad()

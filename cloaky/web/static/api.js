@@ -3,8 +3,10 @@ import { $ } from "./dom.js";
 
 let teksten = {};
 
-export async function laadTeksten() {
-  teksten = await haal("/api/teksten");
+// Haalt de teksten in taal `code` op en zet ze op de pagina
+export async function laadTeksten(code) {
+  teksten = await haal(`/api/teksten?taal=${encodeURIComponent(code)}`);
+  document.documentElement.lang = code;
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.dataset.t);
   for (const e of document.querySelectorAll("[data-tip]")) e.title = t(e.dataset.tip);
   return teksten;
@@ -19,6 +21,8 @@ export function t(sleutel, waarden = {}) {
 }
 
 export const lijstVan = (groep) => teksten[groep];
+
+// De naam van een persoon of voertuig: de eigen naam, anders "Persoon 3" in de gekozen taal
 export const gedeeld = (groep, sleutel) => teksten[groep]?.[sleutel] ?? sleutel;
 
 // JSON ophalen of versturen; een fout van de server komt als Error met zijn eigen tekst terug
@@ -34,7 +38,7 @@ export async function haal(url, { methode = "GET", body } = {}) {
     throw new Error(t("fout_netwerk"));
   }
   const inhoud = antwoord.status === 204 ? null : await antwoord.json().catch(() => null);
-  if (!antwoord.ok) throw new Error(inhoud?.fout ?? `${antwoord.status}`);
+  if (!antwoord.ok) throw new Error(foutTekst(inhoud, antwoord.status));
   return inhoud;
 }
 
@@ -46,6 +50,9 @@ export function tijd(seconden) {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+// De server stuurt de sleutel van een foutmelding (met wat erin past); die vertalen we hier
+export const foutTekst = (inhoud, status) => (inhoud?.fout ? t(inhoud.fout, inhoud) : `${status}`);
+
 // Een melding boven de pagina; fouten blijven staan tot er iets nieuws komt
 export function meld(tekst, fout = false) {
   const melding = $("melding");
@@ -53,3 +60,6 @@ export function meld(tekst, fout = false) {
   melding.classList.toggle("fout", fout);
   melding.hidden = !tekst;
 }
+
+// De naam van een persoon of voertuig: de eigen naam, anders bv. "Persoon 3" in de gekozen taal
+export const persoonNaam = (p) => p.naam || gedeeld("soort_naam", p.soort).replace("{nr}", p.nr);

@@ -13,9 +13,10 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from cloaky import taal
 from cloaky.kern.controle import controleer
 from cloaky.kern.detector import Kwaliteit
-from cloaky.web import teksten
+from cloaky.web import vertaling
 from cloaky.web.bestanden import BestandsFout
 from cloaky.web.beveiliging import Toegangscontrole
 from cloaky.web.taken import Bezig
@@ -36,7 +37,7 @@ async def _json(verzoek: Request) -> Any:
     try:
         return await verzoek.json()
     except ValueError as fout:
-        raise ValueError(teksten.FOUT_INVOER) from fout
+        raise ValueError(vertaling.FOUT_INVOER) from fout
 
 
 # --- bestanden ---------------------------------------------------------------------------------
@@ -106,7 +107,7 @@ def frame(verzoek: Request) -> Response:
         verzoek.path_params["nummer"], breedte, geblurd=geblurd
     )
     if jpeg is None:
-        raise BestandsFout(teksten.FOUT_NIET_GEVONDEN, 404)
+        raise BestandsFout(vertaling.FOUT_NIET_GEVONDEN, 404)
     return Response(jpeg, media_type="image/jpeg", headers=GEEN_CACHE)
 
 
@@ -147,22 +148,39 @@ def annuleer(verzoek: Request) -> Response:
     return Response(status_code=202)
 
 
+# --- talen -------------------------------------------------------------------------------------
+
+
+def talen(_: Request) -> Response:
+    """De beschikbare talen (code en eigen naam) en de taal die de server zelf kiest."""
+    return JSONResponse({"talen": taal.beschikbaar(), "standaard": taal.gekozen_taal()})
+
+
+def teksten(verzoek: Request) -> Response:
+    """Alle teksten van de pagina in de gevraagde taal (onbekend: die van de server)."""
+    code = verzoek.query_params.get("taal", "")
+    return JSONResponse(
+        vertaling.voor_browser(code if code in taal.beschikbaar() else taal.gekozen_taal())
+    )
+
+
 # --- de app --------------------------------------------------------------------------------------
 
 
-def _fout(status: int, tekst: str) -> JSONResponse:
-    return JSONResponse({"fout": tekst}, status_code=status)
+def _fout(status: int, sleutel: str, reden: str = "") -> JSONResponse:
+    """Een fout voor de pagina: de sleutel van de tekst (die vertaalt hem) en wat erin past."""
+    return JSONResponse({"fout": sleutel, "reden": reden}, status_code=status)
 
 
 def _foutafhandeling() -> dict[type[Exception], Callable[[Request, Any], Awaitable[Response]]]:
     async def bestandsfout(_: Request, fout: BestandsFout) -> Response:
-        return _fout(fout.status, str(fout))
+        return _fout(fout.status, str(fout), fout.reden)
 
     async def bezig(_: Request, __: Bezig) -> Response:
-        return _fout(409, teksten.FOUT_BEZIG)
+        return _fout(409, vertaling.FOUT_BEZIG)
 
     async def onbruikbaar(_: Request, fout: ValueError | KeyError | TypeError) -> Response:
-        return _fout(400, teksten.FOUT_INVOER)
+        return _fout(400, vertaling.FOUT_INVOER)
 
     return {
         BestandsFout: bestandsfout,
@@ -174,7 +192,8 @@ def _foutafhandeling() -> dict[type[Exception], Callable[[Request, Any], Awaitab
 
 def maak_app(werkruimte: Werkruimte, token: str) -> Starlette:
     routes = [
-        Route("/api/teksten", lambda _: JSONResponse(teksten.voor_browser())),
+        Route("/api/talen", talen),
+        Route("/api/teksten", teksten),
         Route("/api/invoer", _lijst("invoer")),
         Route("/api/invoer/{naam}", upload, methods=["PUT"]),
         Route("/api/invoer/{naam}", verwijder_invoer, methods=["DELETE"]),

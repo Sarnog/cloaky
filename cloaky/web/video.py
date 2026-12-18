@@ -8,7 +8,7 @@ from cloaky.kern import geheugen
 from cloaky.kern.analyse import LEGE_ANALYSE, Analyse
 from cloaky.kern.blur import Blurkeuze, Modus, Sterkte, blur_frame
 from cloaky.kern.project import Project, Werk, masker_naar_json, masker_uit_json
-from cloaky.kern.typen import Soort, soort_van, standaardnaam
+from cloaky.kern.typen import Soort, soort_van, volgnummer
 from cloaky.web.beeldlezer import Beeldlezer, als_jpeg
 
 # Hoe elke algemene instelling uit JSON gelezen wordt
@@ -127,7 +127,9 @@ class Geopend:
                 {
                     "id": i,
                     "soort": soort_van(i).name,
-                    "naam": werk.namen.get(i) or standaardnaam(i),
+                    # Leeg = de standaardnaam, die de pagina zelf in de gekozen taal maakt
+                    "naam": werk.namen.get(i, ""),
+                    "nr": volgnummer(i),
                     "van": van,
                     "tot": tot,
                     "modus": werk.afwijkend[i].value if i in werk.afwijkend else "",

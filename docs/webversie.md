@@ -90,8 +90,11 @@ image; zonder dat rekent Cloaky op de CPU.
 - **Nog niet in de webversie** (wel in de Windows-app): Sense-exports, sleutelframes en veelhoeken
   bij maskers, masker automatisch volgen, blur aan/uit binnen een spoor, ongedaan maken, batch en
   projectbestanden. De analyse wordt wel automatisch onthouden.
-- Teksten staan in `web/teksten.py` (Nederlands); de pagina bevat zelf geen tekst, zodat extra
-  talen op één plek komen.
+- De pagina volgt het taalsysteem van de app: alle teksten staan in `cloaky/talen/<code>.json`
+  (de webteksten onder `WEB`), en een taal toevoegen werkt vanzelf ook voor de webversie. De
+  bezoeker kiest de taal bovenin (bewaard in de browser); de server stuurt fouten als sleutel en
+  de pagina vertaalt ze. Alleen de startmelding en het rapport bij een export volgen de taal
+  van de server.
 - Het voorbeeld past de blur toe op het volledige frame voor het verkleind wordt; bij 8K is een
   frame ophalen daardoor merkbaar trager dan bij Full HD.
 

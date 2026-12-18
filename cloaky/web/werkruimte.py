@@ -10,7 +10,7 @@ from cloaky.kern.batch import uitvoerpad
 from cloaky.kern.detector import Kwaliteit, extra_detectors, gedeelde_detector
 from cloaky.kern.export import exporteer
 from cloaky.kern.rapport import maak_rapport
-from cloaky.web import teksten
+from cloaky.web import vertaling
 from cloaky.web.bestanden import VIDEO_EXTENSIES, BestandsFout, Map
 from cloaky.web.taken import Bezig, Taak, Taken
 from cloaky.web.video import Geopend
@@ -36,7 +36,7 @@ class Werkruimte:
     def geopend(self) -> Geopend:
         """De geopende video; zonder die een fout voor de gebruiker."""
         if self._geopend is None:
-            raise BestandsFout(teksten.FOUT_GEEN_VIDEO, 404)
+            raise BestandsFout(vertaling.FOUT_GEEN_VIDEO, 404)
         return self._geopend
 
     def open(self, naam: str) -> Geopend:
@@ -46,7 +46,7 @@ class Werkruimte:
         try:
             video = Geopend(pad)
         except (av.error.FFmpegError, IndexError, ValueError, OSError) as fout:
-            raise BestandsFout(teksten.FOUT_OPENEN.format(reden=fout), 422) from fout
+            raise BestandsFout(vertaling.FOUT_OPENEN, 422, str(fout)) from fout
         self.sluit()
         self._geopend = video
         return video
@@ -89,7 +89,7 @@ class Werkruimte:
         """Schrijft de geblurde video met een rapport naar de uitvoermap."""
         video = self.geopend
         if not video.bewerkt:
-            raise BestandsFout(teksten.FOUT_NIETS_TE_EXPORTEREN)
+            raise BestandsFout(vertaling.FOUT_NIETS_TE_EXPORTEREN)
         pad, analyse, keuze = video.werk.pad, video.analyse(), video.keuze()
         uit = self.uitvoer.pad / uitvoerpad(pad).name
         rapport = maak_rapport(

@@ -1,6 +1,6 @@
 // De lijsten in het zijpaneel: invoer, uitvoer, personen en maskers.
 import { $, el, vul } from "./dom.js";
-import { gedeeld, lijstVan, t, tijd } from "./api.js";
+import { gedeeld, lijstVan, persoonNaam, t, tijd } from "./api.js";
 
 const EENHEDEN = ["kB", "MB", "GB"];
 function grootte(bytes) {
@@ -47,7 +47,7 @@ export function toonPersonen(video, gekozen, { kies, spring, wijzig }) {
     $("personen"),
     video.personen.map((p) => {
       const keuze = el("select", { onchange: () => wijzig({ afwijkend: { [p.id]: keuze.value } }) }, ...modi.map((m) => el("option", { value: m, textContent: naamVan(m), selected: m === p.modus })));
-      const naam = el("input", { type: "text", value: p.naam, onchange: () => wijzig({ namen: { [p.id]: naam.value } }) });
+      const naam = el("input", { type: "text", value: persoonNaam(p), onchange: () => wijzig({ namen: { [p.id]: naam.value } }) });
       const spoor = el("div", { className: "spoor breed", title: `${tijd(p.van / video.fps)} – ${tijd(p.tot / video.fps)}`, onclick: () => spring(p.van) },
         el("span", { style: `left:${(p.van / video.aantal) * 100}%;width:${Math.max(0.5, ((p.tot - p.van) / video.aantal) * 100)}%` }));
       return el("li", { className: p.id === gekozen ? "gekozen" : "", onclick: (e) => e.target.closest("input, select") || kies(p.id) },
