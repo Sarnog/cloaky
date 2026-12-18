@@ -3,28 +3,21 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 bron = Path(SPECPATH).parent / "cloaky"
 icns = str(Path(SPECPATH).parent / "Cloaky.icns")
 
-# De apparaat-plugins van OpenVINO (CPU, GPU, AUTO) worden pas tijdens het draaien op bestandsnaam
-# gezocht en zijn dus onzichtbaar voor de analyse van PyInstaller: zonder deze regel start de app
-# wel, maar ziet OpenVINO geen enkel rekenapparaat. De NPU-plugin gaat mee (een Intel-NPU wordt
-# gebruikt als hij de snelste is); frontends voor andere formaten hebben we niet nodig (alleen
-# het eigen IR-formaat) en blijven buiten de bundel.
-ongebruikt = ("paddle", "tensorflow", "pytorch", "jax", "onnx", "gguf")
-openvino_libs = [
-    lib for lib in collect_dynamic_libs("openvino") if not any(n in lib[0].lower() for n in ongebruikt)
-]
+# Wat de app en de webversie delen (OpenVINO-bibliotheken, uitsluitingen): zie bundel.py
+sys.path.insert(0, SPECPATH)
+from bundel import UITSLUITEN, openvino_libs  # noqa: E402
 
 a = Analysis(
     [str(bron / "__main__.py")],
-    binaries=openvino_libs,
+    binaries=openvino_libs(),
     # thema.qss, icoon en het model; de metadata levert versie en bronlink aan importlib.metadata
     datas=collect_data_files("cloaky") + copy_metadata("cloaky"),
-    # Conversietools en telemetrie van OpenVINO zijn niet nodig en gaan bewust niet mee (AVG)
-    excludes=["openvino.tools", "openvino_telemetry", "tkinter"],
+    excludes=[*UITSLUITEN, "tkinter"],
 )
 exe = EXE(
     PYZ(a.pure),

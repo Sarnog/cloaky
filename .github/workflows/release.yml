@@ -51,5 +51,5 @@ jobs:
           # 0.x-versies zijn nog niet bruikbaar: markeer als pre-release
           extra=""
           [[ "$VERSIE" == 0.* ]] && extra="--prerelease"
-          gh release create "v$VERSIE" Cloaky-*-setup.exe Cloaky-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "v$VERSIE" Cloaky-*-setup.exe Cloaky-*.dmg Cloaky-web-*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Cloaky $VERSIE" --generate-notes $extra

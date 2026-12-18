@@ -1,0 +1,20 @@
+Cloaky webversie (draagbaar)
+============================
+
+Geen installatie, geen Python en geen beheerdersrechten nodig.
+
+1. Pak deze map uit, bijvoorbeeld op je bureaublad of een USB-schijf.
+2. Dubbelklik op CloakyWeb.exe. In het zwarte venster verschijnt een link met een
+   toegangstoken, en je browser opent die link zelf.
+3. Upload een video (of een hele Sense-export) en werk in de browser.
+   Sluit het zwarte venster om Cloaky te stoppen.
+
+Alles blijft op deze pc: er gaat geen beeld naar internet. Je video's en resultaten
+staan in %LOCALAPPDATA%\Cloaky\web (kies een andere map met: CloakyWeb.exe --data D:\cloaky).
+
+Ook anderen op je netwerk laten meekijken? Start dan vanuit PowerShell met
+  CloakyWeb.exe --host 0.0.0.0 --tls-cert cert.pem --tls-sleutel sleutel.pem
+Zonder certificaat gaat alles onversleuteld over het netwerk; doe dat alleen op een
+vertrouwd netwerk. Alle opties: CloakyWeb.exe --help
+
+Meer uitleg: https://github.com/Sarnog/cloaky/blob/main/docs/webversie.md

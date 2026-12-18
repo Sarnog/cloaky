@@ -2,10 +2,7 @@
 
 import os
 import sys
-import tempfile
-import traceback
 from importlib.resources import files
-from pathlib import Path
 
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
@@ -15,9 +12,7 @@ from cloaky.gui.hoofdvenster import Hoofdvenster
 from cloaky.gui.thema import start_thema
 from cloaky.kern.detector import voorlaad
 from cloaky.kern.logboek import logmap
-from cloaky.kern.systeem import zelftest
-
-ZELFTEST_LOG = "cloaky-zelftest.log"
+from cloaky.kern.systeem import draai_zelftest
 
 
 def start() -> int:
@@ -34,14 +29,8 @@ def start() -> int:
     app.setWindowIcon(QIcon(str(gui.joinpath("cloaky.ico"))))
     venster = Hoofdvenster()
     if "--zelftest" in app.arguments():
-        # Voor de installer-build: laadt alle onderdelen zonder venster te tonen en stopt dan.
-        # De app heeft geen console, dus een fout gaat naar een logbestand dat CI uitleest.
-        try:
-            zelftest()
-        except Exception:
-            Path(tempfile.gettempdir(), ZELFTEST_LOG).write_text(traceback.format_exc())
-            return 1
-        return 0
+        # Voor de installer-build: laadt alle onderdelen zonder venster te tonen en stopt dan
+        return draai_zelftest()
     venster.show()
     # Modellen laden terwijl de gebruiker een video kiest, zodat de eerste analyse direct start
     voorlaad()
