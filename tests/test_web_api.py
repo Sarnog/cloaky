@@ -408,3 +408,14 @@ def test_batch_zet_resultaten_in_de_uitvoer(
         "test_geblurd.mp4",
         "test_geblurd.txt",
     }
+
+
+def test_afspelen_op_snelheid_en_achteruit(client: TestClient, open_video: dict[str, Any]) -> None:
+    def wit_op(nummer: int) -> bool:
+        beeld = _jpeg(client.get(f"/api/video/frame/{nummer}.jpg"))
+        return bool(beeld[120, 30 + nummer * 10].mean() > 200)
+
+    # Vooruit met stap 2, dan achteruit met stap 3 en met stap 1, dan een sprong
+    reeks = [0, 2, 4, 6, 8, 7, 4, 1, 2, 1, 0, 12, 19]
+    assert all(wit_op(n) for n in reeks)
+    assert client.get("/api/video/frame/20.jpg").status_code == 404

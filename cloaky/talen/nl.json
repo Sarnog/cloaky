@@ -395,7 +395,7 @@
   "geen_personen": "Nog niets gevonden: analyseer de video.",
   "masker_rechthoek": "Rechthoek tekenen",
   "masker_ellips": "Ellips tekenen",
-  "masker_hulp": "Kies een vorm en sleep in het beeld; het masker loopt tot het einde.",
+  "masker_hulp": "Kies een vorm en teken in het beeld (veelhoek: klik de hoekpunten, dubbelklik sluit). Kies een masker in de lijst en sleep het of zijn hoekpunten: op een ander frame wordt dat een sleutelframe en beweegt het masker ertussen mee.",
   "export": "Exporteren",
   "exporteer": "Geblurde video exporteren",
   "voorbeeld": "Voorbeeld met blur",
@@ -424,6 +424,88 @@
   "waarschuwing_onversleuteld": "Let op: deze verbinding is niet versleuteld. Gebruik --tls-cert en --tls-sleutel, of zet Cloaky achter een omgekeerde proxy met https, zodra andere pc's erbij kunnen.",
   "camera": "Camera",
   "kies_map": "Sense-export uploaden (map)",
-  "map_upload": "Uploaden: bestand {gedaan} van {totaal}"
+  "map_upload": "Uploaden: bestand {gedaan} van {totaal}",
+  "zoom_in": "Inzoomen (scrollwiel)",
+  "zoom_uit": "Uitzoomen",
+  "zoom_herstel": "Hele beeld tonen",
+  "vorige_gebeurtenis": "Vorige gebeurtenis (iemand of een masker begint of eindigt)",
+  "volgende_gebeurtenis": "Volgende gebeurtenis",
+  "ongedaan": "Ongedaan maken (Ctrl+Z)",
+  "opnieuw": "Opnieuw (Ctrl+Y)",
+  "snelheid": "Snelheid: links achteruit, rechts vooruit",
+  "snelheid_terug": "Achteruit op normale snelheid",
+  "snelheid_vooruit": "Vooruit op normale snelheid",
+  "tijdlijn": "Wie wanneer in beeld is; klik om erheen te gaan",
+  "batch": "Alle video's blurren",
+  "batch_hulp": "Analyseert en exporteert alle video's uit de lijst met de algemene keuzes hierboven (zonder eigen keuzes per persoon).",
+  "batch_voortgang": "Alle video's: stap {gedaan} van {totaal}",
+  "batch_klaar": "Klaar: {naam}",
+  "volg_voortgang": "Masker volgen: frame {gedaan} van {totaal}",
+  "volg_klaar": "Masker gevolgd.",
+  "selectie_wissel": "Blurmodus van selectie wisselen (B)",
+  "selectie_wis": "Selectie opheffen (Ctrl+D)",
+  "selectie_hulp": "Klik of trek een kader in het beeld om personen te kiezen; Ctrl of Shift voegt toe.",
+  "wissel_hier": "Blur hier omzetten",
+  "wissel_tip": "Zet de blur van deze persoon vanaf dit frame om (nog een keer op dit frame maakt het ongedaan)",
+  "masker_veelhoek": "Veelhoek tekenen",
+  "masker_volgen_object": "Object kiezen en volgen",
+  "masker_sleutel": "Sleutelframe hier",
+  "masker_volg": "Volg automatisch",
+  "masker_begint": "Begint hier",
+  "masker_object_hulp": "Trek een kader om het object; Cloaky blurt en volgt het vanaf dit frame.",
+  "masker_sleutels": "Sleutelframes: {n}",
+  "teken_veelhoek": "Klik de hoekpunten; dubbelklik of Enter sluit de vorm, Esc stopt.",
+  "teken_slepen": "Sleep in het beeld om te tekenen; Esc stopt.",
+  "project_opslaan": "Project downloaden (.cloaky)",
+  "project_openen": "Project openen (.cloaky)",
+  "project_geladen": "Project geladen.",
+  "project_hulp": "Een project bevat de analyse, keuzes en maskers van deze video. Het werk wordt ook vanzelf onthouden op de server.",
+  "over": "Over",
+  "over_onderdelen": "OpenVINO {openvino} · FFmpeg {ffmpeg}",
+  "sluiten": "Sluiten",
+  "help": "Sneltoetsen",
+  "thema": "Uiterlijk",
+  "thema_auto": "Automatisch",
+  "thema_licht": "Licht",
+  "thema_donker": "Donker",
+  "help_regels": [
+   [
+    "Spatie",
+    "Afspelen of pauzeren"
+   ],
+   [
+    "← →",
+    "Een frame terug of vooruit (Shift: tien frames)"
+   ],
+   [
+    "[ ]",
+    "Langzamer of sneller afspelen"
+   ],
+   [
+    "B",
+    "Blurmodus van de gekozen personen wisselen"
+   ],
+   [
+    "Ctrl+D",
+    "Selectie opheffen"
+   ],
+   [
+    "Ctrl+Z / Ctrl+Y",
+    "Ongedaan maken / opnieuw"
+   ],
+   [
+    "Enter / dubbelklik",
+    "Veelhoek sluiten"
+   ],
+   [
+    "Esc",
+    "Tekenen stoppen"
+   ],
+   [
+    "Scrollwiel",
+    "In- en uitzoomen; sleep met de rechter- of middelste muisknop om te verschuiven"
+   ]
+  ],
+  "titel": "Cloaky"
  }
 }

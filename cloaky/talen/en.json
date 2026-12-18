@@ -395,7 +395,7 @@
   "geen_personen": "Nothing found yet: analyse the video.",
   "masker_rechthoek": "Draw rectangle",
   "masker_ellips": "Draw ellipse",
-  "masker_hulp": "Pick a shape and drag in the image; the mask runs to the end.",
+  "masker_hulp": "Pick a shape and draw in the image (polygon: click the corners, double-click closes). Choose a mask in the list and drag it or its corners: on another frame that becomes a keyframe and the mask moves along in between.",
   "export": "Export",
   "exporteer": "Export blurred video",
   "voorbeeld": "Preview with blur",
@@ -424,6 +424,88 @@
   "waarschuwing_onversleuteld": "Note: this connection is not encrypted. Use --tls-cert and --tls-sleutel, or put Cloaky behind a reverse proxy with https, as soon as other PCs can reach it.",
   "camera": "Camera",
   "kies_map": "Upload Sense export (folder)",
-  "map_upload": "Uploading: file {gedaan} of {totaal}"
+  "map_upload": "Uploading: file {gedaan} of {totaal}",
+  "zoom_in": "Zoom in (scroll wheel)",
+  "zoom_uit": "Zoom out",
+  "zoom_herstel": "Show whole image",
+  "vorige_gebeurtenis": "Previous event (someone or a mask starts or ends)",
+  "volgende_gebeurtenis": "Next event",
+  "ongedaan": "Undo (Ctrl+Z)",
+  "opnieuw": "Redo (Ctrl+Y)",
+  "snelheid": "Speed: left is backward, right is forward",
+  "snelheid_terug": "Backward at normal speed",
+  "snelheid_vooruit": "Forward at normal speed",
+  "tijdlijn": "Who is in view when; click to jump there",
+  "batch": "Blur all videos",
+  "batch_hulp": "Analyses and exports all videos in the list with the general choices above (without per-person choices).",
+  "batch_voortgang": "All videos: step {gedaan} of {totaal}",
+  "batch_klaar": "Done: {naam}",
+  "volg_voortgang": "Following mask: frame {gedaan} of {totaal}",
+  "volg_klaar": "Mask followed.",
+  "selectie_wissel": "Change blur mode of selection (B)",
+  "selectie_wis": "Clear selection (Ctrl+D)",
+  "selectie_hulp": "Click or drag a box in the image to choose people; Ctrl or Shift adds to the selection.",
+  "wissel_hier": "Toggle blur here",
+  "wissel_tip": "Toggles this person's blur from this frame on (again on this frame undoes it)",
+  "masker_veelhoek": "Draw polygon",
+  "masker_volgen_object": "Pick and follow object",
+  "masker_sleutel": "Keyframe here",
+  "masker_volg": "Follow automatically",
+  "masker_begint": "Starts here",
+  "masker_object_hulp": "Draw a box around the object; Cloaky blurs and follows it from this frame.",
+  "masker_sleutels": "Keyframes: {n}",
+  "teken_veelhoek": "Click the corners; double-click or Enter closes the shape, Esc stops.",
+  "teken_slepen": "Drag in the image to draw; Esc stops.",
+  "project_opslaan": "Download project (.cloaky)",
+  "project_openen": "Open project (.cloaky)",
+  "project_geladen": "Project loaded.",
+  "project_hulp": "A project holds the analysis, choices and masks of this video. Your work is also remembered automatically on the server.",
+  "over": "About",
+  "over_onderdelen": "OpenVINO {openvino} · FFmpeg {ffmpeg}",
+  "sluiten": "Close",
+  "help": "Shortcuts",
+  "thema": "Appearance",
+  "thema_auto": "Automatic",
+  "thema_licht": "Light",
+  "thema_donker": "Dark",
+  "help_regels": [
+   [
+    "Space",
+    "Play or pause"
+   ],
+   [
+    "← →",
+    "One frame back or forward (Shift: ten frames)"
+   ],
+   [
+    "[ ]",
+    "Play slower or faster"
+   ],
+   [
+    "B",
+    "Change blur mode of the chosen people"
+   ],
+   [
+    "Ctrl+D",
+    "Clear selection"
+   ],
+   [
+    "Ctrl+Z / Ctrl+Y",
+    "Undo / redo"
+   ],
+   [
+    "Enter / double-click",
+    "Close polygon"
+   ],
+   [
+    "Esc",
+    "Stop drawing"
+   ],
+   [
+    "Scroll wheel",
+    "Zoom in and out; drag with the right or middle mouse button to pan"
+   ]
+  ],
+  "titel": "Cloaky"
  }
 }

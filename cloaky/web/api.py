@@ -14,7 +14,7 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from cloaky import __version__, taal
+from cloaky import BRONCODE_URL, __version__, taal
 from cloaky.kern.controle import controleer
 from cloaky.kern.detector import Kwaliteit, apparaat_keuze, kies_apparaat, rekenapparaten, voorlaad
 from cloaky.kern.systeem import systeeminfo
@@ -258,6 +258,7 @@ def systeem(_: Request) -> Response:
             "openvino": info.openvino,
             "ffmpeg": info.ffmpeg,
             "apparaten": info.apparaten,
+            "broncode": BRONCODE_URL,
         }
     )
 

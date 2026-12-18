@@ -9,23 +9,44 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <!-- Alle zichtbare tekst komt uit /api/teksten (data-t); hier staat alleen de structuur -->
+  <!-- Alle zichtbare tekst komt uit /api/teksten (data-t, data-tip); hier staat alleen de structuur -->
   <header class="kop">
     <h1 data-t="titel"></h1>
     <p data-t="ondertitel"></p>
     <p class="privacy" data-t="privacy"></p>
+    <label class="vink"><span data-t="thema"></span><select id="thema"></select></label>
     <label class="vink"><span data-t="taal"></span><select id="taal"></select></label>
+    <button id="help-knop" type="button" data-t="help"></button>
+    <button id="over-knop" type="button" data-t="over"></button>
   </header>
   <p id="melding" role="status" hidden></p>
   <main class="rooster">
     <section class="beeld">
-      <div class="doek"><canvas id="doek" tabindex="0"></canvas></div>
+      <div class="gereedschap rij">
+        <button id="ongedaan" type="button" data-tip="ongedaan" disabled>↶</button>
+        <button id="opnieuw" type="button" data-tip="opnieuw" disabled>↷</button>
+        <span class="ruimte"></span>
+        <button id="zoom-uit" type="button" data-tip="zoom_uit">−</button>
+        <button id="zoom-herstel" type="button" data-tip="zoom_herstel">1:1</button>
+        <button id="zoom-in" type="button" data-tip="zoom_in">+</button>
+      </div>
+      <div class="doek"><div id="vlak"><canvas id="doek" tabindex="0"></canvas></div></div>
+      <p id="tekenhulp" class="hulp" hidden></p>
+      <canvas id="tijdlijn" class="tijdlijn" data-tip="tijdlijn" hidden></canvas>
       <div class="bediening">
+        <button id="gebeurtenis-vorig" type="button" data-tip="vorige_gebeurtenis">⏮</button>
         <button id="vorig" data-tip="vorig_frame" type="button">◀</button>
         <button id="afspelen" type="button"></button>
         <button id="volgend" data-tip="volgend_frame" type="button">▶</button>
+        <button id="gebeurtenis-volgend" type="button" data-tip="volgende_gebeurtenis">⏭</button>
         <input id="schuif" type="range" min="0" max="0" value="0" disabled>
         <output id="tijd">0:00</output>
+      </div>
+      <div class="bediening">
+        <button id="normaal-terug" type="button" data-tip="snelheid_terug">◀ 1x</button>
+        <input id="snelheid" type="range" step="1" value="0" data-tip="snelheid">
+        <button id="normaal" type="button" data-tip="snelheid_vooruit">1x ▶</button>
+        <output id="snelheid-tekst">1x</output>
         <label class="vink"><input id="voorbeeld" type="checkbox"><span data-t="voorbeeld"></span></label>
       </div>
       <div id="taak" class="taak" hidden>
@@ -37,12 +58,14 @@
     <aside class="paneel">
       <section class="kaart">
         <h2 data-t="video"></h2>
-        <label class="knop"><span data-t="kies_bestand"></span>
-          <input id="bestand" type="file" accept=".mp4,.m4v,.mkv,.avi,.mov,video/*" hidden>
-        </label>
-        <label class="knop"><span data-t="kies_map"></span>
-          <input id="map" type="file" webkitdirectory hidden>
-        </label>
+        <div class="rij">
+          <label class="knop"><span data-t="kies_bestand"></span>
+            <input id="bestand" type="file" accept=".mp4,.m4v,.mkv,.avi,.mov,video/*" hidden>
+          </label>
+          <label class="knop"><span data-t="kies_map"></span>
+            <input id="map" type="file" webkitdirectory hidden>
+          </label>
+        </div>
         <progress id="upload" hidden max="100"></progress>
         <label id="camerakeuze" hidden><span data-t="camera"></span><select id="camera"></select></label>
         <ul id="invoer" class="lijst"></ul>
@@ -57,11 +80,21 @@
             <option value="nauwkeurig" data-t="model_nauwkeurig"></option>
           </select>
         </label>
+        <label><span data-t="interval"></span><select id="interval"></select></label>
+        <label><span data-t="apparaat"></span><select id="apparaat"></select></label>
         <fieldset>
           <legend data-t="ook_zoeken"></legend>
           <div id="soorten"></div>
         </fieldset>
+        <div class="rij" data-tip="stuk_tip">
+          <button id="stuk-begin" type="button" data-t="stuk_begin"></button>
+          <button id="stuk-einde" type="button" data-t="stuk_einde"></button>
+          <button id="stuk-alles" type="button" data-t="stuk_alles"></button>
+        </div>
+        <p id="stuk-tekst" class="hulp"></p>
         <button id="analyseer" type="button" class="hoofd" data-t="analyseer"></button>
+        <button id="batch" type="button" data-t="batch"></button>
+        <p class="hulp" data-t="batch_hulp"></p>
       </section>
       <section class="kaart">
         <h2 data-t="blurren"></h2>
@@ -77,13 +110,20 @@
       </section>
       <section class="kaart">
         <h2 data-t="personen"></h2>
+        <p class="hulp" data-t="selectie_hulp"></p>
+        <div class="rij">
+          <button id="selectie-wissel" type="button" data-t="selectie_wissel"></button>
+          <button id="selectie-wis" type="button" data-t="selectie_wis"></button>
+        </div>
         <ul id="personen" class="lijst"></ul>
       </section>
       <section class="kaart">
         <h2 data-t="maskers"></h2>
-        <div class="rij">
+        <div class="rij wrap">
           <button id="rechthoek" type="button" data-t="masker_rechthoek"></button>
           <button id="ellips" type="button" data-t="masker_ellips"></button>
+          <button id="veelhoek" type="button" data-t="masker_veelhoek"></button>
+          <button id="object" type="button" data-t="masker_volgen_object" data-tip="masker_object_hulp"></button>
         </div>
         <p class="hulp" data-t="masker_hulp"></p>
         <ul id="maskers" class="lijst"></ul>
@@ -91,6 +131,13 @@
       <section class="kaart">
         <h2 data-t="export"></h2>
         <button id="exporteer" type="button" class="hoofd" data-t="exporteer"></button>
+        <div class="rij wrap">
+          <a id="project-opslaan" class="knop" href="/api/video/project" data-t="project_opslaan"></a>
+          <label class="knop"><span data-t="project_openen"></span>
+            <input id="project-openen" type="file" accept=".cloaky" hidden>
+          </label>
+        </div>
+        <p class="hulp" data-t="project_hulp"></p>
         <h3 data-t="uitvoer"></h3>
         <ul id="uitvoer" class="lijst"></ul>
       </section>
@@ -104,6 +151,15 @@
       <button id="nakijken" type="button" class="hoofd" data-t="controle_nakijken"></button>
       <button id="toch" type="button" data-t="controle_toch"></button>
     </div>
+  </dialog>
+  <dialog id="over">
+    <div id="over-tekst"></div>
+    <form method="dialog"><button type="submit" data-t="sluiten"></button></form>
+  </dialog>
+  <dialog id="help">
+    <h2 data-t="help"></h2>
+    <dl id="help-lijst"></dl>
+    <form method="dialog"><button type="submit" data-t="sluiten"></button></form>
   </dialog>
 </body>
 </html>

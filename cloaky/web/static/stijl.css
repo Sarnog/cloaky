@@ -15,8 +15,9 @@
   --masker: #c14ae0;
   --straal: 10px;
 }
+/* Donker: door de browser gekozen (automatisch) of door de bezoeker zelf */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-thema="licht"]) {
     --achtergrond: #14171d;
     --kaart: #1e222b;
     --tekst: #e6e9f0;
@@ -26,6 +27,17 @@
     --accent-tekst: #10131a;
   }
 }
+:root[data-thema="donker"] {
+  color-scheme: dark;
+  --achtergrond: #14171d;
+  --kaart: #1e222b;
+  --tekst: #e6e9f0;
+  --zacht: #98a2b3;
+  --lijn: #353b48;
+  --accent: #6f98f0;
+  --accent-tekst: #10131a;
+}
+:root[data-thema="licht"] { color-scheme: light; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
@@ -51,7 +63,8 @@ body {
 @media (max-width: 900px) { .rooster { grid-template-columns: 1fr; } }
 .beeld { position: sticky; top: 0.6rem; align-self: start; display: grid; gap: 0.6rem; }
 .doek { background: #000; border-radius: var(--straal); overflow: hidden; display: grid; place-items: center; min-height: 220px; }
-canvas { display: block; outline: none; }
+#vlak { overflow: hidden; line-height: 0; }
+canvas { display: block; outline: none; width: 100%; height: auto; transform-origin: 0 0; touch-action: none; }
 canvas.tekenen { cursor: crosshair; }
 .bediening, .taak, .rij { display: flex; align-items: center; gap: 0.5rem; }
 .bediening input[type="range"] { flex: 1; }
@@ -90,3 +103,13 @@ progress { width: 100%; height: 0.7rem; }
 dialog { border: 1px solid var(--lijn); border-radius: var(--straal); background: var(--kaart); color: var(--tekst); max-width: 32rem; }
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 #ongeanalyseerd { white-space: pre-line; }
+.ruimte { flex: 1; }
+.rij.wrap { flex-wrap: wrap; }
+.gereedschap button { min-width: 2.2rem; }
+.tijdlijn { width: 100%; background: var(--kaart); border: 1px solid var(--lijn); border-radius: 8px; cursor: pointer; touch-action: none; }
+.bediening output { min-width: 4.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+#snelheid { flex: 1; min-width: 6rem; }
+.klein { padding: 0.2rem 0.45rem; }
+dt { font-weight: 600; margin-top: 0.5rem; }
+dd { margin: 0 0 0 1rem; color: var(--zacht); }
+a.knop { text-decoration: none; }

@@ -395,7 +395,7 @@
   "geen_personen": "Rien trouvé pour l'instant : analysez la vidéo.",
   "masker_rechthoek": "Dessiner un rectangle",
   "masker_ellips": "Dessiner une ellipse",
-  "masker_hulp": "Choisissez une forme et faites glisser dans l'image ; le masque dure jusqu'à la fin.",
+  "masker_hulp": "Choisissez une forme et dessinez dans l'image (polygone : cliquez les coins, double-clic ferme). Choisissez un masque dans la liste et faites-le glisser, lui ou ses coins : sur une autre image cela devient une image clé et le masque bouge entre les deux.",
   "export": "Exporter",
   "exporteer": "Exporter la vidéo floutée",
   "voorbeeld": "Aperçu avec flou",
@@ -424,6 +424,88 @@
   "waarschuwing_onversleuteld": "Attention : cette connexion n'est pas chiffrée. Utilisez --tls-cert et --tls-sleutel, ou placez Cloaky derrière un proxy inverse en https, dès que d'autres PC peuvent y accéder.",
   "camera": "Caméra",
   "kies_map": "Téléverser un export Sense (dossier)",
-  "map_upload": "Téléversement : fichier {gedaan} sur {totaal}"
+  "map_upload": "Téléversement : fichier {gedaan} sur {totaal}",
+  "zoom_in": "Zoomer (molette)",
+  "zoom_uit": "Dézoomer",
+  "zoom_herstel": "Afficher toute l'image",
+  "vorige_gebeurtenis": "Événement précédent (quelqu'un ou un masque commence ou finit)",
+  "volgende_gebeurtenis": "Événement suivant",
+  "ongedaan": "Annuler (Ctrl+Z)",
+  "opnieuw": "Rétablir (Ctrl+Y)",
+  "snelheid": "Vitesse : à gauche en arrière, à droite en avant",
+  "snelheid_terug": "En arrière à vitesse normale",
+  "snelheid_vooruit": "En avant à vitesse normale",
+  "tijdlijn": "Qui est visible et quand ; cliquez pour y aller",
+  "batch": "Flouter toutes les vidéos",
+  "batch_hulp": "Analyse et exporte toutes les vidéos de la liste avec les choix généraux ci-dessus (sans choix par personne).",
+  "batch_voortgang": "Toutes les vidéos : étape {gedaan} sur {totaal}",
+  "batch_klaar": "Terminé : {naam}",
+  "volg_voortgang": "Suivi du masque : image {gedaan} sur {totaal}",
+  "volg_klaar": "Masque suivi.",
+  "selectie_wissel": "Changer le mode de flou de la sélection (B)",
+  "selectie_wis": "Désélectionner (Ctrl+D)",
+  "selectie_hulp": "Cliquez ou tracez un cadre dans l'image pour choisir des personnes ; Ctrl ou Maj ajoute.",
+  "wissel_hier": "Basculer le flou ici",
+  "wissel_tip": "Bascule le flou de cette personne à partir de cette image (un second clic sur cette image l'annule)",
+  "masker_veelhoek": "Dessiner un polygone",
+  "masker_volgen_object": "Choisir et suivre un objet",
+  "masker_sleutel": "Image clé ici",
+  "masker_volg": "Suivre automatiquement",
+  "masker_begint": "Commence ici",
+  "masker_object_hulp": "Tracez un cadre autour de l'objet ; Cloaky le floute et le suit à partir de cette image.",
+  "masker_sleutels": "Images clés : {n}",
+  "teken_veelhoek": "Cliquez les coins ; double-clic ou Entrée ferme la forme, Échap arrête.",
+  "teken_slepen": "Faites glisser dans l'image pour dessiner ; Échap arrête.",
+  "project_opslaan": "Télécharger le projet (.cloaky)",
+  "project_openen": "Ouvrir un projet (.cloaky)",
+  "project_geladen": "Projet chargé.",
+  "project_hulp": "Un projet contient l'analyse, les choix et les masques de cette vidéo. Le travail est aussi mémorisé automatiquement sur le serveur.",
+  "over": "À propos",
+  "over_onderdelen": "OpenVINO {openvino} · FFmpeg {ffmpeg}",
+  "sluiten": "Fermer",
+  "help": "Raccourcis",
+  "thema": "Apparence",
+  "thema_auto": "Automatique",
+  "thema_licht": "Clair",
+  "thema_donker": "Sombre",
+  "help_regels": [
+   [
+    "Espace",
+    "Lecture ou pause"
+   ],
+   [
+    "← →",
+    "Une image en arrière ou en avant (Maj : dix images)"
+   ],
+   [
+    "[ ]",
+    "Lecture plus lente ou plus rapide"
+   ],
+   [
+    "B",
+    "Changer le mode de flou des personnes choisies"
+   ],
+   [
+    "Ctrl+D",
+    "Désélectionner"
+   ],
+   [
+    "Ctrl+Z / Ctrl+Y",
+    "Annuler / rétablir"
+   ],
+   [
+    "Entrée / double-clic",
+    "Fermer le polygone"
+   ],
+   [
+    "Échap",
+    "Arrêter le dessin"
+   ],
+   [
+    "Molette",
+    "Zoomer et dézoomer ; glisser avec le bouton droit ou du milieu pour déplacer"
+   ]
+  ],
+  "titel": "Cloaky"
  }
 }
