@@ -18,6 +18,23 @@ openvino_libs = [
     lib for lib in collect_dynamic_libs("openvino") if not any(n in lib[0].lower() for n in ongebruikt)
 ]
 
+if sys.platform == "darwin":
+    # De libhwloc.dylib in het OpenVINO-wiel laat zich niet met install_name_tool aanpassen ("link
+    # edit information does not fill the __LINKEDIT segment"). PyInstaller hoeft zijn install-naam
+    # niet te herschrijven (hij staat al goed), dus die ene fout slaan we over.
+    from PyInstaller.utils import osx
+
+    _herschrijf = osx._set_dylib_dependency_paths
+
+    def _herschrijf_zonder_hwloc_fout(bestand: str, *args: object) -> None:
+        try:
+            _herschrijf(bestand, *args)
+        except SystemError:
+            if "libhwloc" not in bestand:
+                raise
+
+    osx._set_dylib_dependency_paths = _herschrijf_zonder_hwloc_fout
+
 a = Analysis(
     [str(bron / "__main__.py")],
     binaries=openvino_libs,
