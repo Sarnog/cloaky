@@ -37,6 +37,10 @@ MAX_DOORLOOP = 1.5
 
 # Bij automatische keuze wordt er minstens om de zoveel frames gedetecteerd
 MAX_INTERVAL = 6
+# Zolang er iets beweegt, wordt er minstens om de zoveel frames gedetecteerd: iemand die kort in
+# beeld is of half verborgen loopt, wordt anders tussen twee detecties gemist (gemeten op de
+# laptop: bij een interval van 5 bleven 20 beelden van een passerende persoon onbedekt, bij 2 geen)
+MAX_INTERVAL_BEWEGING = 2
 # Decoderen en volgen kosten ook tijd naast de gemeten rekentijd van het model
 OVERHEAD = 1.5
 # Aandeel van de laatste meting in het gemiddelde aantal tegels per detectie
@@ -106,6 +110,13 @@ class _Ritme:
             return False
         self._ronde = nummer
         return True
+
+
+def _automatische_stap(rekentijd_per_frame: float, beweging: bool) -> int:
+    """Om de hoeveel frames gedetecteerd wordt: het kleinste interval waarbij de detectie het
+    tempo van de video bijhoudt, maar bij beweging nooit groter dan MAX_INTERVAL_BEWEGING."""
+    stap = min(max(ceil(OVERHEAD * rekentijd_per_frame), 1), MAX_INTERVAL)
+    return min(stap, MAX_INTERVAL_BEWEGING) if beweging else stap
 
 
 def _gebieden(bewegend: list[Box], trackers: Iterable[Tracker], nummer: int) -> list[Box]:
@@ -217,9 +228,8 @@ class _Pijplijn:
     def _detecteer_personen(
         self, nummer: int, beeld: Beeld, bewegend: list[Box]
     ) -> tuple[Future[list[Persoon]] | None, np.ndarray | None]:
-        stap = self._interval or min(
-            max(ceil(OVERHEAD * self._detector.tegelduur * self._tegels * self._fps), 1),
-            MAX_INTERVAL,
+        stap = self._interval or _automatische_stap(
+            self._detector.tegelduur * self._tegels * self._fps, bool(bewegend)
         )
         if not self._ritme.aan_de_beurt(nummer, stap):
             return None, None
