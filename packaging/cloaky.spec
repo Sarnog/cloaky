@@ -14,10 +14,6 @@ icns = str(Path(SPECPATH).parent / "Cloaky.icns")
 # gebruikt als hij de snelste is); frontends voor andere formaten hebben we niet nodig (alleen
 # het eigen IR-formaat) en blijven buiten de bundel.
 ongebruikt = ("paddle", "tensorflow", "pytorch", "jax", "onnx", "gguf")
-if sys.platform == "darwin":
-    # libhwloc (alleen voor tbbbind, de NUMA-optimalisatie van TBB) in het macOS-wiel is een
-    # beschadigd Mach-O-bestand: install_name_tool en codesign weigeren het, dus de bundel mislukt
-    ongebruikt += ("libhwloc", "tbbbind")
 openvino_libs = [
     lib for lib in collect_dynamic_libs("openvino") if not any(n in lib[0].lower() for n in ongebruikt)
 ]
