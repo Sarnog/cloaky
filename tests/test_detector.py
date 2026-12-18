@@ -170,9 +170,9 @@ def test_voorladen_en_analyse_delen_dezelfde_detector() -> None:
 
 
 def test_gekozen_opstelling_wordt_onthouden(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("CLOAKY_DATAMAP", str(tmp_path))
     eerste = Detector()
-    bestand = tmp_path / "Cloaky" / "opstelling.json"
+    bestand = tmp_path / "opstelling.json"
     assert bestand.exists()
     # De tweede keer wordt niet opnieuw gemeten: dezelfde meting komt uit het bestand terug
     assert Detector().tegelduur == eerste.tegelduur
@@ -228,7 +228,7 @@ def test_opstellingen_vaste_keuze_en_kentekenmodel() -> None:
 
 
 def test_apparaatkeuze_wordt_bewaard_en_gewist(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("CLOAKY_DATAMAP", str(tmp_path))
     assert detector.apparaat_keuze() is None
     detector.kies_apparaat("GPU.1")
     assert detector.apparaat_keuze() == "GPU.1"
@@ -239,10 +239,10 @@ def test_apparaatkeuze_wordt_bewaard_en_gewist(tmp_path: Path, monkeypatch: Monk
 def test_vast_apparaat_wordt_gebruikt_en_niet_onthouden(
     tmp_path: Path, monkeypatch: MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("CLOAKY_DATAMAP", str(tmp_path))
     kies = Detector(apparaat_keuze="CPU")
     assert kies.apparaat.startswith("CPU")
-    assert not (tmp_path / "Cloaky" / "opstelling.json").exists()
+    assert not (tmp_path / "opstelling.json").exists()
 
 
 def test_voertuigen_uit_modeluitvoer() -> None:
@@ -286,9 +286,9 @@ def test_onthouden_meting_hoort_bij_de_cpu_precisie(
 ) -> None:
     import json
 
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("CLOAKY_DATAMAP", str(tmp_path))
     Detector()
-    (sleutel,) = json.loads((tmp_path / "Cloaky" / "opstelling.json").read_text())
+    (sleutel,) = json.loads((tmp_path / "opstelling.json").read_text())
     # Een meting uit de tijd van bf16 (zonder precisie in de sleutel) telt dus niet meer mee
     assert f"|{detector.CPU_REKENEN}|" in sleutel
 

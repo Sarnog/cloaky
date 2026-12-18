@@ -129,6 +129,7 @@ STAPPEN: dict[str, Stap] = {
     "decoderen d3d11va": _direct(partial(_decodeer, hw="d3d11va")),
     "decoderen cuda": _direct(partial(_decodeer, hw="cuda")),
     "decoderen qsv": _direct(partial(_decodeer, hw="qsv")),
+    "decoderen videotoolbox": _direct(partial(_decodeer, hw="videotoolbox")),
     "analyseren automatisch": _direct(_analyseer),
     "analyseren alleen CPU": _direct(partial(_analyseer, apparaat="CPU")),
     "analyseren alleen GPU": _direct(partial(_analyseer, apparaat="GPU")),
@@ -137,7 +138,7 @@ STAPPEN: dict[str, Stap] = {
     "exporteren automatisch": _direct(_export),
     **{
         f"exporteren {naam}": _direct(partial(_export, encoder=naam))
-        for naam in ("libx264", "h264_qsv", "h264_nvenc", "h264_amf", "mpeg4")
+        for naam in ("libx264", "h264_qsv", "h264_nvenc", "h264_amf", "h264_videotoolbox", "mpeg4")
     },
 }
 
@@ -165,7 +166,7 @@ def _meet_stap(naam: str, pad: Path, frames: int) -> dict[str, object]:
 def _stap_in_eigen_proces(naam: str, pad: Path, frames: int, uitvoer: Path) -> dict[str, object]:
     """Meet één stap in een eigen proces; het resultaat komt via een bestand terug, want de
     geïnstalleerde app heeft geen console (en dus geen stdout)."""
-    # Bij de geïnstalleerde app is sys.executable Cloaky.exe zelf; vandaar de vlag in plaats van
+    # Bij de geïnstalleerde app is sys.executable Cloaky zelf; vandaar de vlag in plaats van
     # een scriptpad
     opdracht = [sys.executable, *([] if getattr(sys, "frozen", False) else ["-m", "cloaky"])]
     proces = subprocess.run(

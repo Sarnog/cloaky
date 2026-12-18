@@ -2,6 +2,8 @@
 
 import ctypes
 import os
+import re
+import subprocess
 import sys
 from ctypes import wintypes
 from typing import Any, cast
@@ -57,9 +59,21 @@ def vrij_mb() -> int:
     """Geheugen dat nu beschikbaar is zonder te wisselen, in MB."""
     if sys.platform == "win32":
         return int(_status().vrij // 2**20)
+    if sys.platform == "darwin":
+        return _vrij_macos(subprocess.run(["vm_stat"], capture_output=True, text=True).stdout)
     with open("/proc/meminfo", encoding="ascii") as bestand:
         regels = dict(regel.split(":", 1) for regel in bestand)
     return int(regels["MemAvailable"].split()[0]) // 1024
+
+
+def _vrij_macos(vm_stat: str) -> int:
+    """Uitvoer van `vm_stat` naar MB direct beschikbaar: vrije, inactieve en speculatieve pagina's
+    (macOS houdt geheugen graag als cache vast, maar geeft het meteen terug)."""
+    pagina = int(re.findall(r"page size of (\d+) bytes", vm_stat)[0])
+    paginas = sum(
+        int(n) for n in re.findall(r"Pages (?:free|inactive|speculative):\s+(\d+)", vm_stat)
+    )
+    return paginas * pagina // 2**20
 
 
 def frames_in_budget(framebytes: int, deel: int, minimum: int, maximum: int) -> int:
@@ -88,4 +102,6 @@ def piek_mb() -> int:
         return int(teller.piek // 2**20)
     import resource
 
-    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024)
+    # ru_maxrss is op macOS in bytes, op Linux in kB
+    eenheid = 2**20 if sys.platform == "darwin" else 1024
+    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // eenheid)

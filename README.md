@@ -1,6 +1,6 @@
 # Cloaky
 
-Cloaky is een Windows 11-app die gezichten of complete personen in opgenomen camerabeelden onherkenbaar maakt. Je kiest wie geblurd wordt; Cloaky volgt die personen over alle frames en exporteert een nieuwe video. Het origineel blijft onaangeroerd.
+Cloaky is een app voor Windows 11 en macOS (Apple Silicon) die gezichten of complete personen in opgenomen camerabeelden onherkenbaar maakt. Je kiest wie geblurd wordt; Cloaky volgt die personen over alle frames en exporteert een nieuwe video. Het origineel blijft onaangeroerd.
 
 > **Status:** werkend en in ontwikkeling. Cloaky opent video's en Sense-exports, vindt en volgt personen, kentekens en voertuigen, laat je kiezen wat geblurd wordt (ook met handmatige maskers), toont een tijdlijn en exporteert een geblurde video (met geluid) of een complete geblurde Sense-export. Nog niet met echte opnames getest: H.265 in Sense-exports, HEVC-export boven 4K en geluid in Sense-exports.
 
@@ -10,10 +10,16 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 
 *Help > Over Cloaky* toont de geladen onderdelen, de gevonden rekenapparaten (CPU en iGPU) en het apparaat en de snelheid (frames per seconde) van de laatste analyse. Cloaky meet bij de start iGPU, CPU en beide samen (de tegels van een beeld worden dan over beide verdeeld) en kiest de snelste. Zitten er meer Intel-GPU's in (bv. iGPU en Arc), dan worden ze allemaal gemeten en ook samen gebruikt. Wil je een vast apparaat, kies het dan in het zijpaneel onder *Rekenapparaat*. Nvidia- en AMD-kaarten worden voor het herkennen niet gebruikt (OpenVINO ondersteunt alleen Intel), maar wel voor het exporteren (NVENC en AMF, mits aanwezig). Bij *Detectie > Automatisch* detecteert het alleen zo vaak als de pc bijhoudt en volgt het de personen daartussen, zodat ook een oudere laptop (bv. i5 8e generatie) het aankan.
 
+### macOS (Apple Silicon)
+
+Download `Cloaky-<versie>-macos-arm64.dmg` bij de release, open hem en sleep Cloaky naar *Programma's*. Ook deze bevat alles en werkt zonder internet. Intel-Macs worden niet ondersteund: OpenVINO 2026 heeft daar geen versie meer voor. Het analyseren draait op de CPU van de Apple-chip (OpenVINO kent daar geen GPU), exporteren gebruikt de video-encoder van de chip (VideoToolbox) en anders libx264.
+
+De app is niet genotariseerd (dat vraagt een betaald Apple-ontwikkelaarsaccount), dus macOS meldt bij de eerste start dat de app niet geverifieerd is. Open hem dan met de rechter muisknop > *Open* > *Open*, of onder *Systeeminstellingen > Privacy en beveiliging > Toch openen*. Dat is eenmalig. Gegevens (modelcache, logboek, onthouden analyses) staan in `~/Library/Application Support/Cloaky`.
+
 ## Privacy (AVG)
 
 - **Volledig offline.** Geen netwerkverkeer, geen telemetrie, geen updates of modeldownloads tijdens gebruik.
-- **Geen beeld de deur uit.** Alles draait op de eigen pc; modellen gaan met de installer mee. Cloaky bewaart alleen modelcache, de gekozen rekenopstelling en meetgegevens in `%LOCALAPPDATA%\Cloaky`, nooit beeld.
+- **Geen beeld de deur uit.** Alles draait op de eigen pc; modellen gaan met de installer mee. Cloaky bewaart alleen modelcache, de gekozen rekenopstelling en meetgegevens in `%LOCALAPPDATA%\Cloaky` (macOS: `~/Library/Application Support/Cloaky`), nooit beeld.
 - **Geen camerabeelden in deze repo.** `.gitignore` en een pre-commit-controle weren video's, Sense-exports en projectdata.
 
 ## Gebruik
@@ -55,7 +61,7 @@ Bronnen: MP4, M4V, MKV, AVI, MOV en Sense-exports (TKH/VDG, H.264). Tot 8K is be
 
 ## Ontwikkelen
 
-Vereist: Python 3.12 op Windows 11.
+Vereist: Python 3.12 op Windows 11 of macOS (Apple Silicon; daar `python3.12 -m venv .venv && source .venv/bin/activate`).
 
 ```powershell
 py -3.12 -m venv .venv
@@ -72,6 +78,8 @@ pip install ".[bouw]"
 pyinstaller --noconfirm packaging/cloaky.spec
 iscc /DVersie=1.0.0 packaging\cloaky.iss   # resultaat: dist\Cloaky-1.0.0-setup.exe (versie naar keuze)
 ```
+
+De macOS-dmg bouw je op een Mac met `pip install ".[bouw]"` en `packaging/macos/bouw.sh` (resultaat: `dist/Cloaky-<versie>-macos-arm64.dmg`).
 
 Bij elke commit en in CI draaien dezelfde controles: `ruff` (lint en opmaak), `mypy` (types), `vulture` (dode code) en `pytest`.
 

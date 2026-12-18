@@ -1,4 +1,4 @@
-# Bouwt de offline Windows-installer (PyInstaller + Inno Setup) en test hem met een echte installatie
+# Bouwt de offline installers (Windows: PyInstaller + Inno Setup, macOS: PyInstaller + dmg) en test ze met een echte installatie
 name: Installer
 
 on:
@@ -60,4 +60,40 @@ jobs:
         with:
           name: installer
           path: dist/Cloaky-*-setup.exe
+          if-no-files-found: error
+
+  # Apple-chip (arm64). OpenVINO 2026 heeft geen Intel-Mac-wiel meer, dus alleen Apple Silicon.
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install ".[bouw,dev]"
+      # De tests en typecontrole ook op macOS: de platformlaag (geheugen, paden, encoders) verschilt
+      - run: pytest -q
+      - run: packaging/macos/bouw.sh
+      - name: Installeren, zelftest en verwijderen
+        timeout-minutes: 5
+        run: |
+          # Zoals een gebruiker: dmg openen en de app naar de eigen map Programma's slepen
+          hdiutil attach dist/Cloaky-*-macos-*.dmg -mountpoint /Volumes/Cloaky -nobrowse -quiet
+          mkdir -p ~/Applications
+          cp -R /Volumes/Cloaky/Cloaky.app ~/Applications/
+          hdiutil detach /Volumes/Cloaky -quiet
+          # Alsof gedownload: Gatekeeper-markering erop; de handtekening moet daarna nog kloppen
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" ~/Applications/Cloaky.app
+          codesign --verify --deep --strict ~/Applications/Cloaky.app
+          # --zelftest laadt Qt, OpenVINO en FFmpeg uit de geïnstalleerde app en draait het model
+          if ! ~/Applications/Cloaky.app/Contents/MacOS/Cloaky --zelftest; then
+            cat "$TMPDIR/cloaky-zelftest.log" || true
+            exit 1
+          fi
+          rm -rf ~/Applications/Cloaky.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-macos
+          path: dist/Cloaky-*.dmg
           if-no-files-found: error

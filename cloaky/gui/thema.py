@@ -1,4 +1,4 @@
-"""Kleurenthema: licht, donker of automatisch (zoals Windows), onthouden tussen sessies.
+"""Kleurenthema: licht, donker of automatisch (zoals het systeem), onthouden tussen sessies.
 
 Alle widgets en eigen tekenwerk lezen hun kleuren uit het palet van Qt; het thema zet alleen het
 kleurenschema van de app, dus een wissel werkt direct en zonder herstart.
@@ -17,7 +17,7 @@ SLEUTEL = "thema"
 
 
 class Thema(Enum):
-    # Unknown laat Qt het schema van Windows volgen
+    # Unknown laat Qt het schema van het systeem volgen
     AUTOMATISCH = Qt.ColorScheme.Unknown
     LICHT = Qt.ColorScheme.Light
     DONKER = Qt.ColorScheme.Dark
@@ -42,7 +42,7 @@ def herlaad_stijl() -> None:
 
 def start_thema() -> None:
     """Past het opgeslagen thema toe en volgt voortaan elke wissel van kleurenschema, ook die
-    van Windows zelf bij 'Automatisch'."""
+    van het systeem zelf bij 'Automatisch'."""
     zet_thema(opgeslagen_thema())
     # Pas ná de wissel, zodra Qt het nieuwe palet heeft doorgegeven
     QGuiApplication.styleHints().colorSchemeChanged.connect(
