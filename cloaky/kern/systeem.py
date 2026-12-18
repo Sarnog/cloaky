@@ -1,8 +1,11 @@
 """Versies en rekenapparaten van OpenVINO en FFmpeg, voor het Over-venster en de zelftest."""
 
+import tempfile
+import traceback
 from contextlib import suppress
 from dataclasses import dataclass
 from fractions import Fraction
+from pathlib import Path
 
 import av
 import numpy as np
@@ -52,6 +55,20 @@ def systeeminfo() -> Systeeminfo:
         raise RuntimeError(teksten.FOUT_GEEN_CPU)
     # get_version() geeft "2026.5.0-23836-…"; alleen het versienummer is relevant
     return Systeeminfo(str(ov.get_version()).split("-")[0], apparaten, av.ffmpeg_version_info)
+
+
+ZELFTEST_LOG = "cloaky-zelftest.log"
+
+
+def draai_zelftest() -> int:
+    """De zelftest als exitcode (0 = goed). De app en de webversie hebben geen console die CI kan
+    lezen, dus een fout gaat met zijn oorzaak naar een logbestand."""
+    try:
+        zelftest()
+    except Exception:
+        Path(tempfile.gettempdir(), ZELFTEST_LOG).write_text(traceback.format_exc())
+        return 1
+    return 0
 
 
 def zelftest() -> None:

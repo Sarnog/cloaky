@@ -43,6 +43,16 @@ Cloaky comes in Dutch, English, German and French. The setup asks for a language
 
 With *Open Sense export*, choose the **whole export folder** (the folder with `Program` and `Data`). If the export has several cameras, they appear in the side panel under *Camera*: analyse and correct them one by one (✓ = analysed). When exporting, all analysed cameras are blurred at once; the output is again a complete Sense export (new folder `…_blurred`, with the bundled SensePlayer), with the same timestamps. Cameras without analysis or masks are copied unchanged (Cloaky asks first).
 
+## Web version (no installation)
+
+Cloaky also runs as a web application, for a Linux server, a container or a PC where installing
+is not allowed: `pip install ".[web]"` and `cloaky-web`, or the supplied Dockerfile. It has the same
+options as the app (Sense exports, masks with keyframes and tracking, undo, timeline, batch,
+projects), uses the same core, runs fully offline and by default is only reachable from the PC
+itself with a secret token. On Windows there is also a portable zip (`Cloaky-web-….zip` with the
+release): unpack it and start `CloakyWeb.exe`, no Python or administrator needed. See
+[docs/webversie.md](docs/webversie.md) (Dutch) for usage and security.
+
 ## System requirements
 
 | | Minimum | Recommended |

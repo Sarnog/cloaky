@@ -24,6 +24,7 @@ def lees_argumenten(argumenten: list[str] | None = None) -> argparse.Namespace:
     )
     ouder.add_argument("--tls-cert", type=Path, help="certificaat voor https")
     ouder.add_argument("--tls-sleutel", type=Path, help="privésleutel bij het certificaat")
+    ouder.add_argument("--zelftest", action="store_true", help="laad alle onderdelen en stop")
     ouder.add_argument("--geen-browser", action="store_true", help="open de pagina niet zelf")
     return ouder.parse_args(argumenten)
 
@@ -39,6 +40,11 @@ def main(argumenten: list[str] | None = None) -> int:
     from cloaky.web.beveiliging import nieuw_token
     from cloaky.web.werkruimte import Werkruimte
 
+    if opties.zelftest:
+        # Voor de bouw van de zip: laadt Cloaky's onderdelen en modellen zonder server te starten
+        from cloaky.kern.systeem import draai_zelftest
+
+        return draai_zelftest()
     token = nieuw_token()
     versleuteld = bool(opties.tls_cert and opties.tls_sleutel)
     adres = f"{'https' if versleuteld else 'http'}://{opties.host}:{opties.poort}/?token={token}"

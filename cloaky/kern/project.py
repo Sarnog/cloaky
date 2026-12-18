@@ -23,6 +23,10 @@ VERSIE = 2
 OUD_PLAAT_BEGIN = 10_000
 
 
+# Wat standaard gezocht wordt: personen en kentekens
+STANDAARD_SOORTEN = frozenset({Soort.PERSOON, Soort.KENTEKEN})
+
+
 @dataclass
 class Werk:
     """Het werk aan één video of camera."""
@@ -44,7 +48,7 @@ class Project:
     standaard: Modus = Modus.PERSOON
     achtergrond: bool = False
     sterkte: Sterkte = Sterkte.NORMAAL
-    soorten: frozenset[Soort] = frozenset({Soort.PERSOON, Soort.KENTEKEN})
+    soorten: frozenset[Soort] = STANDAARD_SOORTEN
 
 
 def bewaar(project: Project, pad: Path) -> None:

@@ -21,10 +21,12 @@ FOUT_BEZIG = "fout_bezig"
 FOUT_GEEN_VIDEO = "fout_geen_video"
 FOUT_NIETS_TE_EXPORTEREN = "fout_niets_te_exporteren"
 FOUT_OPENEN = "fout_openen"
+FOUT_GEEN_SENSE = "fout_geen_sense"
 
 # Pagina-sleutel naar de sleutel waaronder de app dezelfde tekst al heeft
 UIT_APP = {
     FOUT_OPENEN: "FOUT_OPENEN",
+    FOUT_GEEN_SENSE: "FOUT_GEEN_SENSE",
     "verwijderen": "MASKER_VERWIJDER",
     "detectiemodel": "LABEL_MODEL",
     "model_snel": "MODEL_SNEL",
@@ -46,6 +48,21 @@ UIT_APP = {
     "masker_blurren": "MASKER_BLURREN",
     "masker_naam": "MASKER_NAAM",
     "annuleren": "ANNULEREN",
+    "interval": "LABEL_DETECTIE",
+    "interval_keuzes": "DETECTIE_KEUZES",
+    "apparaat": "LABEL_APPARAAT",
+    "apparaat_automatisch": "APPARAAT_AUTOMATISCH",
+    "apparaat_gekozen": "APPARAAT_GEKOZEN",
+    "stuk_begin": "STUK_BEGIN",
+    "stuk_einde": "STUK_EINDE",
+    "stuk_alles": "STUK_ALLES",
+    "stuk_tip": "TIP_STUK",
+    "stuk_tekst": "STUK_TEKST",
+    "stuk_geen": "STUK_GEEN",
+    "over_tekst": "OVER_TEKST",
+    "over_apparaten": "OVER_APPARATEN",
+    "over_titel": "OVER_TITEL",
+    "ongeanalyseerd": "VRAAG_ONGEANALYSEERD",
     "model_laden": "MODEL_LADEN",
     "geannuleerd": "GEANNULEERD",
     "controle_toch": "CONTROLE_TOCH",

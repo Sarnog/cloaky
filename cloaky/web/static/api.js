@@ -29,10 +29,12 @@ export const gedeeld = (groep, sleutel) => teksten[groep]?.[sleutel] ?? sleutel;
 export async function haal(url, { methode = "GET", body } = {}) {
   let antwoord;
   try {
+    // Een bestand gaat zoals het is; al het andere als JSON
+    const bestand = body instanceof Blob;
     antwoord = await fetch(url, {
       method: methode,
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || bestand ? {} : { "Content-Type": "application/json" },
+      body: body === undefined || bestand ? body : JSON.stringify(body),
     });
   } catch {
     throw new Error(t("fout_netwerk"));

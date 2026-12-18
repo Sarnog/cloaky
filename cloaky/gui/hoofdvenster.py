@@ -50,6 +50,7 @@ from cloaky.kern.detector import (
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
 from cloaky.kern.gebeurtenis import gebeurtenissen, volgende, vorige
 from cloaky.kern.geheugen import herstel, onthoud
+from cloaky.kern.geschiedenis import Geschiedenis, Toestand
 from cloaky.kern.masker import Masker, Punt, Vorm
 from cloaky.kern.maskervolgen import volg_masker
 from cloaky.kern.objectvolger import volgapparaat
@@ -63,20 +64,6 @@ from cloaky.kern.typen import Soort, standaardnaam
 MIN_KADER = 4.0
 # Marge (links, boven, rechts, onder) van de onderbalk, in pixels
 STATUS_MARGE = (12, 4, 18, 8)
-
-
-@dataclass(frozen=True)
-class Toestand:
-    """Wat je kunt bewerken van één camera, voor ongedaan maken en opnieuw."""
-
-    afwijkend: dict[int, Modus]
-    maskers: tuple[Masker, ...]
-    wissels: dict[int, frozenset[int]]
-    namen: dict[int, str]
-
-
-# Zoveel stappen kun je ongedaan maken
-MAX_STAPPEN = 100
 
 
 @dataclass
@@ -96,9 +83,8 @@ class Sessie:
     # Eigen namen per persoon-id
     namen: dict[int, str] = field(default_factory=dict)
     masker: int | None = None
-    # Geschiedenis voor ongedaan maken: toestanden en de huidige positie daarin
-    geschiedenis: list["Toestand"] = field(default_factory=list)
-    positie: int = 0
+    # Geschiedenis voor ongedaan maken
+    geschiedenis: Geschiedenis = field(default_factory=Geschiedenis)
     # Eerste en laatste frame van het stuk dat geanalyseerd wordt (None: de hele video)
     stuk: tuple[int, int] | None = None
 
@@ -442,34 +428,18 @@ class Hoofdvenster(QMainWindow):
 
     # --- ongedaan maken en opnieuw ----------------------------------------------------------
 
-    def _toestand(self) -> Toestand | None:
-        if not self._sessie:
-            return None
-        self._onthoud_keuze()
-        s = self._sessie
-        return Toestand(dict(s.afwijkend), tuple(s.maskers), dict(s.wissels), dict(s.namen))
-
     def _leg_vast(self) -> None:
         """Bewaart de huidige toestand als nieuwe stap (identiek aan de vorige: niets doen)."""
-        nu = self._toestand()
-        if nu is None or not self._sessie:
-            return
-        s = self._sessie
-        if s.geschiedenis and s.geschiedenis[s.positie] == nu:
-            return
-        # Een nieuwe wijziging na ongedaan maken wist de stappen die nog "opnieuw" konden
-        s.geschiedenis = [*s.geschiedenis[: s.positie + 1], nu][-MAX_STAPPEN:]
-        s.positie = len(s.geschiedenis) - 1
+        if self._sessie:
+            self._onthoud_keuze()
+            self._sessie.geschiedenis.leg_vast(Toestand.van(self._sessie))
 
     def _stap_terug(self, richting: int) -> None:
         """Ongedaan maken (-1) of opnieuw (1)."""
         s = self._sessie
-        if not s or not 0 <= s.positie + richting < len(s.geschiedenis):
+        if not s or (toestand := s.geschiedenis.stap(richting)) is None:
             return
-        s.positie += richting
-        toestand = s.geschiedenis[s.positie]
-        s.afwijkend, s.maskers = dict(toestand.afwijkend), list(toestand.maskers)
-        s.wissels, s.namen = dict(toestand.wissels), dict(toestand.namen)
+        toestand.zet_op(s)
         if s.masker is not None and s.masker >= len(s.maskers):
             s.masker = None
         self._zijpaneel.leeg()
