@@ -1,5 +1,7 @@
 """De werkruimte van de webversie: invoer, uitvoer, de geopende video en de lopende taak."""
 
+import shutil
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -7,12 +9,14 @@ import av
 
 from cloaky import teksten
 from cloaky.kern.analyse import Voortgang, analyseer
-from cloaky.kern.batch import uitvoerpad
+from cloaky.kern.batch import uitvoerpad, verwerk
+from cloaky.kern.blur import Blurkeuze
 from cloaky.kern.detector import Kwaliteit, extra_detectors, gedeelde_detector
 from cloaky.kern.export import SenseTaak, exporteer, exporteer_sense
-from cloaky.kern.project import Werk
+from cloaky.kern.maskervolgen import volg_masker
+from cloaky.kern.project import STANDAARD_SOORTEN, Werk
 from cloaky.kern.rapport import maak_rapport
-from cloaky.kern.sense import export_wortel
+from cloaky.kern.sense import export_wortel, open_bron
 from cloaky.web import vertaling
 from cloaky.web.bestanden import VIDEO_EXTENSIES, BestandsFout, Map
 from cloaky.web.taken import Bezig, Taak, Taken
@@ -67,26 +71,86 @@ class Werkruimte:
             self.sluit()
         self.invoer.verwijder(naam)
 
-    def analyseer(self, kwaliteit: Kwaliteit) -> Taak:
-        """Zoekt de personen (en gekozen soorten) in de geopende video."""
+    def analyseer(
+        self, kwaliteit: Kwaliteit, interval: int | None = None, stuk: tuple[int, int] | None = None
+    ) -> Taak:
+        """Zoekt de personen (en gekozen soorten) in de geopende video, of in een `stuk` ervan
+        (eerste en laatste frame); `interval` None laat de analyse zelf kiezen."""
         video = self.geopend
         werk, soorten = video.werk, video.project.soorten
+        if stuk and not 0 <= stuk[0] <= stuk[1] < video.lezer.aantal:
+            raise ValueError("stuk buiten de video")
 
         def taak(voortgang: Voortgang) -> str | None:
             analyse = analyseer(
                 werk.pad,
                 gedeelde_detector(kwaliteit),
-                None,
+                interval,
                 voortgang,
                 extra_detectors(soorten),
                 soorten,
+                stuk,
             )
             if analyse is None:
                 return None
-            video.zet_analyse(werk, analyse)
+            video.zet_analyse(werk, analyse, stuk)
             return ""
 
         return self.taken.start("analyse", taak)
+
+    def volg(self, index: int, begin: int) -> Taak:
+        """Laat een masker vanaf frame `begin` automatisch meebewegen met wat eronder zit."""
+        video = self.geopend
+        werk = video.werk
+        if not 0 <= index < len(werk.maskers) or not 0 <= begin < video.lezer.aantal:
+            raise ValueError("onbekend masker of frame")
+        masker = werk.maskers[index]
+
+        def taak(voortgang: Voortgang) -> str | None:
+            # Een eigen bron: de beeldlezer van de pagina leest de zijne ondertussen verder
+            with open_bron(werk.pad) as bron:
+                nieuw = volg_masker(bron, masker, begin, voortgang)
+            if nieuw is None:
+                return None
+            video.vervang_masker(werk, index, nieuw)
+            return ""
+
+        return self.taken.start("volg", taak)
+
+    def batch(self, kwaliteit: Kwaliteit) -> Taak:
+        """Analyseert en exporteert alle video's uit de invoermap met de algemene keuzes van de
+        geopende video (zonder die: standaard); de resultaten komen in de uitvoermap."""
+        paden = [p for p in self._video_paden() if not p.stem.endswith(teksten.EXPORT_SUFFIX)]
+        if not paden:
+            raise BestandsFout(vertaling.FOUT_NIETS_TE_EXPORTEREN)
+        video = self._geopend
+        keuze = Blurkeuze()
+        if video:
+            keuze = replace(video.keuze(), afwijkend={}, maskers=[], wissels={})
+        soorten = video.project.soorten if video else STANDAARD_SOORTEN
+
+        def taak(voortgang: Voortgang) -> str | None:
+            klaar = verwerk(
+                paden,
+                gedeelde_detector(kwaliteit),
+                extra_detectors(soorten),
+                soorten,
+                keuze,
+                voortgang,
+            )
+            if klaar is None:
+                return None
+            # De resultaten staan naast hun origineel: verplaats ze naar de uitvoer
+            for uit in klaar:
+                for deel in (uit, uit.with_suffix(".txt")):
+                    shutil.move(deel, self.uitvoer.pad / deel.name)
+            return ", ".join(p.name for p in klaar)
+
+        return self.taken.start("batch", taak)
+
+    def _video_paden(self) -> list[Path]:
+        """De losse video's in de invoermap (geen Sense-exports)."""
+        return [self.invoer.pad / b.naam for b in self.invoer.lijst() if not b.map]
 
     def exporteer(self) -> Taak:
         """Schrijft de geblurde video (of complete Sense-export) met een rapport naar de uitvoer."""

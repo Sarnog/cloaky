@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from importlib.resources import files
+from pathlib import Path
 from typing import Any
 
 from starlette.applications import Starlette
@@ -13,9 +14,10 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from cloaky import taal
+from cloaky import __version__, taal
 from cloaky.kern.controle import controleer
-from cloaky.kern.detector import Kwaliteit
+from cloaky.kern.detector import Kwaliteit, apparaat_keuze, kies_apparaat, rekenapparaten, voorlaad
+from cloaky.kern.systeem import systeeminfo
 from cloaky.kern.typen import soort_van, volgnummer
 from cloaky.web import vertaling
 from cloaky.web.bestanden import BestandsFout
@@ -131,9 +133,41 @@ async def zet_keuze(verzoek: Request) -> Response:
     return JSONResponse(video.info())
 
 
-async def zet_maskers(verzoek: Request) -> Response:
+async def masker_actie(verzoek: Request) -> Response:
+    """Nieuw masker, sleutelframe, bereik, naam of verwijderen (zie maskers.ACTIES)."""
     video = _ruimte(verzoek).geopend
-    await run_in_threadpool(video.zet_maskers, await _json(verzoek))
+    await run_in_threadpool(video.masker_actie, verzoek.path_params["actie"], await _json(verzoek))
+    return JSONResponse(video.info())
+
+
+async def wissel(verzoek: Request) -> Response:
+    data = await _json(verzoek)
+    video = _ruimte(verzoek).geopend
+    await run_in_threadpool(video.wissel, int(data["id"]), int(data["frame"]))
+    return JSONResponse(video.info())
+
+
+async def ongedaan(verzoek: Request) -> Response:
+    """Ongedaan maken (stap -1) of opnieuw (stap 1)."""
+    video = _ruimte(verzoek).geopend
+    stap = (await _json(verzoek))["stap"]
+    await run_in_threadpool(video.ongedaan, -1 if stap < 0 else 1)
+    return JSONResponse(video.info())
+
+
+def project_downloaden(verzoek: Request) -> Response:
+    video = _ruimte(verzoek).geopend
+    naam = f"{Path(video.werk.titel.split(' · ')[0]).stem}.cloaky"
+    return Response(
+        video.project_bytes(),
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{naam}"'},
+    )
+
+
+async def project_openen(verzoek: Request) -> Response:
+    video = _ruimte(verzoek).geopend
+    await run_in_threadpool(video.open_project, await verzoek.body())
     return JSONResponse(video.info())
 
 
@@ -185,8 +219,22 @@ def taak(verzoek: Request) -> Response:
 
 
 async def start_analyse(verzoek: Request) -> Response:
-    kwaliteit = Kwaliteit((await _json(verzoek))["kwaliteit"])
-    return JSONResponse(_ruimte(verzoek).analyseer(kwaliteit).als_dict(), status_code=202)
+    """Analyseert de hele video of een `stuk` (eerste en laatste frame); `interval` mag leeg."""
+    data = await _json(verzoek)
+    stuk = tuple(data["stuk"]) if data.get("stuk") else None
+    taak = _ruimte(verzoek).analyseer(Kwaliteit(data["kwaliteit"]), data.get("interval"), stuk)
+    return JSONResponse(taak.als_dict(), status_code=202)
+
+
+async def start_volgen(verzoek: Request) -> Response:
+    data = await _json(verzoek)
+    taak = _ruimte(verzoek).volg(int(data["index"]), int(data["frame"]))
+    return JSONResponse(taak.als_dict(), status_code=202)
+
+
+async def start_batch(verzoek: Request) -> Response:
+    taak = _ruimte(verzoek).batch(Kwaliteit((await _json(verzoek))["kwaliteit"]))
+    return JSONResponse(taak.als_dict(), status_code=202)
 
 
 def start_export(verzoek: Request) -> Response:
@@ -196,6 +244,32 @@ def start_export(verzoek: Request) -> Response:
 def annuleer(verzoek: Request) -> Response:
     _ruimte(verzoek).taken.annuleer()
     return Response(status_code=202)
+
+
+# --- het systeem ---------------------------------------------------------------------------------
+
+
+def systeem(_: Request) -> Response:
+    """Versies en rekenapparaten, voor het Over-venster."""
+    info = systeeminfo()
+    return JSONResponse(
+        {
+            "versie": __version__,
+            "openvino": info.openvino,
+            "ffmpeg": info.ffmpeg,
+            "apparaten": info.apparaten,
+        }
+    )
+
+
+async def apparaten(verzoek: Request) -> Response:
+    """De rekenapparaten en welk er vastgezet is (null: automatisch)."""
+    if verzoek.method == "PUT":
+        kies_apparaat((await _json(verzoek))["keuze"] or None)
+        voorlaad()
+    return JSONResponse(
+        {"apparaten": await run_in_threadpool(rekenapparaten), "gekozen": apparaat_keuze()}
+    )
 
 
 # --- talen -------------------------------------------------------------------------------------
@@ -257,7 +331,11 @@ def maak_app(werkruimte: Werkruimte, token: str) -> Starlette:
         Route("/api/video", video_info),
         Route("/api/video/camera", kies_camera, methods=["PUT"]),
         Route("/api/video/keuze", zet_keuze, methods=["PATCH"]),
-        Route("/api/video/maskers", zet_maskers, methods=["PUT"]),
+        Route("/api/video/masker/{actie}", masker_actie, methods=["POST"]),
+        Route("/api/video/wissel", wissel, methods=["POST"]),
+        Route("/api/video/ongedaan", ongedaan, methods=["POST"]),
+        Route("/api/video/project", project_downloaden),
+        Route("/api/video/project", project_openen, methods=["PUT"]),
         Route("/api/video/frame/{nummer:int}.jpg", frame),
         Route("/api/video/frame/{nummer:int}/kaders", kaders),
         Route("/api/video/controle", controle),
@@ -265,6 +343,10 @@ def maak_app(werkruimte: Werkruimte, token: str) -> Starlette:
         Route("/api/taak", annuleer, methods=["DELETE"]),
         Route("/api/taak/analyse", start_analyse, methods=["POST"]),
         Route("/api/taak/export", start_export, methods=["POST"]),
+        Route("/api/taak/volg", start_volgen, methods=["POST"]),
+        Route("/api/taak/batch", start_batch, methods=["POST"]),
+        Route("/api/systeem", systeem),
+        Route("/api/apparaten", apparaten, methods=["GET", "PUT"]),
         Mount("/", StaticFiles(directory=str(files("cloaky.web").joinpath("static")), html=True)),
     ]
     app = Starlette(

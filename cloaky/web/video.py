@@ -1,19 +1,26 @@
 """De geopende video van de webversie: het werk eraan, de blurkeuze en de voorvertoning."""
 
-from collections.abc import Callable
+import tempfile
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from cloaky.kern import geheugen
-from cloaky.kern.analyse import LEGE_ANALYSE, Analyse
+from cloaky.kern.analyse import LEGE_ANALYSE, Analyse, voeg_samen
 from cloaky.kern.blur import Blurkeuze, Modus, Sterkte, blur_frame
-from cloaky.kern.project import Project, Werk, masker_naar_json, masker_uit_json
+from cloaky.kern.gebeurtenis import gebeurtenissen
+from cloaky.kern.geschiedenis import Geschiedenis, Toestand
+from cloaky.kern.masker import Masker
+from cloaky.kern.project import Project, Werk, bewaar, laad, masker_naar_json
 from cloaky.kern.sense import open_bron, vind_cameras
+from cloaky.kern.tijdlijn import segmenten
 from cloaky.kern.typen import Soort, soort_van, volgnummer
 from cloaky.web import vertaling
 from cloaky.web.beeldlezer import Beeldlezer, als_jpeg
 from cloaky.web.bestanden import BestandsFout
+from cloaky.web.maskers import ACTIES
 
 # Hoe elke algemene instelling uit JSON gelezen wordt
 _ALGEMEEN: dict[str, Callable[[Any], Any]] = {
@@ -65,6 +72,8 @@ class Geopend:
         self.pad, self.project = pad, project
         self.actief = 0
         self._fps: dict[Path, float] = {}
+        # Per camera de stappen voor ongedaan maken
+        self._geschiedenis: dict[Path, Geschiedenis] = {}
         self.lezer = Beeldlezer(self.werk.pad)
 
     @property
@@ -122,10 +131,30 @@ class Geopend:
         for werk in self.project.werken:
             geheugen.onthoud_project(replace(self.project, werken=[werk], camera_namen=[]))
 
-    def zet_analyse(self, werk: Werk, analyse: Analyse) -> None:
-        """Een nieuwe analyse vervangt de keuzes en namen van de vorige (net als in de app)."""
-        werk.analyse = analyse
-        werk.afwijkend, werk.wissels, werk.namen = {}, {}, {}
+    def zet_analyse(
+        self, werk: Werk, analyse: Analyse, stuk: tuple[int, int] | None = None
+    ) -> None:
+        """Een nieuwe analyse vervangt de keuzes en namen van de vorige (net als in de app); die
+        van een `stuk` vervangt alleen dat stuk, de rest van het werk blijft."""
+        if stuk:
+            werk.analyse = voeg_samen(werk.analyse, analyse, stuk)
+        else:
+            werk.analyse = analyse
+            werk.afwijkend, werk.wissels, werk.namen = {}, {}, {}
+            self._geschiedenis.pop(werk.pad, None)
+        self._geschiedenis.setdefault(werk.pad, Geschiedenis()).leg_vast(Toestand.van(werk))
+        self.bewaar()
+
+    @contextmanager
+    def _wijziging(self, werk: Werk | None = None) -> Iterator[Werk]:
+        """Een bewerking van een camera (de actieve): voor en na komt in de geschiedenis
+        (ongedaan maken) en het resultaat wordt bewaard."""
+        werk = werk or self.werk
+        geschiedenis = self._geschiedenis.setdefault(werk.pad, Geschiedenis())
+        if not geschiedenis.stappen:
+            geschiedenis.leg_vast(Toestand.van(werk))
+        yield werk
+        geschiedenis.leg_vast(Toestand.van(werk))
         self.bewaar()
 
     def zet_keuze(self, data: dict[str, Any]) -> None:
@@ -143,23 +172,63 @@ class Geopend:
             raise ValueError(str(fout)) from fout
         for naam, waarde in algemeen.items():
             setattr(project, naam, waarde)
-        werk.afwijkend, werk.namen = afwijkend, namen
-        self.bewaar()
+        with self._wijziging() as werk:
+            werk.afwijkend, werk.namen = afwijkend, namen
 
-    def zet_maskers(self, data: list[dict[str, Any]]) -> None:
+    def masker_actie(self, actie: str, data: dict[str, Any]) -> None:
+        """Een bewerking van de maskers (zie maskers.ACTIES); ValueError bij onzin."""
         try:
-            maskers = [masker_uit_json(m) for m in data]
+            voer_uit = ACTIES[actie]
+            with self._wijziging() as werk:
+                werk.maskers = voer_uit(list(werk.maskers), data, self.lezer.aantal)
         except (KeyError, TypeError, AttributeError) as fout:
             raise ValueError(str(fout)) from fout
-        if any(not m.sleutels or m.van > m.tot for m in maskers):
-            raise ValueError("onbruikbaar masker")
-        self.werk.maskers = maskers
+
+    def vervang_masker(self, werk: Werk, index: int, masker: Masker) -> None:
+        """Het resultaat van het automatisch volgen komt in de plaats van het masker."""
+        with self._wijziging(werk):
+            if index < len(werk.maskers):
+                werk.maskers[index] = masker
+
+    def wissel(self, persoon_id: int, frame: int) -> None:
+        """Zet de blur van een persoon vanaf dit frame om (of maakt dat ongedaan)."""
+        with self._wijziging() as werk:
+            werk.wissels[persoon_id] = werk.wissels.get(persoon_id, frozenset()) ^ {frame}
+
+    def project_bytes(self) -> bytes:
+        """Het werk als projectbestand (.cloaky), zoals de app het bewaart."""
+        with tempfile.TemporaryDirectory() as map_:
+            pad = Path(map_) / "project.cloaky"
+            bewaar(self.project, pad)
+            return pad.read_bytes()
+
+    def open_project(self, inhoud: bytes) -> None:
+        """Zet het werk uit een projectbestand op deze video; het moet bij dezelfde video horen
+        (even veel camera's en frames), anders ValueError."""
+        with tempfile.TemporaryDirectory() as map_:
+            pad = Path(map_) / "project.cloaky"
+            pad.write_bytes(inhoud)
+            nieuw = laad(pad)
+        if len(nieuw.werken) != len(self.project.werken):
+            raise ValueError("ander aantal camera's")
+        for oud, werk in zip(self.project.werken, nieuw.werken, strict=True):
+            werk.pad, werk.titel = oud.pad, oud.titel
+        self.project = replace(nieuw, camera_namen=self.project.camera_namen)
+        self._geschiedenis.clear()
         self.bewaar()
+
+    def ongedaan(self, richting: int) -> None:
+        """Ongedaan maken (-1) of opnieuw (1) in de actieve camera."""
+        toestand = self._geschiedenis.get(self.werk.pad, Geschiedenis()).stap(richting)
+        if toestand:
+            toestand.zet_op(self.werk)
+            self.bewaar()
 
     def info(self) -> dict[str, Any]:
         """Alles wat de pagina nodig heeft om zich op te bouwen, bij openen en na elke wijziging."""
         werk, project = self.werk, self.project
         bereiken = werk.analyse.bereiken() if werk.analyse else {}
+        stukken = segmenten(werk.analyse.per_frame) if werk.analyse else {}
         return {
             "naam": werk.titel,
             "breedte": self.lezer.breedte,
@@ -186,11 +255,13 @@ class Geopend:
                     "nr": volgnummer(i),
                     "van": van,
                     "tot": tot,
+                    "stukken": stukken.get(i, []),
                     "modus": werk.afwijkend[i].value if i in werk.afwijkend else "",
                 }
                 for i, (van, tot) in sorted(bereiken.items(), key=lambda b: b[1])
             ],
             "maskers": [masker_naar_json(m) for m in werk.maskers],
+            "gebeurtenissen": gebeurtenissen(werk.analyse, werk.maskers),
         }
 
     def kaders(self, frame: int) -> dict[str, Any]:

@@ -21,7 +21,6 @@ from cloaky.web.api import maak_app
 from cloaky.web.werkruimte import Werkruimte
 
 TOKEN = "test-token"
-VORM = {"vorm": "rechthoek", "van": 0, "tot": 19, "blurren": True, "naam": ""}
 
 
 def _persoon() -> Persoon:
@@ -106,13 +105,15 @@ def test_ongeldige_upload_en_video(client: TestClient) -> None:
     assert client.delete("/api/invoer/kapot.mp4").status_code == 204
 
 
+def _masker(client: TestClient, actie: str, **data: Any) -> Any:
+    return client.post(f"/api/video/masker/{actie}", json=data)
+
+
 def test_masker_komt_in_het_voorbeeld_en_blijft_bewaard(
     client: TestClient, open_video: dict[str, Any]
 ) -> None:
-    masker = {**VORM, "sleutels": {"0": [[10, 90], [320, 150]]}}
-    assert (
-        client.put("/api/video/maskers", json=[masker]).json()["maskers"][0]["vorm"] == "rechthoek"
-    )
+    nieuw = _masker(client, "nieuw", vorm="rechthoek", frame=0, punten=[[10, 90], [320, 150]])
+    assert nieuw.json()["maskers"][0]["vorm"] == "rechthoek"
     kaders = client.get("/api/video/frame/5/kaders").json()["maskers"]
     assert kaders[0]["index"] == 0 and kaders[0]["punten"] == [[10, 90], [320, 150]]
     ongeblurd = _jpeg(client.get("/api/video/frame/5.jpg"))
@@ -123,12 +124,87 @@ def test_masker_komt_in_het_voorbeeld_en_blijft_bewaard(
     assert len(client.post("/api/video", json={"naam": "test.mp4"}).json()["maskers"]) == 1
 
 
-def test_onbruikbare_maskers_worden_geweigerd(
+def test_masker_bewerken_met_sleutelframes_veelhoek_en_ongedaan_maken(
     client: TestClient, open_video: dict[str, Any]
 ) -> None:
-    assert client.put("/api/video/maskers", json=[{**VORM, "sleutels": {}}]).status_code == 400
-    assert client.put("/api/video/maskers", json=[{"vorm": "driehoek"}]).status_code == 400
-    assert client.put("/api/video/maskers", content=b"geen json").status_code == 400
+    _masker(client, "nieuw", vorm="veelhoek", frame=2, punten=[[0, 0], [50, 0], [50, 50]])
+    # Een sleutelframe verderop: ertussen schuift de vorm mee
+    _masker(client, "sleutel", index=0, frame=12, punten=[[100, 0], [150, 0], [150, 50]])
+    assert client.get("/api/video/frame/7/kaders").json()["maskers"][0]["punten"][0] == [50, 0]
+    info = _masker(client, "bereik", index=0, frame=5, begin=True).json()
+    assert (info["maskers"][0]["van"], info["maskers"][0]["tot"]) == (5, 19)
+    info = _masker(client, "wijzig", index=0, naam=" Poort ", blurren=False).json()
+    assert (info["maskers"][0]["naam"], info["maskers"][0]["blurren"]) == ("Poort", False)
+    # Elke stap is ongedaan te maken, en opnieuw
+    assert client.post("/api/video/ongedaan", json={"stap": -1}).json()["maskers"][0]["blurren"]
+    assert (
+        client.post("/api/video/ongedaan", json={"stap": 1}).json()["maskers"][0]["naam"] == "Poort"
+    )
+    for _ in range(3):
+        info = client.post("/api/video/ongedaan", json={"stap": -1}).json()
+    assert len(info["maskers"][0]["sleutels"]) == 1
+    assert client.post("/api/video/ongedaan", json={"stap": -1}).json()["maskers"] == []
+    # Een nieuwe wijziging na ongedaan maken wist wat nog opnieuw kon
+    _masker(client, "nieuw", vorm="ellips", frame=0, punten=[[0, 0], [9, 9]])
+    assert (
+        client.post("/api/video/ongedaan", json={"stap": 1}).json()["maskers"][0]["vorm"]
+        == "ellips"
+    )
+    assert _masker(client, "verwijder", index=0).json()["maskers"] == []
+
+
+def test_onbruikbare_maskeracties_worden_geweigerd(
+    client: TestClient, open_video: dict[str, Any]
+) -> None:
+    for actie, data in (
+        ("nieuw", {"vorm": "driehoek", "frame": 0, "punten": []}),
+        ("nieuw", {"vorm": "rechthoek", "frame": 0, "punten": [[1, 1]]}),
+        ("nieuw", {"vorm": "veelhoek", "frame": 0, "punten": [[1, 1], [2, 2]]}),
+        ("nieuw", {"vorm": "ellips", "frame": 99, "punten": [[1, 1], [2, 2]]}),
+        ("sleutel", {"index": 3, "frame": 0, "punten": [[1, 1], [2, 2]]}),
+        ("verwijder", {"index": 0}),
+        ("onbekend", {}),
+    ):
+        assert _masker(client, actie, **data).status_code == 400, (actie, data)
+    assert client.post("/api/video/masker/nieuw", content=b"geen json").status_code == 400
+
+
+def test_blur_wisselen_vanaf_een_frame(client: TestClient, open_video: dict[str, Any]) -> None:
+    _start_analyse(client)
+    ongeblurd = client.get("/api/video/frame/8.jpg?blur=1").content
+    assert client.post("/api/video/wissel", json={"id": 1, "frame": 8}).status_code == 200
+    assert client.get("/api/video/frame/8.jpg?blur=1").content != ongeblurd
+    # Nog een keer op hetzelfde frame maakt het ongedaan
+    client.post("/api/video/wissel", json={"id": 1, "frame": 8})
+    assert client.get("/api/video/frame/8.jpg?blur=1").content == ongeblurd
+
+
+def test_analyse_van_een_stuk_en_project_meenemen(
+    client: TestClient, open_video: dict[str, Any]
+) -> None:
+    assert (
+        client.post("/api/taak/analyse", json={"kwaliteit": "snel", "stuk": [0, 99]}).status_code
+        == 400
+    )
+    assert (
+        client.post("/api/taak/analyse", json={"kwaliteit": "snel", "stuk": [4, 10]}).status_code
+        == 202
+    )
+    assert _wacht(client)["status"] == "klaar"
+    info = client.get("/api/video").json()
+    assert info["geanalyseerd"] and info["personen"][0]["stukken"]
+    project = client.get("/api/video/project").content
+    client.patch("/api/video/keuze", json={"namen": {"1": "Piet"}})
+    # Het projectbestand zet het werk van toen terug, ook op een andere video-instantie
+    assert client.put("/api/video/project", content=project).json()["personen"][0]["naam"] == ""
+    assert client.put("/api/video/project", content=b"geen project").status_code == 400
+
+
+def test_systeem_en_apparaten(client: TestClient) -> None:
+    systeem = client.get("/api/systeem").json()
+    assert systeem["versie"] and any(a.startswith("CPU") for a in systeem["apparaten"])
+    apparaten = client.get("/api/apparaten").json()
+    assert "CPU" in apparaten["apparaten"] and apparaten["gekozen"] is None
 
 
 def test_keuzes_per_persoon_en_algemeen(client: TestClient, open_video: dict[str, Any]) -> None:
@@ -298,3 +374,37 @@ def test_map_zonder_cameras_is_geen_sense(client: TestClient, tmp_path: Path) ->
     (tmp_path / "leeg" / "x.txt").write_text("x")
     _upload_map(client, tmp_path / "leeg", "Leeg")
     assert client.post("/api/video", json={"naam": "Leeg"}).json()["fout"] == "fout_geen_sense"
+
+
+def test_masker_automatisch_volgen(client: TestClient, open_video: dict[str, Any]) -> None:
+    # Het witte blok in de testvideo beweegt (10 px per frame): het masker gaat mee
+    _masker(client, "nieuw", vorm="rechthoek", frame=0, punten=[[20, 100], [70, 150]])
+    assert client.post("/api/taak/volg", json={"index": 5, "frame": 0}).status_code == 400
+    assert client.post("/api/taak/volg", json={"index": 0, "frame": 0}).status_code == 202
+    assert _wacht(client)["status"] == "klaar"
+    assert len(client.get("/api/video").json()["maskers"][0]["sleutels"]) > 1
+
+
+def test_batch_zet_resultaten_in_de_uitvoer(
+    client: TestClient, open_video: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gedaan: list[Any] = []
+
+    def nep(paden: list[Path], *args: Any) -> list[Path]:
+        gedaan.append((paden, args[3]))
+        uit = [p.with_name(p.stem + "_geblurd.mp4") for p in paden]
+        for pad in uit:
+            pad.write_bytes(b"video")
+            pad.with_suffix(".txt").write_text("rapport")
+        return uit
+
+    monkeypatch.setattr(werkruimte, "verwerk", nep)
+    client.put("/api/invoer/tweede_geblurd.mp4", content=b"eerdere uitvoer")
+    assert client.post("/api/taak/batch", json={"kwaliteit": "snel"}).status_code == 202
+    assert _wacht(client)["uitkomst"] == "test_geblurd.mp4"
+    # Eerdere uitvoer wordt niet nog eens geblurd; de resultaten staan in de uitvoer
+    assert [p.name for p in gedaan[0][0]] == ["test.mp4"]
+    assert {b["naam"] for b in client.get("/api/uitvoer").json()} == {
+        "test_geblurd.mp4",
+        "test_geblurd.txt",
+    }
