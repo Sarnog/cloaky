@@ -23,6 +23,13 @@ analyse, keuzes en maskers terug.
 
 ## Starten
 
+**Zonder Python, zonder beheerder (Windows):** download bij een release `Cloaky-web-<versie>-windows-x64.zip`,
+pak hem uit en dubbelklik `CloakyWeb.exe`. De link met het token staat in het zwarte venster en
+opent in de browser; sluit het venster om te stoppen. Alle opties hieronder werken ook als
+`CloakyWeb.exe --poort 9000`.
+
+**Met Python (Linux, macOS, Windows):**
+
 ```bash
 pip install ".[web]"             # alleen de kern en de webversie, zonder Qt
 cloaky-web                       # of: python -m cloaky.web
@@ -54,19 +61,35 @@ image; zonder dat rekent Cloaky op de CPU.
 
 ## Gebruik
 
-1. **Video uploaden** (knop) of een bestand in de map `invoer/` van de server zetten (handig voor
-   hele grote bestanden: kopiëren of mounten is sneller dan uploaden). Kies *Openen*.
-2. *Video analyseren*, kies zo nodig het model en de extra soorten. De voortgang staat onder het
-   beeld; *Annuleren* stopt direct.
+De webversie heeft dezelfde opties als de Windows-app.
+
+1. **Video uploaden** of **Sense-export uploaden (map)**: kies de hele exportmap (met `Program` en
+   `Data`); de browser stuurt de bestanden één voor één. Of zet een bestand of map zelf in `invoer/`
+   op de server (voor hele grote bestanden sneller dan uploaden). Kies *Openen*. Heeft een
+   Sense-export meer camera's, dan kies je ze bij *Camera* (✓ = er is werk aan).
+2. *Video analyseren*: kies model, detectie-interval, rekenapparaat en de extra soorten. *Vanaf hier*
+   en *Tot hier* beperken de analyse tot een stuk (de rest blijft zoals het was). *Annuleren* stopt
+   direct. *Alle video's blurren* doet alle video's uit de lijst achter elkaar met de algemene keuzes.
 3. Kies onder *Blurren* wat er standaard gebeurt, de blurkracht en of de achtergrond omgekeerd
-   wordt. Per persoon kun je een eigen modus en naam geven; klik een kader in het beeld of de
-   naam in de lijst, en het blauwe spoor springt naar het stuk waarin die persoon in beeld is.
-4. *Voorbeeld met blur* toont het resultaat in het beeld. Spatie speelt af, pijltoetsen stappen
-   (Shift: 10 frames).
-5. Mist het model iets: *Rechthoek* of *Ellips tekenen*, en sleep in het beeld. Het masker loopt
-   tot het einde; *Eindigt hier* zet het einde op het huidige frame.
-6. *Geblurde video exporteren*. Cloaky waarschuwt eerst voor korte, onzekere en ongeblurde
-   sporen. De uitvoer (met rapport) komt in de lijst *Uitvoer* om te downloaden.
+   wordt. Per persoon kun je een eigen modus en naam geven; met ⇄ zet je de blur van die persoon
+   vanaf het huidige frame om. Klik of trek een kader in het beeld om personen te kiezen (Ctrl of
+   Shift voegt toe); `B` wisselt de blurmodus van de keuze.
+4. *Voorbeeld met blur* toont het resultaat. Spatie speelt af, de snelheidsschuif gaat van 0,1x tot
+   16x en achteruit, `[` en `]` passen de snelheid aan, pijltoetsen stappen (Shift: 10 frames). De
+   tijdlijn toont wie wanneer in beeld is; ⏮ ⏭ springen naar de vorige of volgende gebeurtenis.
+   Het scrollwiel zoomt, met de rechter- of middelste muisknop verschuif je het beeld.
+5. Mist het model iets: teken een masker (*Rechthoek*, *Ellips* of *Veelhoek*; bij een veelhoek klik
+   je de hoekpunten en sluit een dubbelklik of Enter de vorm). Kies een masker en sleep het of zijn
+   hoekpunten: op een ander frame wordt dat een sleutelframe en beweegt het masker ertussen mee.
+   *Begint hier* en *Eindigt hier* zetten het bereik, *Volg automatisch* laat het masker meebewegen
+   met wat eronder zit, *Object kiezen en volgen* doet beide in één keer.
+6. Ongedaan maken en opnieuw (Ctrl+Z, Ctrl+Y) gelden per camera, tot 100 stappen.
+7. *Geblurde video exporteren*. Cloaky waarschuwt eerst voor korte, onzekere en ongeblurde sporen
+   en voor camera's zonder analyse. De uitvoer (met rapport) komt in de lijst *Uitvoer*; een
+   Sense-export komt als complete nieuwe map en wordt als zip gedownload.
+8. *Project downloaden (.cloaky)* en *Project openen* bewaren en herstellen de analyse, keuzes en
+   maskers van deze video (het werk wordt ook vanzelf onthouden). *Over* toont de versies en
+   rekenapparaten, *Sneltoetsen* de toetsen, en *Uiterlijk* kiest licht of donker.
 
 ## Beveiliging
 
@@ -82,14 +105,13 @@ image; zonder dat rekent Cloaky op de CPU.
 - **Geen telemetrie.** OpenVINO's telemetrie (bij pip-installaties een afhankelijkheid) staat uit
   voordat het geladen wordt; de pagina maakt geen externe verbindingen.
 
-## Grenzen van deze eerste versie
+## Grenzen
 
 - **Eén gedeelde werkruimte**: wie het token heeft, werkt in dezelfde video en taak, en er loopt
   hooguit één analyse of export tegelijk (de hardware is daar ook op berekend). Geen
   gebruikersaccounts.
-- **Nog niet in de webversie** (wel in de Windows-app): Sense-exports, sleutelframes en veelhoeken
-  bij maskers, masker automatisch volgen, blur aan/uit binnen een spoor, ongedaan maken, batch en
-  projectbestanden. De analyse wordt wel automatisch onthouden.
+- Een projectbestand hoort bij dezelfde video (zelfde aantal camera's); de paden in een project
+  van de Windows-app worden niet gebruikt, het werk komt op de geopende video.
 - De pagina volgt het taalsysteem van de app: alle teksten staan in `cloaky/talen/<code>.json`
   (de webteksten onder `WEB`), en een taal toevoegen werkt vanzelf ook voor de webversie. De
   bezoeker kiest de taal bovenin (bewaard in de browser); de server stuurt fouten als sleutel en
@@ -100,10 +122,13 @@ image; zonder dat rekent Cloaky op de CPU.
 
 ## Wat getest is
 
-Getest: de API en beveiliging met pytest (zonder Qt), de hele keten (uploaden, openen, analyseren
-met het echte model, bewerken, exporteren) in Chromium met een video van de doelcamera, en een
-schone omgeving zonder PySide6.
+Getest: de API en beveiliging met pytest (zonder Qt, ook Sense-upload en -export met een
+nagemaakte export), de hele keten (uploaden, openen, analyseren met het echte model, maskers
+tekenen en slepen, ongedaan maken, selecteren, achteruit afspelen, exporteren) in Chromium met een
+video van de doelcamera, een schone omgeving zonder PySide6, en de uitvoerbare bundel van
+`CloakyWeb` op Linux (zelftest en server). De Windows-zip wordt in de CI uitgepakt, gezelftest en
+gestart.
 
-**Niet getest**: de Dockerfile (geen Docker-daemon beschikbaar bij het bouwen), Intel-iGPU op
+**Niet getest**: een echte Sense-export met H.265 of 8K (alleen H.264 bekend), de Dockerfile (geen Docker-daemon beschikbaar bij het bouwen), Intel-iGPU op
 Linux of in een container, Windows en macOS als server, Firefox en Safari, uploads van meerdere
 gigabytes, video's boven Full HD, en meerdere gebruikers tegelijk.

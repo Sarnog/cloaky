@@ -50,10 +50,11 @@ Bij *Exporteren* worden alle geanalyseerde camera's in één keer geblurd; de ui
 
 Cloaky draait ook als webapplicatie, voor een Linux-server, een container of een pc waar geen
 installatie is toegestaan: `pip install ".[web]"` en `cloaky-web`, of de meegeleverde Dockerfile.
-De bediening gaat via de browser (uploaden, analyseren, personen kiezen, maskers tekenen,
-voorbeeld met blur, exporteren en downloaden), met dezelfde kern als de app, volledig offline en
-standaard alleen bereikbaar op de eigen pc met een geheim token. Zie [docs/webversie.md](docs/webversie.md)
-voor het gebruik, de beveiliging en wat nog niet kan.
+De bediening gaat via de browser en heeft dezelfde opties als de app (Sense-exports, maskers met
+sleutelframes en volgen, ongedaan maken, tijdlijn, batch, projecten), met dezelfde kern, volledig offline en
+standaard alleen bereikbaar op de eigen pc met een geheim token. Op Windows is er ook een draagbare zip (`Cloaky-web-….zip` bij de release): uitpakken en
+`CloakyWeb.exe` starten, zonder Python of beheerder. Zie [docs/webversie.md](docs/webversie.md)
+voor het gebruik en de beveiliging.
 
 ## Systeemeisen
 
