@@ -121,3 +121,7 @@ lampen; niet gekozen. `deurbel_juezmx` blijft deels onbedekt: daar haalt geen de
 
 Cloaky zelf gebruikt in rust 0% van de iGPU, ook met een video geladen en afspelend (gemeten);
 een eerder gezien 94% was een testproces van de meting.
+
+## Besluit: geen 2-beeldengrens bij beweging (1.16.0)
+
+De grens (detectie minstens om de 2 beelden bij beweging) dekte meer, maar maakte de analyse 2-3x trager (deurbel_juezmx 73 -> 170 s). Sarnog kiest snelheid: handmatig nabewerken is acceptabel. De grens is verwijderd; het automatische interval is weer `OVERHEAD` x rekentijd, begrensd op `MAX_INTERVAL`. De spoorstart-regel (>= 10 zichtbare punten en zekerheid >= 0,30) blijft: die zit alleen in de tracker en kost geen modeltijd. Bovenstaande dekkingsmetingen zijn met de grens gedaan en moeten zonder grens opnieuw bevestigd worden.
