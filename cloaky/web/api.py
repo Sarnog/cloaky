@@ -1,0 +1,222 @@
+"""De webinterface: JSON-routes rond de werkruimte, plus de pagina zelf."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict
+from importlib.resources import files
+from typing import Any
+
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.middleware import Middleware
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+
+from cloaky import taal
+from cloaky.kern.controle import controleer
+from cloaky.kern.detector import Kwaliteit
+from cloaky.web import vertaling
+from cloaky.web.bestanden import BestandsFout
+from cloaky.web.beveiliging import Toegangscontrole
+from cloaky.web.taken import Bezig
+from cloaky.web.werkruimte import Werkruimte
+
+# Een kader of vorm verandert bij elke wijziging; de browser mag een beeld dus nooit onthouden
+GEEN_CACHE = {"Cache-Control": "no-store"}
+# Grootste breedte die de voorvertoning mag aanvragen (een 8K-frame als JPEG is onnodig groot)
+MAX_BREEDTE = 1920
+
+
+def _ruimte(verzoek: Request) -> Werkruimte:
+    ruimte: Werkruimte = verzoek.app.state.werkruimte
+    return ruimte
+
+
+async def _json(verzoek: Request) -> Any:
+    try:
+        return await verzoek.json()
+    except ValueError as fout:
+        raise ValueError(vertaling.FOUT_INVOER) from fout
+
+
+# --- bestanden ---------------------------------------------------------------------------------
+
+
+def _lijst(naam: str) -> Callable[[Request], Response]:
+    def lijst(verzoek: Request) -> Response:
+        map_ = getattr(_ruimte(verzoek), naam)
+        return JSONResponse([asdict(b) for b in map_.lijst()])
+
+    return lijst
+
+
+async def upload(verzoek: Request) -> Response:
+    verwacht = int(verzoek.headers.get("content-length") or 0)
+    await _ruimte(verzoek).invoer.ontvang(verzoek.path_params["naam"], verzoek.stream(), verwacht)
+    return Response(status_code=201)
+
+
+def verwijder_invoer(verzoek: Request) -> Response:
+    _ruimte(verzoek).verwijder_invoer(verzoek.path_params["naam"])
+    return Response(status_code=204)
+
+
+def download(verzoek: Request) -> Response:
+    pad = _ruimte(verzoek).uitvoer.bestand(verzoek.path_params["naam"])
+    return FileResponse(pad, filename=pad.name)
+
+
+def verwijder_uitvoer(verzoek: Request) -> Response:
+    _ruimte(verzoek).uitvoer.verwijder(verzoek.path_params["naam"])
+    return Response(status_code=204)
+
+
+# --- de geopende video -------------------------------------------------------------------------
+
+
+async def open_video(verzoek: Request) -> Response:
+    naam = (await _json(verzoek))["naam"]
+    video = await run_in_threadpool(_ruimte(verzoek).open, naam)
+    return JSONResponse(video.info())
+
+
+def video_info(verzoek: Request) -> Response:
+    """De geopende video, of null als er geen is (de pagina vraagt dit bij elk bezoek)."""
+    video = _ruimte(verzoek).huidige
+    return JSONResponse(video.info() if video else None)
+
+
+async def zet_keuze(verzoek: Request) -> Response:
+    video = _ruimte(verzoek).geopend
+    await run_in_threadpool(video.zet_keuze, await _json(verzoek))
+    return JSONResponse(video.info())
+
+
+async def zet_maskers(verzoek: Request) -> Response:
+    video = _ruimte(verzoek).geopend
+    await run_in_threadpool(video.zet_maskers, await _json(verzoek))
+    return JSONResponse(video.info())
+
+
+def frame(verzoek: Request) -> Response:
+    """Het frame als JPEG: `breedte` bepaalt de grootte, `blur=1` toont het resultaat."""
+    breedte = min(int(verzoek.query_params.get("breedte", MAX_BREEDTE)), MAX_BREEDTE)
+    geblurd = verzoek.query_params.get("blur") == "1"
+    jpeg = _ruimte(verzoek).geopend.voorbeeld(
+        verzoek.path_params["nummer"], breedte, geblurd=geblurd
+    )
+    if jpeg is None:
+        raise BestandsFout(vertaling.FOUT_NIET_GEVONDEN, 404)
+    return Response(jpeg, media_type="image/jpeg", headers=GEEN_CACHE)
+
+
+def kaders(verzoek: Request) -> Response:
+    return JSONResponse(
+        _ruimte(verzoek).geopend.kaders(verzoek.path_params["nummer"]), headers=GEEN_CACHE
+    )
+
+
+def controle(verzoek: Request) -> Response:
+    """Sporen die kort, onzeker of ongeblurd zijn, om vóór het exporteren na te kijken."""
+    video = _ruimte(verzoek).geopend
+    twijfels = controleer(video.analyse(), video.lezer.fps, video.keuze())
+    return JSONResponse(
+        [{"id": t.persoon_id, "frame": t.frame, "reden": t.reden.value} for t in twijfels]
+    )
+
+
+# --- taken ---------------------------------------------------------------------------------------
+
+
+def taak(verzoek: Request) -> Response:
+    huidig = _ruimte(verzoek).taken.huidig
+    return JSONResponse(huidig.als_dict() if huidig else None, headers=GEEN_CACHE)
+
+
+async def start_analyse(verzoek: Request) -> Response:
+    kwaliteit = Kwaliteit((await _json(verzoek))["kwaliteit"])
+    return JSONResponse(_ruimte(verzoek).analyseer(kwaliteit).als_dict(), status_code=202)
+
+
+def start_export(verzoek: Request) -> Response:
+    return JSONResponse(_ruimte(verzoek).exporteer().als_dict(), status_code=202)
+
+
+def annuleer(verzoek: Request) -> Response:
+    _ruimte(verzoek).taken.annuleer()
+    return Response(status_code=202)
+
+
+# --- talen -------------------------------------------------------------------------------------
+
+
+def talen(_: Request) -> Response:
+    """De beschikbare talen (code en eigen naam) en de taal die de server zelf kiest."""
+    return JSONResponse({"talen": taal.beschikbaar(), "standaard": taal.gekozen_taal()})
+
+
+def teksten(verzoek: Request) -> Response:
+    """Alle teksten van de pagina in de gevraagde taal (onbekend: die van de server)."""
+    code = verzoek.query_params.get("taal", "")
+    return JSONResponse(
+        vertaling.voor_browser(code if code in taal.beschikbaar() else taal.gekozen_taal())
+    )
+
+
+# --- de app --------------------------------------------------------------------------------------
+
+
+def _fout(status: int, sleutel: str, reden: str = "") -> JSONResponse:
+    """Een fout voor de pagina: de sleutel van de tekst (die vertaalt hem) en wat erin past."""
+    return JSONResponse({"fout": sleutel, "reden": reden}, status_code=status)
+
+
+def _foutafhandeling() -> dict[type[Exception], Callable[[Request, Any], Awaitable[Response]]]:
+    async def bestandsfout(_: Request, fout: BestandsFout) -> Response:
+        return _fout(fout.status, str(fout), fout.reden)
+
+    async def bezig(_: Request, __: Bezig) -> Response:
+        return _fout(409, vertaling.FOUT_BEZIG)
+
+    async def onbruikbaar(_: Request, fout: ValueError | KeyError | TypeError) -> Response:
+        return _fout(400, vertaling.FOUT_INVOER)
+
+    return {
+        BestandsFout: bestandsfout,
+        Bezig: bezig,
+        ValueError: onbruikbaar,
+        KeyError: onbruikbaar,
+    }
+
+
+def maak_app(werkruimte: Werkruimte, token: str) -> Starlette:
+    routes = [
+        Route("/api/talen", talen),
+        Route("/api/teksten", teksten),
+        Route("/api/invoer", _lijst("invoer")),
+        Route("/api/invoer/{naam}", upload, methods=["PUT"]),
+        Route("/api/invoer/{naam}", verwijder_invoer, methods=["DELETE"]),
+        Route("/api/uitvoer", _lijst("uitvoer")),
+        Route("/api/uitvoer/{naam}", download),
+        Route("/api/uitvoer/{naam}", verwijder_uitvoer, methods=["DELETE"]),
+        Route("/api/video", open_video, methods=["POST"]),
+        Route("/api/video", video_info),
+        Route("/api/video/keuze", zet_keuze, methods=["PATCH"]),
+        Route("/api/video/maskers", zet_maskers, methods=["PUT"]),
+        Route("/api/video/frame/{nummer:int}.jpg", frame),
+        Route("/api/video/frame/{nummer:int}/kaders", kaders),
+        Route("/api/video/controle", controle),
+        Route("/api/taak", taak),
+        Route("/api/taak", annuleer, methods=["DELETE"]),
+        Route("/api/taak/analyse", start_analyse, methods=["POST"]),
+        Route("/api/taak/export", start_export, methods=["POST"]),
+        Mount("/", StaticFiles(directory=str(files("cloaky.web").joinpath("static")), html=True)),
+    ]
+    app = Starlette(
+        routes=routes,
+        middleware=[Middleware(Toegangscontrole, token=token)],
+        exception_handlers=_foutafhandeling(),
+    )
+    app.state.werkruimte = werkruimte
+    return app

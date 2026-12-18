@@ -1,4 +1,4 @@
-# Publiceert automatisch een GitHub-release met Cloaky-setup.exe zodra main een nieuw versienummer krijgt
+# Publiceert automatisch een GitHub-release met de installers (Windows-setup.exe en macOS-dmg) zodra main een nieuw versienummer krijgt
 name: Release
 
 on:
@@ -42,7 +42,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: installer
+          pattern: installer*
+          merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
           VERSIE: ${{ needs.versie.outputs.versie }}
@@ -50,5 +51,5 @@ jobs:
           # 0.x-versies zijn nog niet bruikbaar: markeer als pre-release
           extra=""
           [[ "$VERSIE" == 0.* ]] && extra="--prerelease"
-          gh release create "v$VERSIE" Cloaky-*-setup.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "v$VERSIE" Cloaky-*-setup.exe Cloaky-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Cloaky $VERSIE" --generate-notes $extra

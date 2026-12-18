@@ -81,7 +81,7 @@
     ],
     [
      "Menu Affichage, Thème",
-     "Clair, sombre ou automatique (comme Windows) ; mémorisé"
+     "Clair, sombre ou automatique (comme le système) ; mémorisé"
     ],
     [
      "Glisser avec le bouton droit",
@@ -353,7 +353,7 @@
  "MENU_ZOOM_HERSTEL": "Réinitialiser le zoom",
  "MENU_THEMA": "&Thème",
  "THEMA_NAMEN": {
-  "AUTOMATISCH": "Automatique (comme Windows)",
+  "AUTOMATISCH": "Automatique (comme le système)",
   "LICHT": "Clair",
   "DONKER": "Sombre"
  },
@@ -376,5 +376,51 @@
   "PERSOON": "personne entière",
   "GEZICHT": "visage seulement",
   "GEEN": "non"
+ },
+ "WEB": {
+  "ondertitel": "Rend les personnes méconnaissables dans les images de caméra, entièrement hors ligne",
+  "privacy": "Tout tourne sur ce serveur ; aucune image n'est transmise à des tiers.",
+  "taal": "Langue",
+  "video": "Vidéo",
+  "kies_bestand": "Téléverser une vidéo",
+  "upload_klaar": "{naam} a été téléversé.",
+  "geen_video": "Téléversez une vidéo ou placez-en une dans le dossier d'entrée du serveur.",
+  "openen": "Ouvrir",
+  "downloaden": "Télécharger",
+  "analyse": "Analyser",
+  "analyseer": "Analyser la vidéo",
+  "blurren": "Flouter",
+  "modus_standaard": "Suivre le réglage par défaut",
+  "sterkte": "Intensité du flou",
+  "geen_personen": "Rien trouvé pour l'instant : analysez la vidéo.",
+  "masker_rechthoek": "Dessiner un rectangle",
+  "masker_ellips": "Dessiner une ellipse",
+  "masker_hulp": "Choisissez une forme et faites glisser dans l'image ; le masque dure jusqu'à la fin.",
+  "export": "Exporter",
+  "exporteer": "Exporter la vidéo floutée",
+  "voorbeeld": "Aperçu avec flou",
+  "analyse_voortgang": "Analyse : image {gedaan} sur {totaal}",
+  "export_voortgang": "Exportation : image {gedaan} sur {totaal}",
+  "analyse_klaar": "Analyse terminée.",
+  "export_klaar": "Terminé : {naam}",
+  "controle_titel": "À vérifier avant l'exportation :",
+  "uitvoer": "Sortie",
+  "geen_uitvoer": "Aucune vidéo floutée pour l'instant.",
+  "afspelen": "Lire",
+  "pauzeer": "Pause",
+  "vorig_frame": "Une image en arrière",
+  "volgend_frame": "Une image en avant",
+  "fout_netwerk": "Le serveur est injoignable.",
+  "fout_invoer": "Les données ne sont pas valides.",
+  "fout_naam": "Ce nom ou ce type de fichier n'est pas autorisé.",
+  "fout_niet_gevonden": "Introuvable.",
+  "fout_bestaat_al": "Un fichier portant ce nom existe déjà. Supprimez-le d'abord.",
+  "fout_schijf_vol": "Il n'y a pas assez d'espace disque sur le serveur.",
+  "fout_bezig": "Une analyse ou une exportation est déjà en cours. Attendez la fin ou annulez-la.",
+  "fout_geen_video": "Aucune vidéo n'est encore ouverte.",
+  "fout_niets_te_exporteren": "Analysez la vidéo ou dessinez d'abord un masque.",
+  "geen_toegang": "Accès refusé. Ouvrez le lien avec le jeton affiché par Cloaky au démarrage (ou envoyez le jeton sous la forme 'Authorization: Bearer <jeton>').",
+  "start": "La version web de Cloaky fonctionne. Ouvrez ce lien (avec le jeton d'accès) : {adres}",
+  "waarschuwing_onversleuteld": "Attention : cette connexion n'est pas chiffrée. Utilisez --tls-cert et --tls-sleutel, ou placez Cloaky derrière un proxy inverse en https, dès que d'autres PC peuvent y accéder."
  }
 }

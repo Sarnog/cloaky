@@ -1,0 +1,91 @@
+/* Het hele uiterlijk van de webversie; licht of donker volgt de instelling van de browser */
+:root {
+  color-scheme: light dark;
+  --achtergrond: #f3f4f7;
+  --kaart: #ffffff;
+  --tekst: #1d2330;
+  --zacht: #667085;
+  --lijn: #d5d9e2;
+  --accent: #3b6fe0;
+  --accent-tekst: #ffffff;
+  --gevaar: #d03a3a;
+  --persoon: #2fbf71;
+  --kenteken: #e0a53b;
+  --voertuig: #4aa3df;
+  --masker: #c14ae0;
+  --straal: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --achtergrond: #14171d;
+    --kaart: #1e222b;
+    --tekst: #e6e9f0;
+    --zacht: #98a2b3;
+    --lijn: #353b48;
+    --accent: #6f98f0;
+    --accent-tekst: #10131a;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  font: 15px/1.45 system-ui, "Segoe UI", sans-serif;
+  background: var(--achtergrond);
+  color: var(--tekst);
+}
+.kop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; padding: 0.8rem 1.2rem; }
+.kop h1 { margin: 0; font-size: 1.5rem; }
+.kop p { margin: 0; color: var(--zacht); }
+.privacy { margin-left: auto !important; }
+.kop label { margin-left: 0.5rem; }
+#melding {
+  margin: 0 1.2rem 0.6rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: var(--straal);
+  background: var(--accent);
+  color: var(--accent-tekst);
+}
+#melding.fout { background: var(--gevaar); color: #fff; }
+.rooster { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 1rem; padding: 0 1.2rem 1.2rem; }
+@media (max-width: 900px) { .rooster { grid-template-columns: 1fr; } }
+.beeld { position: sticky; top: 0.6rem; align-self: start; display: grid; gap: 0.6rem; }
+.doek { background: #000; border-radius: var(--straal); overflow: hidden; display: grid; place-items: center; min-height: 220px; }
+canvas { display: block; outline: none; }
+canvas.tekenen { cursor: crosshair; }
+.bediening, .taak, .rij { display: flex; align-items: center; gap: 0.5rem; }
+.bediening input[type="range"] { flex: 1; }
+.taak progress { flex: 1; }
+.paneel { min-width: 0; display: grid; gap: 0.8rem; align-content: start; }
+.kaart { background: var(--kaart); border: 1px solid var(--lijn); border-radius: var(--straal); padding: 0.8rem 1rem; display: grid; gap: 0.6rem; }
+.kaart h2 { margin: 0; font-size: 1.05rem; }
+.kaart h3 { margin: 0.4rem 0 0; font-size: 0.9rem; color: var(--zacht); }
+label { display: grid; gap: 0.2rem; }
+label.vink { display: flex; align-items: center; gap: 0.5rem; }
+fieldset { border: 1px solid var(--lijn); border-radius: var(--straal); }
+select, input[type="text"], button, .knop {
+  font: inherit; color: inherit; background: var(--kaart);
+  border: 1px solid var(--lijn); border-radius: 8px; padding: 0.35rem 0.6rem;
+}
+button, .knop { cursor: pointer; text-align: center; }
+button:hover:not(:disabled), .knop:hover { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.hoofd { background: var(--accent); color: var(--accent-tekst); border-color: var(--accent); font-weight: 600; }
+button.actief { outline: 2px solid var(--accent); }
+.hulp { margin: 0; color: var(--zacht); font-size: 0.85rem; }
+progress { width: 100%; height: 0.7rem; }
+.lijst { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.lijst li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.3rem 0.5rem; align-items: center; padding: 0.4rem 0.5rem; border: 1px solid var(--lijn); border-radius: 8px; }
+.lijst li.gekozen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.lijst li > * { min-width: 0; }
+.lijst li .breed { grid-column: 1 / -1; }
+.lijst input[type="text"] { width: 100%; }
+.lijst .leeg { color: var(--zacht); border-style: dashed; display: block; }
+.chip { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--persoon); }
+.chip.KENTEKEN { background: var(--kenteken); }
+.chip.FIETS, .chip.MOTOR, .chip.AUTO, .chip.VRACHT { background: var(--voertuig); }
+.chip.masker { background: var(--masker); }
+.spoor { position: relative; height: 6px; border-radius: 3px; background: var(--lijn); cursor: pointer; }
+.spoor span { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--persoon); }
+dialog { border: 1px solid var(--lijn); border-radius: var(--straal); background: var(--kaart); color: var(--tekst); max-width: 32rem; }
+dialog::backdrop { background: rgb(0 0 0 / 0.5); }

@@ -63,13 +63,19 @@ def sleutel(pad: Path) -> str | None:
 
 def onthoud(werk: Werk) -> None:
     """Bewaart het werk aan een video, als er iets te bewaren valt (analyse of maskers)."""
+    onthoud_project(Project([werk]))
+
+
+def onthoud_project(project: Project) -> None:
+    """Zoals `onthoud`, voor het werk aan één video met de instellingen van het project."""
+    werk = project.werken[0]
     naam = sleutel(werk.pad)
     if naam is None or not (werk.analyse or werk.maskers):
         return
     map_ = _map()
     map_.mkdir(parents=True, exist_ok=True)
     try:
-        bewaar(Project([werk]), map_ / (naam + EXTENSIE))
+        bewaar(project, map_ / (naam + EXTENSIE))
     except OSError:
         logging.exception("Analyse onthouden mislukt")
         return
@@ -78,12 +84,19 @@ def onthoud(werk: Werk) -> None:
 
 def herstel(pad: Path) -> Werk | None:
     """Het eerder bewaarde werk aan deze video, of None als er niets (bruikbaars) is."""
+    project = herstel_project(pad)
+    return project.werken[0] if project else None
+
+
+def herstel_project(pad: Path) -> Project | None:
+    """Zoals `herstel`, met de instellingen van het project (standaard, omkeren, soorten)."""
     naam = sleutel(pad)
     bestand = _map() / (naam + EXTENSIE) if naam else None
     if bestand is None or not bestand.is_file():
         return None
     try:
-        werk = laad(bestand).werken[0]
+        project = laad(bestand)
+        werk = project.werken[0]
     except (ValueError, IndexError):
         # Onleesbaar of van een nieuwere versie: laten staan kan niets goeds meer doen
         logging.warning("Onthouden analyse %s onbruikbaar, verwijderd", bestand.name)
@@ -93,7 +106,7 @@ def herstel(pad: Path) -> Werk | None:
     with suppress(OSError):
         os.utime(bestand)
     werk.pad = pad
-    return werk
+    return project
 
 
 def _ruim_op(map_: Path) -> None:

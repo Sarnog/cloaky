@@ -7,6 +7,7 @@ lange video's). De video's zelf staan er niet in, alleen hun pad; er gaat niets 
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -121,17 +122,7 @@ def _naar_json(werk: Werk) -> dict[str, object]:
         "afwijkend": {str(i): m.value for i, m in werk.afwijkend.items()},
         "wissels": {str(i): sorted(f) for i, f in werk.wissels.items()},
         "namen": {str(i): n for i, n in werk.namen.items()},
-        "maskers": [
-            {
-                "vorm": m.vorm.value,
-                "sleutels": {str(f): [list(p) for p in ps] for f, ps in m.sleutels.items()},
-                "van": m.van,
-                "tot": m.tot,
-                "blurren": m.blurren,
-                "naam": m.naam,
-            }
-            for m in werk.maskers
-        ],
+        "maskers": [masker_naar_json(m) for m in werk.maskers],
     }
 
 
@@ -142,17 +133,31 @@ def _uit_json(w: dict[str, object]) -> Werk:
         afwijkend={int(i): Modus(m) for i, m in w["afwijkend"].items()},  # type: ignore[attr-defined]
         wissels={int(i): frozenset(f) for i, f in w["wissels"].items()},  # type: ignore[attr-defined]
         namen={int(i): n for i, n in w["namen"].items()},  # type: ignore[attr-defined]
-        maskers=[
-            Masker(
-                Vorm(m["vorm"]),
-                {int(f): tuple((x, y) for x, y in ps) for f, ps in m["sleutels"].items()},
-                m["van"],
-                m["tot"],
-                m["blurren"],
-                m["naam"],
-            )
-            for m in w["maskers"]  # type: ignore[attr-defined]
-        ],
+        maskers=[masker_uit_json(m) for m in w["maskers"]],  # type: ignore[attr-defined]
+    )
+
+
+def masker_naar_json(masker: Masker) -> dict[str, object]:
+    """Een masker als JSON-waarden: ook de vorm waarin de webversie maskers uitwisselt."""
+    return {
+        "vorm": masker.vorm.value,
+        "sleutels": {str(f): [list(p) for p in ps] for f, ps in masker.sleutels.items()},
+        "van": masker.van,
+        "tot": masker.tot,
+        "blurren": masker.blurren,
+        "naam": masker.naam,
+    }
+
+
+def masker_uit_json(m: dict[str, Any]) -> Masker:
+    """Het omgekeerde van `masker_naar_json`; een KeyError of ValueError bij onbruikbare invoer."""
+    return Masker(
+        Vorm(m["vorm"]),
+        {int(f): tuple((x, y) for x, y in ps) for f, ps in m["sleutels"].items()},
+        m["van"],
+        m["tot"],
+        m["blurren"],
+        m["naam"],
     )
 
 

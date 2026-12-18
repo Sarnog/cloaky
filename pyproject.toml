@@ -4,24 +4,29 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cloaky"
-version = "1.15.0"
+version = "1.16.0"
 description = "Maakt gezichten en personen in opgenomen camerabeelden onherkenbaar, volledig offline."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 authors = [{ name = "Sarnog" }]
-# Alleen wat de code nu importeert; de rest van de stack komt erbij zodra hij gebruikt wordt
+# De kern (zonder scherm): alleen wat de code nu importeert; de rest van de stack komt erbij zodra
+# hij gebruikt wordt. De Windows-app (gui) en de webversie (web) voegen elk hun eigen deel toe, zodat
+# een server of container geen Qt nodig heeft.
 dependencies = [
     "av>=16.0",
     "numpy>=2.0",
     "opencv-python-headless>=4.10",
     "openvino>=2026.0",
-    "PySide6>=6.8",
 ]
 
 [project.optional-dependencies]
+gui = ["PySide6>=6.8"]
+web = ["starlette>=1.0", "uvicorn>=0.50"]
 dev = [
+    "cloaky[gui,web]",
+    "httpx>=0.28",
     "mypy>=1.15",
     "pre-commit>=4.0",
     "pytest>=8.3",
@@ -30,14 +35,18 @@ dev = [
     "vulture>=2.14",
 ]
 
-# Alleen voor het bouwen van de Windows-installer
-bouw = ["pyinstaller>=6.22"]
+# Alleen voor het bouwen van de installers (Windows en macOS)
+bouw = ["cloaky[gui]", "pyinstaller>=6.22", "lief>=0.16; sys_platform == 'darwin'"]
 
 [project.urls]
 Broncode = "https://github.com/Sarnog/cloaky"
 
 [project.gui-scripts]
 cloaky = "cloaky.__main__:main"
+
+# De webversie: bediening via de browser, voor een server of zonder installatierechten
+[project.scripts]
+cloaky-web = "cloaky.web.__main__:main"
 
 [tool.ruff]
 line-length = 100

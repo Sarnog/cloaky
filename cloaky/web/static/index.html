@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloaky</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="stijl.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <!-- Alle zichtbare tekst komt uit /api/teksten (data-t); hier staat alleen de structuur -->
+  <header class="kop">
+    <h1 data-t="titel"></h1>
+    <p data-t="ondertitel"></p>
+    <p class="privacy" data-t="privacy"></p>
+    <label class="vink"><span data-t="taal"></span><select id="taal"></select></label>
+  </header>
+  <p id="melding" role="status" hidden></p>
+  <main class="rooster">
+    <section class="beeld">
+      <div class="doek"><canvas id="doek" tabindex="0"></canvas></div>
+      <div class="bediening">
+        <button id="vorig" data-tip="vorig_frame" type="button">◀</button>
+        <button id="afspelen" type="button"></button>
+        <button id="volgend" data-tip="volgend_frame" type="button">▶</button>
+        <input id="schuif" type="range" min="0" max="0" value="0" disabled>
+        <output id="tijd">0:00</output>
+        <label class="vink"><input id="voorbeeld" type="checkbox"><span data-t="voorbeeld"></span></label>
+      </div>
+      <div id="taak" class="taak" hidden>
+        <progress id="balk"></progress>
+        <span id="taaktekst"></span>
+        <button id="annuleer" type="button" data-t="annuleren"></button>
+      </div>
+    </section>
+    <aside class="paneel">
+      <section class="kaart">
+        <h2 data-t="video"></h2>
+        <label class="knop"><span data-t="kies_bestand"></span>
+          <input id="bestand" type="file" accept=".mp4,.m4v,.mkv,.avi,.mov,video/*" hidden>
+        </label>
+        <progress id="upload" hidden max="100"></progress>
+        <ul id="invoer" class="lijst"></ul>
+      </section>
+      <section class="kaart">
+        <h2 data-t="analyse"></h2>
+        <label>
+          <span data-t="detectiemodel"></span>
+          <select id="kwaliteit">
+            <option value="gemengd" data-t="model_gemengd"></option>
+            <option value="snel" data-t="model_snel"></option>
+            <option value="nauwkeurig" data-t="model_nauwkeurig"></option>
+          </select>
+        </label>
+        <fieldset>
+          <legend data-t="ook_zoeken"></legend>
+          <div id="soorten"></div>
+        </fieldset>
+        <button id="analyseer" type="button" class="hoofd" data-t="analyseer"></button>
+      </section>
+      <section class="kaart">
+        <h2 data-t="blurren"></h2>
+        <label>
+          <span data-t="standaard"></span>
+          <select id="standaard"></select>
+        </label>
+        <label>
+          <span data-t="sterkte"></span>
+          <select id="sterkte"></select>
+        </label>
+        <label class="vink"><input id="omkeren" type="checkbox"><span data-t="omkeren"></span></label>
+      </section>
+      <section class="kaart">
+        <h2 data-t="personen"></h2>
+        <ul id="personen" class="lijst"></ul>
+      </section>
+      <section class="kaart">
+        <h2 data-t="maskers"></h2>
+        <div class="rij">
+          <button id="rechthoek" type="button" data-t="masker_rechthoek"></button>
+          <button id="ellips" type="button" data-t="masker_ellips"></button>
+        </div>
+        <p class="hulp" data-t="masker_hulp"></p>
+        <ul id="maskers" class="lijst"></ul>
+      </section>
+      <section class="kaart">
+        <h2 data-t="export"></h2>
+        <button id="exporteer" type="button" class="hoofd" data-t="exporteer"></button>
+        <h3 data-t="uitvoer"></h3>
+        <ul id="uitvoer" class="lijst"></ul>
+      </section>
+    </aside>
+  </main>
+  <dialog id="controle">
+    <h2 data-t="controle_titel"></h2>
+    <ul id="twijfels"></ul>
+    <div class="rij">
+      <button id="nakijken" type="button" class="hoofd" data-t="controle_nakijken"></button>
+      <button id="toch" type="button" data-t="controle_toch"></button>
+    </div>
+  </dialog>
+</body>
+</html>

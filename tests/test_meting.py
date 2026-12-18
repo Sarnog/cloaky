@@ -11,7 +11,7 @@ from cloaky.kern import meting
 def test_meet_schrijft_rapport_met_alle_stappen(
     video: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("CLOAKY_DATAMAP", str(tmp_path))
     # Alleen de snelle stappen: het kindproces start verder dezelfde code als de echte meting
     monkeypatch.setattr(
         meting,

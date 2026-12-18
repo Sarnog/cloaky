@@ -81,7 +81,7 @@
     ],
     [
      "View menu, Theme",
-     "Light, dark or automatic (like Windows); remembered"
+     "Light, dark or automatic (like the system); remembered"
     ],
     [
      "Drag with right mouse button",
@@ -353,7 +353,7 @@
  "MENU_ZOOM_HERSTEL": "Reset zoom",
  "MENU_THEMA": "&Theme",
  "THEMA_NAMEN": {
-  "AUTOMATISCH": "Automatic (like Windows)",
+  "AUTOMATISCH": "Automatic (like the system)",
   "LICHT": "Light",
   "DONKER": "Dark"
  },
@@ -376,5 +376,51 @@
   "PERSOON": "whole person",
   "GEZICHT": "face only",
   "GEEN": "none"
+ },
+ "WEB": {
+  "ondertitel": "Makes people in camera footage unrecognisable, fully offline",
+  "privacy": "Everything runs on this server; no footage goes to third parties.",
+  "taal": "Language",
+  "video": "Video",
+  "kies_bestand": "Upload video",
+  "upload_klaar": "{naam} has been uploaded.",
+  "geen_video": "Upload a video, or put one in the server's input folder.",
+  "openen": "Open",
+  "downloaden": "Download",
+  "analyse": "Analyse",
+  "analyseer": "Analyse video",
+  "blurren": "Blur",
+  "modus_standaard": "Follow default",
+  "sterkte": "Blur strength",
+  "geen_personen": "Nothing found yet: analyse the video.",
+  "masker_rechthoek": "Draw rectangle",
+  "masker_ellips": "Draw ellipse",
+  "masker_hulp": "Pick a shape and drag in the image; the mask runs to the end.",
+  "export": "Export",
+  "exporteer": "Export blurred video",
+  "voorbeeld": "Preview with blur",
+  "analyse_voortgang": "Analysing: frame {gedaan} of {totaal}",
+  "export_voortgang": "Exporting: frame {gedaan} of {totaal}",
+  "analyse_klaar": "Analysis finished.",
+  "export_klaar": "Done: {naam}",
+  "controle_titel": "Check before exporting:",
+  "uitvoer": "Output",
+  "geen_uitvoer": "No blurred videos yet.",
+  "afspelen": "Play",
+  "pauzeer": "Pause",
+  "vorig_frame": "One frame back",
+  "volgend_frame": "One frame forward",
+  "fout_netwerk": "The server cannot be reached.",
+  "fout_invoer": "The data is not valid.",
+  "fout_naam": "This file name or file type is not allowed.",
+  "fout_niet_gevonden": "Not found.",
+  "fout_bestaat_al": "A file with this name already exists. Delete it first.",
+  "fout_schijf_vol": "There is not enough disk space on the server.",
+  "fout_bezig": "An analysis or export is already running. Wait for it to finish or cancel it.",
+  "fout_geen_video": "No video has been opened yet.",
+  "fout_niets_te_exporteren": "Analyse the video or draw a mask first.",
+  "geen_toegang": "No access. Open the link with the token that Cloaky showed at startup (or send the token as 'Authorization: Bearer <token>').",
+  "start": "Cloaky web version is running. Open this link (with the access token): {adres}",
+  "waarschuwing_onversleuteld": "Note: this connection is not encrypted. Use --tls-cert and --tls-sleutel, or put Cloaky behind a reverse proxy with https, as soon as other PCs can reach it."
  }
 }

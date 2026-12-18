@@ -9,6 +9,8 @@ import ctypes
 import json
 import locale
 import os
+import re
+import subprocess
 import sys
 from functools import cache
 from importlib.resources import files
@@ -72,9 +74,21 @@ def _systeemtaal() -> str:
         buffer = ctypes.create_unicode_buffer(85)
         ctypes.windll.kernel32.GetUserDefaultLocaleName(buffer, len(buffer))  # type: ignore[attr-defined,unused-ignore]
         naam = buffer.value
+    elif sys.platform == "darwin":
+        # Een app die vanuit het Dock start heeft geen LANG; de systeemvoorkeur staat in de defaults
+        uitvoer = subprocess.run(
+            ["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True
+        ).stdout
+        naam = _eerste_macos_taal(uitvoer)
     else:
         naam = locale.getlocale()[0] or os.environ.get("LANG", "")
     return naam[:2].lower()
+
+
+def _eerste_macos_taal(defaults: str) -> str:
+    """Eerste taal uit de uitvoer van `defaults read -g AppleLanguages` ('(\n "nl-NL",\n ...)')."""
+    gevonden = re.search(r'"?([A-Za-z]{2,3}(?:-[A-Za-z0-9-]+)?)"?\s*[,)]', defaults)
+    return gevonden.group(1) if gevonden else ""
 
 
 def gekozen_taal() -> str:

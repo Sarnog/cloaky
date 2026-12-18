@@ -108,3 +108,31 @@ Sweep van `NUM_STREAMS` (1 tot 6) en maximaal aantal fijne tegels (3 of 5), vori
 versie), maar kost 59% in plaats van 37% CPU. Het werkgeheugen blijft overal ~1,0 GB; de GPU
 gebruikt 71 (1 stream) tot 279 MB (6 streams) gedeeld geheugen en geen eigen VRAM. Omdat de winst
 klein is en de CPU-belasting flink stijgt, blijft de instelling van OpenVINO (`THROUGHPUT`) staan.
+
+## Gemiste personen, regelvarianten (laptop, v1.14.0)
+
+Detectie op elk beeld als referentie; de 2-beeldengrens bij beweging blijft nodig (een grens van 6
+laat op alle video's meer personen onbedekt). Een nieuw spoor mocht alleen starten vanaf zekerheid
+0,45; bovenlijven, mensen achter een raam en mensen dicht bij elkaar haalden die niet. Gekozen regel:
+**start ook bij minstens 10 goed zichtbare lichaampunten en zekerheid van 0,30** (lampen halen hooguit 8
+punten): verbetert Sense-camera 1 met 21% en camera 2 met 15% onbedekte vakken zonder extra valse
+vlakken. Sterker (ook `MIN_TREFFERS=1`) geeft -47% en -31%, maar 63% meer vakken en meer geblurde
+lampen; niet gekozen. `deurbel_juezmx` blijft deels onbedekt: daar haalt geen detectie de drempels.
+
+Cloaky zelf gebruikt in rust 0% van de iGPU, ook met een video geladen en afspelend (gemeten);
+een eerder gezien 94% was een testproces van de meting.
+
+## Besluit: geen 2-beeldengrens bij beweging (1.16.0)
+
+De grens (detectie minstens om de 2 beelden bij beweging) dekte meer, maar maakte de analyse 2-3x trager (deurbel_juezmx 73 -> 170 s). Sarnog kiest snelheid: handmatig nabewerken is acceptabel. De grens is verwijderd; het automatische interval is weer `OVERHEAD` x rekentijd, begrensd op `MAX_INTERVAL`. De spoorstart-regel (>= 10 zichtbare punten en zekerheid >= 0,30) blijft: die zit alleen in de tracker en kost geen modeltijd. Bovenstaande dekkingsmetingen zijn met de grens gedaan en moeten zonder grens opnieuw bevestigd worden.
+
+### Meting laptop op 06adea7 (zonder grens, met startregel)
+
+| Video | gemist | fps | tijd |
+|---|---|---|---|
+| deurbel_person | 24 van 119 | 17,1 | 7 s |
+| Sense cam1 | 113 van 246 | 21,9 | 27 s |
+| Sense cam2 | 98 van 195 | 16,2 | 37 s |
+| deurbel_juezmx | 66 van 74 (49 van 67 valse vlakken geblurd) | 16,7 | 80 s |
+
+Snelheid ~2,3x boven de variant met grens (7-8 fps). Zonder startregel was het gemist-aantal hoger (Sense cam1 146, cam2 104, juezmx 74).

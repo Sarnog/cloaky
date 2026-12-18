@@ -2,7 +2,7 @@
 
 *[Nederlandse versie](README.md)*
 
-Cloaky is a Windows 11 app that makes faces or whole people in recorded camera footage unrecognisable. You choose who is blurred; Cloaky follows those people across all frames and exports a new video. The original is never touched.
+Cloaky is an app for Windows 11 and macOS (Apple Silicon) that makes faces or whole people in recorded camera footage unrecognisable. You choose who is blurred; Cloaky follows those people across all frames and exports a new video. The original is never touched.
 
 > **Status:** working and under development. Cloaky opens videos and Sense exports, finds and tracks people, licence plates and vehicles, lets you choose what is blurred (including manual masks), shows a timeline and exports a blurred video (with sound) or a complete blurred Sense export. Not yet tested with real recordings: H.265 in Sense exports, HEVC export above 4K and sound in Sense exports.
 
@@ -10,16 +10,22 @@ Cloaky is a Windows 11 app that makes faces or whole people in recorded camera f
 
 Download `Cloaky-<version>-setup.exe` from the [latest release](https://github.com/Sarnog/cloaky/releases) and run it. The setup contains everything (Python, Qt, OpenVINO, FFmpeg) and works without internet; Python does not need to be installed. By default Cloaky installs for the current user only, without administrator rights. Uninstall via *Settings > Apps*.
 
+### macOS (Apple Silicon)
+
+Download `Cloaky-<version>-macos-arm64.dmg` from the release, open it and drag Cloaky to *Applications*. It also contains everything and works without internet. Intel Macs are not supported: OpenVINO 2026 no longer ships a version for them. Analysis runs on the CPU of the Apple chip (OpenVINO has no GPU there); export uses the chip's video encoder (VideoToolbox) and otherwise libx264.
+
+The app is not notarized (that needs a paid Apple developer account), so on first launch macOS says the app is unverified. Open it with right-click > *Open* > *Open*, or via *System Settings > Privacy & Security > Open Anyway*. This is needed only once. Data (model cache, log, remembered analyses) lives in `~/Library/Application Support/Cloaky`.
+
 ## Languages
 
-Cloaky comes in Dutch, English, German and French. The setup asks for a language and that becomes the language of the app; without a choice Cloaky follows the Windows language and falls back to Dutch. You can change it at any time via *View > Language* (applies after a restart). The report that accompanies an export is written in the chosen language too.
+Cloaky comes in Dutch, English, German and French. The setup asks for a language and that becomes the language of the app; without a choice Cloaky follows the Windows or macOS language and falls back to Dutch. You can change it at any time via *View > Language* (applies after a restart). The report that accompanies an export is written in the chosen language too.
 
 *Help > About Cloaky* shows the loaded components, the compute devices found (CPU and iGPU) and the device and speed (frames per second) of the last analysis. At start-up Cloaky measures iGPU, CPU and both together (the tiles of an image are then divided over both) and picks the fastest. If there are more Intel GPUs (for example iGPU and Arc), all are measured and also used together. To use a fixed device, choose it in the side panel under *Compute device*. Nvidia and AMD cards are not used for detection (OpenVINO only supports Intel), but are used for exporting (NVENC and AMF, if present). With *Detection > Automatic* it only detects as often as the PC keeps up with and tracks people in between, so even an older laptop (for example 8th generation i5) can cope.
 
 ## Privacy (GDPR)
 
 - **Fully offline.** No network traffic, no telemetry, no updates or model downloads during use.
-- **No footage leaves the machine.** Everything runs on your own PC; the models come with the installer. Cloaky only stores the model cache, the chosen compute setup and measurements in `%LOCALAPPDATA%\Cloaky`, never footage.
+- **No footage leaves the machine.** Everything runs on your own PC; the models come with the installer. Cloaky only stores the model cache, the chosen compute setup and measurements in `%LOCALAPPDATA%\Cloaky` (macOS: `~/Library/Application Support/Cloaky`), never footage.
 - **No camera footage in this repo.** `.gitignore` and a pre-commit check keep out videos, Sense exports and project data.
 
 ## Usage
@@ -54,7 +60,7 @@ Sources: MP4, M4V, MKV, AVI, MOV and Sense exports (TKH/VDG, H.264). Up to 8K is
 
 ## Development
 
-Requires Python 3.12 on Windows 11.
+Requires Python 3.12 on Windows 11 or macOS (Apple Silicon).
 
 ```powershell
 py -3.12 -m venv .venv

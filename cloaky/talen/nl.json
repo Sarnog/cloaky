@@ -81,7 +81,7 @@
     ],
     [
      "Menu Beeld, Thema",
-     "Licht, donker of automatisch (zoals Windows); wordt onthouden"
+     "Licht, donker of automatisch (zoals het systeem); wordt onthouden"
     ],
     [
      "Rechter muisknop slepen",
@@ -353,7 +353,7 @@
  "MENU_ZOOM_HERSTEL": "Zoom herstellen",
  "MENU_THEMA": "&Thema",
  "THEMA_NAMEN": {
-  "AUTOMATISCH": "Automatisch (zoals Windows)",
+  "AUTOMATISCH": "Automatisch (zoals het systeem)",
   "LICHT": "Licht",
   "DONKER": "Donker"
  },
@@ -376,5 +376,51 @@
   "PERSOON": "hele persoon",
   "GEZICHT": "alleen gezicht",
   "GEEN": "niet"
+ },
+ "WEB": {
+  "ondertitel": "Maakt personen in camerabeelden onherkenbaar, volledig offline",
+  "privacy": "Alles draait op deze server; er gaat geen beeld naar derden.",
+  "taal": "Taal",
+  "video": "Video",
+  "kies_bestand": "Video uploaden",
+  "upload_klaar": "{naam} is geüpload.",
+  "geen_video": "Upload een video, of zet er een in de invoermap van de server.",
+  "openen": "Openen",
+  "downloaden": "Downloaden",
+  "analyse": "Analyseren",
+  "analyseer": "Video analyseren",
+  "blurren": "Blurren",
+  "modus_standaard": "Standaard volgen",
+  "sterkte": "Blurkracht",
+  "geen_personen": "Nog niets gevonden: analyseer de video.",
+  "masker_rechthoek": "Rechthoek tekenen",
+  "masker_ellips": "Ellips tekenen",
+  "masker_hulp": "Kies een vorm en sleep in het beeld; het masker loopt tot het einde.",
+  "export": "Exporteren",
+  "exporteer": "Geblurde video exporteren",
+  "voorbeeld": "Voorbeeld met blur",
+  "analyse_voortgang": "Analyseren: frame {gedaan} van {totaal}",
+  "export_voortgang": "Exporteren: frame {gedaan} van {totaal}",
+  "analyse_klaar": "Analyse klaar.",
+  "export_klaar": "Klaar: {naam}",
+  "controle_titel": "Let op voor het exporteren:",
+  "uitvoer": "Uitvoer",
+  "geen_uitvoer": "Nog geen geblurde video's.",
+  "afspelen": "Afspelen",
+  "pauzeer": "Pauze",
+  "vorig_frame": "Een frame terug",
+  "volgend_frame": "Een frame vooruit",
+  "fout_netwerk": "De server is niet bereikbaar.",
+  "fout_invoer": "De gegevens kloppen niet.",
+  "fout_naam": "Deze bestandsnaam of dit bestandstype is niet toegestaan.",
+  "fout_niet_gevonden": "Niet gevonden.",
+  "fout_bestaat_al": "Er staat al een bestand met deze naam. Verwijder dat eerst.",
+  "fout_schijf_vol": "Er is niet genoeg schijfruimte op de server.",
+  "fout_bezig": "Er loopt al een analyse of export. Wacht tot die klaar is of annuleer hem.",
+  "fout_geen_video": "Er is nog geen video geopend.",
+  "fout_niets_te_exporteren": "Analyseer de video of teken eerst een masker.",
+  "geen_toegang": "Geen toegang. Open de link met het token die Cloaky bij het starten toonde (of stuur het token mee als 'Authorization: Bearer <token>').",
+  "start": "Cloaky webversie draait. Open deze link (met het toegangstoken): {adres}",
+  "waarschuwing_onversleuteld": "Let op: deze verbinding is niet versleuteld. Gebruik --tls-cert en --tls-sleutel, of zet Cloaky achter een omgekeerde proxy met https, zodra andere pc's erbij kunnen."
  }
 }

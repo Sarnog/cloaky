@@ -1,0 +1,109 @@
+# Cloaky als webapplicatie
+
+De webversie draait Cloaky als een kleine server en wordt bediend in de browser. Zo kan Cloaky op
+een Linux-server, in een container of op een pc met Python draaien, zonder dat iemand een
+programma hoeft te installeren (`pip install` in een eigen omgeving heeft geen beheerdersrechten
+nodig). Een draagbare Windows-map zonder Python, die je alleen hoeft uit te pakken, volgt als
+aparte stap; die is nog niet gebouwd. Alles blijft offline: de pagina laadt niets van buiten (geen CDN, geen lettertypen, geen
+statistieken) en er gaat geen beeld naar derden (AVG).
+
+## Waarom een lokale server met een webpagina
+
+| Optie | Oordeel |
+|---|---|
+| **Python-server + webpagina (gekozen)** | Hergebruikt `kern/` (analyse, tracking, blur, export) ongewijzigd; de pagina is dunne bediening. Draait overal waar Python en OpenVINO draaien. |
+| Qt voor WebAssembly | De hele GUI zou in de browser draaien, maar OpenVINO, FFmpeg en grote video's kunnen daar niet: de analyse moet dus alsnog op een server, en grote bestanden door de browser. Veel werk voor een slechter resultaat. |
+| Het bestaande venster delen (VNC/RDP) | Geen echte webapp, onbruikbaar voor meer dan een gebruiker, beeld en bediening lopen traag. |
+
+De webversie kopieert geen logica uit de GUI: `web/video.py` bouwt de `Blurkeuze` uit dezelfde
+instellingen en gebruikt dezelfde `analyseer`, `exporteer`, `blur_frame`, `controleer` en
+`maak_rapport` als de app. Het projectformaat en het automatisch onthouden van analyses
+(`kern/geheugen.py`) zijn gedeeld: een video die je al eerder analyseerde, komt met zijn
+analyse, keuzes en maskers terug.
+
+## Starten
+
+```bash
+pip install ".[web]"             # alleen de kern en de webversie, zonder Qt
+cloaky-web                       # of: python -m cloaky.web
+```
+
+Cloaky toont een link met een geheim token en opent hem (alleen op de eigen pc) in de browser. De
+server luistert standaard **alleen op 127.0.0.1**. Opties:
+
+| Optie | Betekenis |
+|---|---|
+| `--host 0.0.0.0` | Ook vanaf andere pc's bereikbaar (zie *Beveiliging*) |
+| `--poort 8080` | Poort |
+| `--data MAP` | Waar `invoer/` en `uitvoer/` staan (standaard `%LOCALAPPDATA%\Cloaky\web` of `~/.cache/Cloaky/web`) |
+| `--tls-cert`, `--tls-sleutel` | https zonder aparte proxy |
+| `--geen-browser` | De pagina niet zelf openen |
+
+Omgevingsvariabele `CLOAKY_TOKEN` kiest een vast token (handig in een container); anders komt er
+bij elke start een nieuw.
+
+Container (de Dockerfile in de repo):
+
+```bash
+docker build -t cloaky-web .
+docker run -p 8080:8080 -v cloaky-data:/data -e CLOAKY_TOKEN=kies-iets-geheims cloaky-web
+```
+
+Een Intel-iGPU in de container vraagt `--device /dev/dri` en de Intel-compute-runtime in het
+image; zonder dat rekent Cloaky op de CPU.
+
+## Gebruik
+
+1. **Video uploaden** (knop) of een bestand in de map `invoer/` van de server zetten (handig voor
+   hele grote bestanden: kopiëren of mounten is sneller dan uploaden). Kies *Openen*.
+2. *Video analyseren*, kies zo nodig het model en de extra soorten. De voortgang staat onder het
+   beeld; *Annuleren* stopt direct.
+3. Kies onder *Blurren* wat er standaard gebeurt, de blurkracht en of de achtergrond omgekeerd
+   wordt. Per persoon kun je een eigen modus en naam geven; klik een kader in het beeld of de
+   naam in de lijst, en het blauwe spoor springt naar het stuk waarin die persoon in beeld is.
+4. *Voorbeeld met blur* toont het resultaat in het beeld. Spatie speelt af, pijltoetsen stappen
+   (Shift: 10 frames).
+5. Mist het model iets: *Rechthoek* of *Ellips tekenen*, en sleep in het beeld. Het masker loopt
+   tot het einde; *Eindigt hier* zet het einde op het huidige frame.
+6. *Geblurde video exporteren*. Cloaky waarschuwt eerst voor korte, onzekere en ongeblurde
+   sporen. De uitvoer (met rapport) komt in de lijst *Uitvoer* om te downloaden.
+
+## Beveiliging
+
+- **Token verplicht, ook op localhost.** Zonder token geeft elke URL 401. De link met `?token=`
+  zet een cookie (`HttpOnly`, `SameSite=Strict`) en stuurt door naar een schone URL; scripts sturen
+  `Authorization: Bearer <token>`. Het token wordt in constante tijd vergeleken.
+- **Standaard alleen op de eigen pc bereikbaar.** Voor andere pc's: `--host 0.0.0.0`, en dan
+  https (`--tls-cert`, of een omgekeerde proxy zoals Caddy of nginx), want zonder https reist het
+  token onversleuteld over het netwerk. Cloaky waarschuwt hiervoor bij het starten.
+- **Namen van uploads zijn streng gecontroleerd**: geen mappen, geen verborgen bestanden, alleen
+  videotypen. Een bestaande naam wordt nooit overschreven en een afgebroken upload laat niets
+  achter. De server houdt 512 MB schijfruimte vrij.
+- **Geen telemetrie.** OpenVINO's telemetrie (bij pip-installaties een afhankelijkheid) staat uit
+  voordat het geladen wordt; de pagina maakt geen externe verbindingen.
+
+## Grenzen van deze eerste versie
+
+- **Eén gedeelde werkruimte**: wie het token heeft, werkt in dezelfde video en taak, en er loopt
+  hooguit één analyse of export tegelijk (de hardware is daar ook op berekend). Geen
+  gebruikersaccounts.
+- **Nog niet in de webversie** (wel in de Windows-app): Sense-exports, sleutelframes en veelhoeken
+  bij maskers, masker automatisch volgen, blur aan/uit binnen een spoor, ongedaan maken, batch en
+  projectbestanden. De analyse wordt wel automatisch onthouden.
+- De pagina volgt het taalsysteem van de app: alle teksten staan in `cloaky/talen/<code>.json`
+  (de webteksten onder `WEB`), en een taal toevoegen werkt vanzelf ook voor de webversie. De
+  bezoeker kiest de taal bovenin (bewaard in de browser); de server stuurt fouten als sleutel en
+  de pagina vertaalt ze. Alleen de startmelding en het rapport bij een export volgen de taal
+  van de server.
+- Het voorbeeld past de blur toe op het volledige frame voor het verkleind wordt; bij 8K is een
+  frame ophalen daardoor merkbaar trager dan bij Full HD.
+
+## Wat getest is
+
+Getest: de API en beveiliging met pytest (zonder Qt), de hele keten (uploaden, openen, analyseren
+met het echte model, bewerken, exporteren) in Chromium met een video van de doelcamera, en een
+schone omgeving zonder PySide6.
+
+**Niet getest**: de Dockerfile (geen Docker-daemon beschikbaar bij het bouwen), Intel-iGPU op
+Linux of in een container, Windows en macOS als server, Firefox en Safari, uploads van meerdere
+gigabytes, video's boven Full HD, en meerdere gebruikers tegelijk.

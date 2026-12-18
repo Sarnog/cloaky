@@ -17,6 +17,11 @@ from cloaky.kern.uiterlijk import afstand
 
 # Vanaf deze zekerheid mag een detectie een nieuwe persoon starten
 HOOG = 0.45
+# Een detectie met zoveel goed zichtbare lichaamspunten (een echt lichaam: lampen halen er hooguit
+# 8) mag al vanaf deze lagere zekerheid een nieuwe persoon starten. Bovenlijven en mensen achter
+# een raam of dicht bij een ander haalden HOOG niet en bleven ongeblurd (gemeten op echte opnames)
+VEEL_PUNTEN = 10
+HOOG_MET_VEEL_PUNTEN = 0.30
 # Een detectie hoort bij een persoon als hun middens minder dan dit uit elkaar liggen, als
 # aandeel van de grootste afmeting van de twee, en de afmetingen niet te veel verschillen
 MAX_AFSTAND = 0.6
@@ -77,11 +82,11 @@ class Tracker:
     def bijwerken(self, frame: int, detecties: list[Persoon]) -> dict[int, Persoon]:
         """Koppelt detecties aan bestaande sporen en maakt voor de rest nieuwe aan."""
         voorspeld = self.voorspel(frame)
-        zeker = [d for d in detecties if d.zekerheid >= HOOG]
+        zeker = [d for d in detecties if _mag_starten(d)]
         gekoppeld = _koppel(voorspeld, zeker)
         # Wie nog geen detectie heeft, krijgt een tweede kans met de onzekere detecties
         over = {i: p for i, p in voorspeld.items() if i not in gekoppeld}
-        gekoppeld |= _koppel(over, [d for d in detecties if d.zekerheid < HOOG])
+        gekoppeld |= _koppel(over, [d for d in detecties if not _mag_starten(d)])
         self.gemeten = set(gekoppeld)
         for i, detectie in gekoppeld.items():
             self._verwerk(self._sporen[i], frame, detectie)
@@ -114,6 +119,13 @@ class Tracker:
             vy + GLADDING * ((y1 - y0) / n - vy),
         )
         spoor.persoon, spoor.laatst, spoor.gemist = detectie, frame, 0
+
+
+def _mag_starten(detectie: Persoon) -> bool:
+    """Zeker genoeg om een nieuwe persoon te beginnen (en om voorrang te krijgen bij koppelen)."""
+    return detectie.zekerheid >= HOOG or (
+        detectie.zekerheid >= HOOG_MET_VEEL_PUNTEN and detectie.zichtbare_punten >= VEEL_PUNTEN
+    )
 
 
 def _afstand(a: Box, b: Box) -> float | None:
