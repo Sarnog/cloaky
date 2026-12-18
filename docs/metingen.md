@@ -89,3 +89,22 @@ winst vraagt een lichtere encoder bij weinig geheugen (hardware-encoder, zie har
 - **TPU** (bijvoorbeeld Google Coral): werkt niet met OpenVINO. Het vraagt een eigen runtime
   (TFLite met Edge-TPU-driver), een int8-gekwantiseerd model en een USB- of PCIe-driver; dat past niet
   in een offline installer zonder drivers en is niet in te bouwen zonder zo'n apparaat om te meten.
+
+## Analyse op de laptop, profiel en sweep (1.14.0)
+
+Profiel van de hoofdthread bij analyseren op de iGPU (300 beelden, 18 s, vóór de verbeteringen):
+bewegingsdetectie 6,9 s, omzetten naar modelinvoer 3,9 s, wachten op een vrije GPU-opdracht 3,9 s,
+verkleinen naar 640 px 1,2 s, kledingverkleining 1,0 s. De iGPU zat gemiddeld op ~42% omdat het
+voorwerk op de processor de rem was, niet de grafische chip.
+
+Verbeteringen: de bewegingsdetectie draait nu op een eigen thread (naast het decoderen) en de
+omzetting naar RGB/NCHW/0-1 zit in het model zelf (OpenVINO PrePostProcessor). Gemeten op de
+laptop: **16,4 naar 20-23 fps** (video zonder personen); de vakken van de oude en nieuwe
+voorbewerking zijn vrijwel gelijk (gemiddelde overlap 99%, niets gemist). Export met de
+iGPU-encoder 33,9 fps bij 45% CPU en 526 MB piek (was 22 fps, 59%, 711 MB).
+
+Sweep van `NUM_STREAMS` (1 tot 6) en maximaal aantal fijne tegels (3 of 5), vorige versie: 17,0 tot
+18,2 fps; 5 tegels is steeds trager; 3 streams met 3 tegels is het snelst (+6% op de nieuwste
+versie), maar kost 59% in plaats van 37% CPU. Het werkgeheugen blijft overal ~1,0 GB; de GPU
+gebruikt 71 (1 stream) tot 279 MB (6 streams) gedeeld geheugen en geen eigen VRAM. Omdat de winst
+klein is en de CPU-belasting flink stijgt, blijft de instelling van OpenVINO (`THROUGHPUT`) staan.
