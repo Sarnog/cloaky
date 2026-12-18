@@ -103,6 +103,8 @@ def standaardnaam(object_id: int) -> str:
 # Aantal lichaamspunten van het pose-model (COCO); punt 0-4 vormen het hoofd
 AANTAL_PUNTEN = 17
 HOOFDPUNTEN = slice(0, 5)
+# Een lichaamspunt telt als goed zichtbaar vanaf deze zekerheid
+MIN_PUNT = 0.5
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -116,6 +118,11 @@ class Persoon:
     zekerheid: float
     # Alleen bij detecties van andere dingen dan personen (kentekens, voertuigen): zonder punten
     soort: Soort = Soort.PERSOON
+
+    @property
+    def zichtbare_punten(self) -> int:
+        """Aantal goed zichtbare lichaamspunten."""
+        return int((self.punten[:, 2] >= MIN_PUNT).sum())
 
     def verschuif(self, dx: float, dy: float) -> "Persoon":
         punten = self.punten.copy()

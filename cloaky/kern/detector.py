@@ -23,7 +23,7 @@ from openvino.preprocess import ColorFormat, PrePostProcessor
 from cloaky import teksten
 from cloaky.kern.bron import Beeld
 from cloaky.kern.logboek import datamap
-from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon, Soort
+from cloaky.kern.typen import AANTAL_PUNTEN, MIN_PUNT, Box, Persoon, Soort
 
 # Het snelle (n) en het nauwkeurige (s) model; s is ruim twee keer trager maar vindt meer personen
 MODEL_SNEL = "yolo26n-pose.xml"
@@ -51,7 +51,6 @@ GRIJS = 114
 # bestaande mag vasthouden
 MIN_BOX = 0.12
 # Een persoon heeft minstens zoveel goed zichtbare lichaamspunten: dat weert lampen en bomen
-MIN_PUNT = 0.5
 MIN_ZICHTBAAR = 7
 # Het beeld gaat op meerdere schalen door het model, omdat een persoon op afstand pas op (bijna)
 # volle resolutie herkend wordt en een persoon vlakbij op een sterk verkleind beeld. Per schaal

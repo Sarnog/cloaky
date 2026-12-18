@@ -96,9 +96,8 @@ def test_stuk_analyseren_geeft_het_stuk_plus_tijdsmarge(video: Path) -> None:
     assert all(1 in analyse.per_frame[f] for f in range(5, 13))
 
 
-def test_automatische_stap_blijft_bij_beweging_klein() -> None:
-    # Rekentijd van 4 frames per frame: in rust om de 6 (maximum), bij beweging om de 2
-    assert _automatische_stap(4.0, beweging=False) == 6
-    assert _automatische_stap(4.0, beweging=True) == 2
-    # Een snelle pc detecteert in elk geval op elk frame
-    assert _automatische_stap(0.1, beweging=True) == 1
+def test_automatische_stap_volgt_de_rekentijd_binnen_de_grenzen() -> None:
+    # Een model dat 4 frames per frame kost detecteert in rust om de 6 (het maximum)
+    assert _automatische_stap(4.0) == 6
+    # Een snelle pc detecteert op elk frame
+    assert _automatische_stap(0.1) == 1
