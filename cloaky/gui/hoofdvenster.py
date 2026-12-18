@@ -26,6 +26,7 @@ from cloaky import teksten
 from cloaky.gui.afspeelbalk import Afspeelbalk
 from cloaky.gui.help import help_venster
 from cloaky.gui.over import over_venster
+from cloaky.gui.taalmenu import voeg_taalmenu_toe
 from cloaky.gui.taken import Taken
 from cloaky.gui.thema import voeg_themamenu_toe
 from cloaky.gui.tijd import tijd
@@ -263,6 +264,7 @@ class Hoofdvenster(QMainWindow):
         )
         beeld.addSeparator()
         voeg_themamenu_toe(beeld)
+        voeg_taalmenu_toe(beeld, self)
         self._bouw_afspeelmenu()
         help_menu = self.menuBar().addMenu(teksten.MENU_HELP)
         help_menu.addAction(
@@ -563,8 +565,8 @@ class Hoofdvenster(QMainWindow):
     def _kaderlabel(self, nummer: int | str, naam: str) -> str:
         """Het label bij een kader: het nummer, met de naam erbij als die getoond mag worden."""
         if self._zijpaneel.namen_tonen and naam:
-            return teksten.KADER_LABEL.format(nr=nummer, naam=naam)
-        return teksten.KADER_NUMMER.format(nr=nummer)
+            return str(teksten.KADER_LABEL).format(nr=nummer, naam=naam)
+        return str(teksten.KADER_NUMMER).format(nr=nummer)
 
     def _keuze(self) -> Blurkeuze:
         """De blurkeuze uit het zijpaneel, aangevuld met de maskers van de getoonde camera."""

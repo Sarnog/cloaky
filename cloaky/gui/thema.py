@@ -6,12 +6,12 @@ kleurenschema van de app, dus een wissel werkt direct en zonder herstart.
 
 from enum import Enum
 
-from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QActionGroup, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu
 
 from cloaky import teksten
-from cloaky.kern.logboek import datamap
+from cloaky.kern import instellingen
 
 SLEUTEL = "thema"
 
@@ -23,14 +23,8 @@ class Thema(Enum):
     DONKER = Qt.ColorScheme.Dark
 
 
-def _instellingen() -> QSettings:
-    """Het instellingenbestand staat in de datamap van de gebruiker, nooit in de installatiemap."""
-    return QSettings(str(datamap() / "instellingen.ini"), QSettings.Format.IniFormat)
-
-
 def opgeslagen_thema() -> Thema:
-    naam = str(_instellingen().value(SLEUTEL, Thema.AUTOMATISCH.name))
-    return Thema.__members__.get(naam, Thema.AUTOMATISCH)
+    return Thema.__members__.get(instellingen.lees(SLEUTEL) or "", Thema.AUTOMATISCH)
 
 
 def herlaad_stijl() -> None:
@@ -57,8 +51,7 @@ def zet_thema(thema: Thema) -> None:
 
 def _kies(thema: Thema) -> None:
     zet_thema(thema)
-    datamap().mkdir(parents=True, exist_ok=True)
-    _instellingen().setValue(SLEUTEL, thema.name)
+    instellingen.schrijf(SLEUTEL, thema.name)
 
 
 def voeg_themamenu_toe(menu: QMenu) -> None:

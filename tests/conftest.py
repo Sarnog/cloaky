@@ -13,6 +13,8 @@ from cloaky.kern.sense import BLOK, KOP, FragmentSchrijver, Opname
 
 # GUI-tests zonder zichtbaar venster: werkt lokaal én in CI zonder scherm
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Tests verwachten de Nederlandse teksten, ongeacht de taal van de pc waarop ze draaien
+os.environ["CLOAKY_TAAL"] = "nl"
 
 FPS = 10
 AANTAL = 20

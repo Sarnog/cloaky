@@ -1,5 +1,7 @@
 # Cloaky
 
+*[English version](README.en.md)*
+
 Cloaky is een app voor Windows 11 en macOS (Apple Silicon) die gezichten of complete personen in opgenomen camerabeelden onherkenbaar maakt. Je kiest wie geblurd wordt; Cloaky volgt die personen over alle frames en exporteert een nieuwe video. Het origineel blijft onaangeroerd.
 
 > **Status:** werkend en in ontwikkeling. Cloaky opent video's en Sense-exports, vindt en volgt personen, kentekens en voertuigen, laat je kiezen wat geblurd wordt (ook met handmatige maskers), toont een tijdlijn en exporteert een geblurde video (met geluid) of een complete geblurde Sense-export. Nog niet met echte opnames getest: H.265 in Sense-exports, HEVC-export boven 4K en geluid in Sense-exports.
@@ -15,6 +17,10 @@ Download `Cloaky-<versie>-setup.exe` bij de [laatste release](https://github.com
 Download `Cloaky-<versie>-macos-arm64.dmg` bij de release, open hem en sleep Cloaky naar *Programma's*. Ook deze bevat alles en werkt zonder internet. Intel-Macs worden niet ondersteund: OpenVINO 2026 heeft daar geen versie meer voor. Het analyseren draait op de CPU van de Apple-chip (OpenVINO kent daar geen GPU), exporteren gebruikt de video-encoder van de chip (VideoToolbox) en anders libx264.
 
 De app is niet genotariseerd (dat vraagt een betaald Apple-ontwikkelaarsaccount), dus macOS meldt bij de eerste start dat de app niet geverifieerd is. Open hem dan met de rechter muisknop > *Open* > *Open*, of onder *Systeeminstellingen > Privacy en beveiliging > Toch openen*. Dat is eenmalig. Gegevens (modelcache, logboek, onthouden analyses) staan in `~/Library/Application Support/Cloaky`.
+
+## Talen
+
+Cloaky is er in het Nederlands, Engels, Duits en Frans. De setup vraagt om een taal en die wordt ook de taal van de app; zonder keuze volgt Cloaky de taal van Windows of macOS en valt terug op Nederlands. Wisselen kan altijd via *Beeld > Taal* (geldt na een herstart). Ook het rapport bij een export staat in de gekozen taal.
 
 ## Privacy (AVG)
 
@@ -81,6 +87,13 @@ iscc /DVersie=1.0.0 packaging\cloaky.iss   # resultaat: dist\Cloaky-1.0.0-setup.
 
 De macOS-dmg bouw je op een Mac met `pip install ".[bouw]"` en `packaging/macos/bouw.sh` (resultaat: `dist/Cloaky-<versie>-macos-arm64.dmg`).
 
+### Een taal toevoegen
+
+1. Kopieer `cloaky/talen/nl.json` naar `cloaky/talen/<code>.json` (bv. `es.json`) en vertaal de waarden; zet bij `_naam` de taal in zijn eigen woorden. Laat de `{plaatshouders}` staan. Een ontbrekende sleutel valt terug op het Nederlands.
+2. Voeg in `packaging/cloaky.iss` een regel toe bij `[Languages]` (met dezelfde code) en een regel `<code>.ExeVast=…` bij `[CustomMessages]`.
+
+Het taalmenu en de taalkeuze pikken het bestand vanzelf op; `tests/test_taal.py` controleert dat de sleutels en plaatshouders kloppen.
+
 Bij elke commit en in CI draaien dezelfde controles: `ruff` (lint en opmaak), `mypy` (types), `vulture` (dode code) en `pytest`.
 
 ## Prestaties meten
@@ -95,7 +108,8 @@ uitkomst staat in `%LOCALAPPDATA%\Cloaky\meting.json`. Zie [docs/metingen.md](do
 cloaky/
   kern/      # video, modellen, tracking en blur; kent geen Qt
   gui/       # PySide6-interface en thema.qss; roept alleen de kern aan
-  teksten.py # alle Nederlandse UI-teksten op één plek
+  talen/     # alle UI-teksten, één JSON-bestand per taal (nl, en, de, fr)
+  taal.py    # taalkeuze en laden van de teksten; teksten.py geeft er toegang toe
 tests/       # pytest, spiegelt de pakketstructuur
 docs/        # metingen en achtergrond
 packaging/   # PyInstaller-spec en Inno Setup-script voor de Windows-installer
