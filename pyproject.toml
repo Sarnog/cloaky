@@ -31,7 +31,7 @@ dev = [
 ]
 
 # Alleen voor het bouwen van de installers (Windows en macOS)
-bouw = ["pyinstaller>=6.22"]
+bouw = ["pyinstaller>=6.22", "lief>=0.16; sys_platform == 'darwin'"]
 
 [project.urls]
 Broncode = "https://github.com/Sarnog/cloaky"

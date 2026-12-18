@@ -13,13 +13,8 @@ mkdir -p "$iconen"
 sips -s format png cloaky/gui/cloaky.ico --out "$iconen/icon_256x256.png" >/dev/null
 iconutil -c icns "$iconen" -o Cloaky.icns
 
-# De dylibs in het OpenVINO-wiel laten zich door PyInstaller niet herschrijven of ondertekenen
-# (install_name_tool/codesign: "internal error"); eerst de oude handtekening eraf en opnieuw
-# ad-hoc ondertekenen maakt ze weer bewerkbaar
-for lib in "$(python -c 'import openvino, pathlib; print(pathlib.Path(openvino.__file__).parent / "libs")')"/*.{dylib,so}; do
-  codesign --remove-signature "$lib"
-  codesign --force --sign - "$lib"
-done
+# De dylibs in het OpenVINO-wiel laten zich zo niet herschrijven of ondertekenen (zie het script)
+python packaging/macos/herstel_dylibs.py
 
 pyinstaller --noconfirm packaging/cloaky.spec
 
