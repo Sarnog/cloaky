@@ -34,6 +34,15 @@ Kies bij *Sense-export openen* de **hele exportmap** (de map met `Program` en `D
 
 Bij *Exporteren* worden alle geanalyseerde camera's in één keer geblurd; de uitvoer is weer een complete Sense-export (nieuwe map `…_geblurd`, met de meegeleverde SensePlayer), met dezelfde tijdstempels. Camera's zonder analyse of maskers worden ongewijzigd meegekopieerd (Cloaky vraagt dat eerst). Pauzes in de opname (tijdsprongen) blijven in de uitvoer bestaan, maar tellen in het voorbeeld niet mee.
 
+## Webversie (zonder installatie)
+
+Cloaky draait ook als webapplicatie, voor een Linux-server, een container of een pc waar geen
+installatie is toegestaan: `pip install ".[web]"` en `cloaky-web`, of de meegeleverde Dockerfile.
+De bediening gaat via de browser (uploaden, analyseren, personen kiezen, maskers tekenen,
+voorbeeld met blur, exporteren en downloaden), met dezelfde kern als de app, volledig offline en
+standaard alleen bereikbaar op de eigen pc met een geheim token. Zie [docs/webversie.md](docs/webversie.md)
+voor het gebruik, de beveiliging en wat nog niet kan.
+
 ## Systeemeisen
 
 Cloaky draait volledig offline en kiest zelf de snelste hardware die de pc heeft: het meet bij de eerste analyse de CPU, elke Intel-GPU en een eventuele Intel-NPU, en gebruikt het snelste apparaat (of de snelste combinatie). Een ontbrekend of defect apparaat valt vanzelf af; de CPU werkt altijd.
@@ -87,6 +96,7 @@ uitkomst staat in `%LOCALAPPDATA%\Cloaky\meting.json`. Zie [docs/metingen.md](do
 cloaky/
   kern/      # video, modellen, tracking en blur; kent geen Qt
   gui/       # PySide6-interface en thema.qss; roept alleen de kern aan
+  web/       # webversie: Starlette-server en browserpagina (static/); roept alleen de kern aan
   teksten.py # alle Nederlandse UI-teksten op één plek
 tests/       # pytest, spiegelt de pakketstructuur
 docs/        # metingen en achtergrond

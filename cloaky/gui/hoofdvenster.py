@@ -33,7 +33,7 @@ from cloaky.gui.tijdlijn import Baan, Tijdlijn
 from cloaky.gui.videoweergave import Kader, Maskerweergave, Videoweergave
 from cloaky.gui.werker import Werker
 from cloaky.gui.zijpaneel import Zijpaneel
-from cloaky.kern.analyse import Analyse, Voortgang, analyseer, voeg_samen
+from cloaky.kern.analyse import LEGE_ANALYSE, Analyse, Voortgang, analyseer, voeg_samen
 from cloaky.kern.batch import uitvoerpad, verwerk
 from cloaky.kern.blur import Blurkeuze, Modus, blur_frame
 from cloaky.kern.bron import Bron
@@ -58,8 +58,6 @@ from cloaky.kern.sense import export_wortel, open_bron, vind_cameras
 from cloaky.kern.tijdlijn import segmenten
 from cloaky.kern.typen import Soort, standaardnaam
 
-# Voor een export met alleen handmatige maskers: geen automatisch gevonden personen
-LEGE_ANALYSE = Analyse({}, "-")
 # Een muisbeweging kleiner dan dit (in beeldpixels) telt als klik, niet als kader om personen
 MIN_KADER = 4.0
 # Marge (links, boven, rechts, onder) van de onderbalk, in pixels

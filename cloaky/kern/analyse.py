@@ -80,6 +80,10 @@ class Analyse:
         return min(treffers)[1] if treffers else None
 
 
+# Voor een export met alleen handmatige maskers: geen automatisch gevonden personen
+LEGE_ANALYSE = Analyse({}, "-")
+
+
 @dataclass(slots=True)
 class _Wacht:
     """Een frame in de pijplijn, met zijn detecties die nog lopen (None: niet gedetecteerd)."""
