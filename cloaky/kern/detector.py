@@ -17,6 +17,8 @@ from time import perf_counter
 import cv2
 import numpy as np
 import openvino as ov
+from openvino import Layout, Type
+from openvino.preprocess import ColorFormat, PrePostProcessor
 
 from cloaky import teksten
 from cloaky.kern.bron import Beeld
@@ -60,8 +62,10 @@ OVERLAP = 0.25
 RAND = 10
 # Twee boxen met meer overlap dan dit zijn dezelfde persoon, in twee tegels gevonden
 DUBBEL = 0.5
-# Cloaky gebruikt de CPU en alle Intel-GPU's (OpenVINO noemt die "GPU" of, bij meer dan één,
-# "GPU.0", "GPU.1", ...); andere apparaten (bv. een NPU) blijven buiten beeld
+# Cloaky gebruikt de CPU, alle Intel-GPU's (OpenVINO noemt die "GPU" of, bij meer dan één,
+# "GPU.0", "GPU.1", ...) en een Intel-NPU ("NPU"); elk apparaat wordt gemeten en alleen het
+# snelste (of de snelste combinatie) wordt gebruikt, dus een trage of defecte NPU doet niet mee
+VERSNELLERS = ("GPU", "NPU")
 AUTOMATISCH = None
 # Een opstelling wordt gemeten met zoveel tegels per gelijktijdig verzoek (na een opwarmronde)
 TEGELS_METING = 6
@@ -100,7 +104,7 @@ class Detector:
         self.soorten = self._profiel.soorten
         duur, apparaten, self._wachtrij = _beste_opstelling(
             core,
-            core.read_model(str(files("cloaky.modellen").joinpath(model))),
+            lees_model(core, model),
             model,
             self._profiel.alleen_cpu,
             apparaat_keuze,
@@ -169,7 +173,7 @@ class Detector:
             # Eén tegel tegelijk omzetten houdt het geheugen laag, ook bij 4K/8K
             canvas, schaal, dx, dy = _canvas(tegel)
             indeling.append((schaal, dx, dy))
-            self._wachtrij.start_async({0: _invoer(canvas)}, userdata=(index, ontvang))
+            self._wachtrij.start_async({0: canvas[None]}, userdata=(index, ontvang))
         return toezegging
 
 
@@ -295,13 +299,17 @@ def kies_apparaat(keuze: str | None) -> None:
     _gecached.cache_clear()
 
 
+def _is_rekenapparaat(apparaat: str) -> bool:
+    return apparaat == "CPU" or apparaat.startswith(VERSNELLERS)
+
+
 def rekenapparaten() -> dict[str, str]:
-    """Id en volledige naam van elk rekenapparaat dat Cloaky kan gebruiken (CPU en GPU's)."""
+    """Id en volledige naam van elk rekenapparaat dat Cloaky kan gebruiken (CPU, GPU's, NPU)."""
     core = ov.Core()
     return {
         a: core.get_property(a, "FULL_DEVICE_NAME")
         for a in core.available_devices
-        if a == "CPU" or a.startswith("GPU")
+        if _is_rekenapparaat(a)
     }
 
 
@@ -345,7 +353,7 @@ def _opstellingen(core: ov.Core, alleen_cpu: bool, keuze: str | None) -> list[Op
             (
                 a
                 for a in core.available_devices
-                if a == "CPU" or (a.startswith("GPU") and not alleen_cpu)
+                if a == "CPU" or (_is_rekenapparaat(a) and not alleen_cpu)
             ),
             # GPU's voor de CPU
             key=lambda a: a == "CPU",
@@ -467,9 +475,22 @@ PROFIELEN = {
 _SLOTEN = {m: threading.Lock() for m in PROFIELEN}
 
 
-def _invoer(canvas: Beeld) -> np.ndarray:
-    """BGR naar RGB, HWC naar NCHW, 0-255 naar 0-1."""
-    return canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
+def lees_model(core: ov.Core, naam: str) -> ov.Model:
+    """Leest een model dat het 8-bit BGR-canvas (NHWC) rechtstreeks aanneemt.
+
+    De omzetting naar RGB, 0-1 en NCHW zit in het model zelf en draait zo op het rekenapparaat
+    (GPU of CPU-kernels) in plaats van in Python op de hoofdthread: dat was een tiende van de
+    analysetijd op de laptop (gemeten) en het kost een vierde van het geheugen per tegel.
+    """
+    model = core.read_model(str(files("cloaky.modellen").joinpath(naam)))
+    ppp = PrePostProcessor(model)
+    invoer = ppp.input()
+    invoer.tensor().set_element_type(Type.u8).set_layout(Layout("NHWC")).set_color_format(
+        ColorFormat.BGR
+    )
+    invoer.model().set_layout(Layout("NCHW"))
+    invoer.preprocess().convert_element_type(Type.f32).convert_color(ColorFormat.RGB).scale(255.0)
+    return ppp.build()
 
 
 def _beste_opstelling(
@@ -552,7 +573,7 @@ def _compileer(
 
 def _meet(wachtrij: ov.AsyncInferQueue) -> float:
     """Gemiddelde seconden per tegel bij zoveel tegels tegelijk als de opstelling aankan."""
-    invoer = _invoer(np.full((INVOER, INVOER, 3), GRIJS, np.uint8))
+    invoer = np.full((1, INVOER, INVOER, 3), GRIJS, np.uint8)
     aantal = len(wachtrij) * TEGELS_METING
 
     def ronde() -> float:

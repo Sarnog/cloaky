@@ -1,11 +1,13 @@
 """Detector: tegelverdeling en ontdubbelen (het model zelf wordt door de zelftest gedekt)."""
 
 from concurrent.futures import Future
+from importlib.resources import files
 from itertools import pairwise
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
+import pytest
 from pytest import MonkeyPatch
 
 from cloaky.kern import detector
@@ -14,6 +16,7 @@ from cloaky.kern.detector import (
     MAX_FIJN,
     MAX_FIJN_EXTRA,
     MODEL_KENTEKEN,
+    MODEL_SNEL,
     Detector,
     Gebruik,
     Gemengd,
@@ -202,8 +205,11 @@ def _namen(core: _NepCore, alleen_cpu: bool = False, keuze: str | None = None) -
 
 
 def test_opstellingen_kennen_een_en_meerdere_gpus() -> None:
-    # Eén GPU: "GPU"; meer dan één: GPU.0, GPU.1 (en een NPU wordt overgeslagen)
-    assert _namen(_NepCore("CPU", "GPU", "NPU")) == ["GPU", "CPU", "AUTO:GPU,CPU"]
+    # Eén GPU: "GPU"; meer dan één: GPU.0, GPU.1
+    assert _namen(_NepCore("CPU", "GPU")) == ["GPU", "CPU", "AUTO:GPU,CPU"]
+    # Een NPU doet mee als apparaat en in de combinatie, maar niet voor het kentekenmodel
+    assert _namen(_NepCore("CPU", "GPU", "NPU")) == ["GPU", "NPU", "CPU", "AUTO:GPU,NPU,CPU"]
+    assert _namen(_NepCore("CPU", "NPU"), alleen_cpu=True) == ["CPU"]
     assert _namen(_NepCore("CPU", "GPU.0", "GPU.1")) == [
         "GPU.0",
         "GPU.1",
@@ -285,3 +291,18 @@ def test_onthouden_meting_hoort_bij_de_cpu_precisie(
     (sleutel,) = json.loads((tmp_path / "Cloaky" / "opstelling.json").read_text())
     # Een meting uit de tijd van bf16 (zonder precisie in de sleutel) telt dus niet meer mee
     assert f"|{detector.CPU_REKENEN}|" in sleutel
+
+
+@pytest.mark.parametrize("model", [MODEL_SNEL, MODEL_KENTEKEN])
+def test_voorbewerking_in_het_model_geeft_dezelfde_uitvoer(model: str) -> None:
+    # De omzetting (BGR naar RGB, NCHW, 0-1) zit in het model; de uitvoer moet gelijk blijven aan
+    # die van het losse model met de omzetting in numpy
+    core = detector.nieuwe_core()
+    pad = str(files("cloaky.modellen").joinpath(model))
+    canvas = np.random.default_rng(1).integers(0, 256, (1, 640, 640, 3), dtype=np.uint8)
+    oud = core.compile_model(core.read_model(pad), "CPU")
+    klassiek = canvas[0, :, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
+    nieuw = core.compile_model(detector.lees_model(core, model), "CPU")
+    # De rijen van de uitvoer kunnen bij gelijke scores van volgorde wisselen: vergelijk gesorteerd
+    verwacht, gekregen = (np.sort(m(x)[0].ravel()) for m, x in ((oud, klassiek), (nieuw, canvas)))
+    assert np.allclose(verwacht, gekregen, atol=1e-2, rtol=1e-3)

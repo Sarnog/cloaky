@@ -1,5 +1,7 @@
 """Over-venster en systeeminfo: licentievermelding, geladen onderdelen en foutmelding."""
 
+from typing import Any, cast
+
 import openvino as ov
 import pytest
 from pytestqt.qtbot import QtBot
@@ -9,7 +11,7 @@ from cloaky.gui.help import help_html
 from cloaky.gui.hoofdvenster import Hoofdvenster
 from cloaky.gui.over import over_venster
 from cloaky.kern import systeem
-from cloaky.kern.systeem import systeeminfo
+from cloaky.kern.systeem import beschrijving, systeeminfo
 
 
 def test_systeeminfo_vindt_minstens_de_cpu() -> None:
@@ -42,3 +44,22 @@ def test_help_noemt_elke_sneltoets_uit_de_menus() -> None:
     tekst = help_html()
     for toets in ("Ctrl+E", "Ctrl+G", "Home / End", "Ctrl+D", "Ctrl+0"):
         assert toets in tekst
+
+
+class _NepGpu:
+    def __init__(self, geheugen: object) -> None:
+        self._geheugen = geheugen
+
+    def get_property(self, _apparaat: str, naam: str) -> object:
+        if naam == "FULL_DEVICE_NAME":
+            return "Intel UHD (iGPU)"
+        if isinstance(self._geheugen, Exception):
+            raise self._geheugen
+        return self._geheugen
+
+
+def test_gpu_beschrijving_toont_geheugen_en_valt_veilig_terug() -> None:
+    assert beschrijving(cast(Any, _NepGpu(4 * 2**30)), "GPU") == "GPU: Intel UHD (iGPU), 4.0 GB"
+    # Een driver die de eigenschap niet kent, laat de naam gewoon staan
+    assert beschrijving(cast(Any, _NepGpu(RuntimeError())), "GPU") == "GPU: Intel UHD (iGPU)"
+    assert beschrijving(cast(Any, _NepGpu(0)), "CPU") == "CPU: Intel UHD (iGPU)"

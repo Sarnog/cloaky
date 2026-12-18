@@ -7,7 +7,7 @@ from typing import cast
 
 import numpy as np
 
-from cloaky.kern.analyse import _verleng, analyseer
+from cloaky.kern.analyse import _automatische_stap, _verleng, analyseer
 from cloaky.kern.bron import Beeld
 from cloaky.kern.detector import Detector
 from cloaky.kern.typen import AANTAL_PUNTEN, Box, Persoon, Soort
@@ -94,3 +94,11 @@ def test_stuk_analyseren_geeft_het_stuk_plus_tijdsmarge(video: Path) -> None:
     # De persoon staat in frame 5 tot en met 12 en loopt 1 s (10 frames) langer door
     assert analyse.bereiken()[1] == (0, 22)
     assert all(1 in analyse.per_frame[f] for f in range(5, 13))
+
+
+def test_automatische_stap_blijft_bij_beweging_klein() -> None:
+    # Rekentijd van 4 frames per frame: in rust om de 6 (maximum), bij beweging om de 2
+    assert _automatische_stap(4.0, beweging=False) == 6
+    assert _automatische_stap(4.0, beweging=True) == 2
+    # Een snelle pc detecteert in elk geval op elk frame
+    assert _automatische_stap(0.1, beweging=True) == 1

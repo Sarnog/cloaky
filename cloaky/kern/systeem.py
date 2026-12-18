@@ -1,5 +1,6 @@
 """Versies en rekenapparaten van OpenVINO en FFmpeg, voor het Over-venster en de zelftest."""
 
+from contextlib import suppress
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -26,6 +27,19 @@ class Systeeminfo:
     ffmpeg: str
 
 
+def beschrijving(core: ov.Core, apparaat: str) -> str:
+    """Volledige naam, bv. "GPU: Intel(R) UHD Graphics 620 (iGPU), 3.9 GB geheugen".
+
+    Bij een GPU staat erbij hoeveel geheugen die kan gebruiken: eigen geheugen (VRAM) van een
+    losse videokaart, of bij een iGPU het deel van het werkgeheugen dat hij mag delen.
+    """
+    tekst = f"{apparaat}: {core.get_property(apparaat, 'FULL_DEVICE_NAME')}"
+    if apparaat.startswith("GPU"):
+        with suppress(RuntimeError, ValueError):
+            tekst += f", {core.get_property(apparaat, 'GPU_DEVICE_TOTAL_MEM_SIZE') / 2**30:.1f} GB"
+    return tekst
+
+
 def systeeminfo() -> Systeeminfo:
     """Laadt OpenVINO en FFmpeg echt in, zodat een onvolledige installatie hier meteen opvalt.
 
@@ -33,10 +47,7 @@ def systeeminfo() -> Systeeminfo:
     analyseren, en een lege lijst zou dat verbergen.
     """
     core = ov.Core()
-    # Volledige naam per apparaat, bv. "GPU: Intel(R) Iris(R) Xe Graphics (iGPU)"
-    apparaten = tuple(
-        f"{a}: {core.get_property(a, 'FULL_DEVICE_NAME')}" for a in core.available_devices
-    )
+    apparaten = tuple(beschrijving(core, a) for a in core.available_devices)
     if not any(a.startswith("CPU") for a in apparaten):
         raise RuntimeError(teksten.FOUT_GEEN_CPU)
     # get_version() geeft "2026.5.0-23836-…"; alleen het versienummer is relevant

@@ -34,10 +34,24 @@ Kies bij *Sense-export openen* de **hele exportmap** (de map met `Program` en `D
 
 Bij *Exporteren* worden alle geanalyseerde camera's in één keer geblurd; de uitvoer is weer een complete Sense-export (nieuwe map `…_geblurd`, met de meegeleverde SensePlayer), met dezelfde tijdstempels. Camera's zonder analyse of maskers worden ongewijzigd meegekopieerd (Cloaky vraagt dat eerst). Pauzes in de opname (tijdsprongen) blijven in de uitvoer bestaan, maar tellen in het voorbeeld niet mee.
 
-## Vereisten en bronnen
+## Systeemeisen
 
-- Windows 11, een gewone pc zonder internet. Getest op een Intel Core i5 van de 8e generatie met 8 GB geheugen; een nieuwere Intel-CPU of een snellere iGPU/Arc gaat sneller (zie *Help > Over Cloaky* voor de gevonden apparaten). Een losse videokaart is niet nodig.
-- Bronnen: MP4, M4V, MKV, AVI, MOV en Sense-exports (TKH/VDG, H.264). Tot 8K is bedoeld; H.265 in een Sense-export en HEVC-export boven 4K zijn nog niet met echte opnames getest.
+Cloaky draait volledig offline en kiest zelf de snelste hardware die de pc heeft: het meet bij de eerste analyse de CPU, elke Intel-GPU en een eventuele Intel-NPU, en gebruikt het snelste apparaat (of de snelste combinatie). Een ontbrekend of defect apparaat valt vanzelf af; de CPU werkt altijd.
+
+| | Minimaal | Aanbevolen |
+|---|---|---|
+| Windows | Windows 10 (1809 of nieuwer) of 11, 64-bit | Windows 11 |
+| Processor | 64-bit Intel of AMD met SSE4.2 (eis van OpenVINO); 4 kernen | Intel Core 8e generatie of nieuwer, 4 kernen of meer |
+| Geheugen | 4 GB voor video tot 4K; 8K vraagt 8 GB | 8 GB of meer |
+| Schijfruimte | Setup 141 MB; ruimte voor de geblurde video (ongeveer zo groot als het origineel) plus 1 GB marge | SSD |
+| Videokaart | Niet nodig | Intel-iGPU/Arc met bijgewerkte Intel-grafisch stuurprogramma; een Intel-NPU (Windows 11 22H2 of nieuwer) wordt ook gebruikt |
+| Internet | Niet nodig, nergens | |
+
+Gemeten, op een Intel i5-8265U (4 kernen, UHD 620, 8 GB), video 2560x1920 (zie [docs/metingen.md](docs/metingen.md)): analyseren 10-12 fps op de iGPU (7,5 fps alleen CPU), exporteren 22-28 fps, piekgeheugen ongeveer 1 GB bij analyseren en 0,7 GB bij exporteren. Een 8K-export (7680x4320) piekt op ongeveer 3,4 tot 3,9 GB: daarom het advies van 8 GB. Een snellere CPU of iGPU is evenredig sneller.
+
+Niet gemeten (geen hardware beschikbaar): Nvidia- en AMD-videokaarten (hun hardware-encoders NVENC en AMF worden geprobeerd en vallen anders terug), een Intel-NPU, en pc's zonder AVX2. De eisen voor processor en Windows-versie komen uit de documentatie van OpenVINO en Qt, niet uit eigen metingen op die pc's. Een TPU (zoals Google Coral) wordt niet ondersteund.
+
+Bronnen: MP4, M4V, MKV, AVI, MOV en Sense-exports (TKH/VDG, H.264). Tot 8K is bedoeld; H.265 in een Sense-export en HEVC-export boven 4K zijn nog niet met echte opnames getest.
 
 ## Ontwikkelen
 
@@ -61,6 +75,12 @@ iscc /DVersie=1.0.0 packaging\cloaky.iss   # resultaat: dist\Cloaky-1.0.0-setup.
 
 Bij elke commit en in CI draaien dezelfde controles: `ruff` (lint en opmaak), `mypy` (types), `vulture` (dode code) en `pytest`.
 
+## Prestaties meten
+
+`Cloaky.exe --meet video.mp4` (of `python -m cloaky --meet video.mp4`) meet per stap (openen,
+decoderen, analyseren, bewaren, exporteren) tijd, cpu-belasting en piekgeheugen op jouw pc; de
+uitkomst staat in `%LOCALAPPDATA%\Cloaky\meting.json`. Zie [docs/metingen.md](docs/metingen.md).
+
 ## Projectstructuur
 
 ```text
@@ -69,6 +89,7 @@ cloaky/
   gui/       # PySide6-interface en thema.qss; roept alleen de kern aan
   teksten.py # alle Nederlandse UI-teksten op één plek
 tests/       # pytest, spiegelt de pakketstructuur
+docs/        # metingen en achtergrond
 packaging/   # PyInstaller-spec en Inno Setup-script voor de Windows-installer
 gereedschap/ # hulpscripts voor ontwikkelaars (modellen exporteren)
 ```
