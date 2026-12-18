@@ -73,7 +73,7 @@ jobs:
           python-version: "3.12"
       - run: pip install ".[bouw,dev]"
       # De tests en typecontrole ook op macOS: de platformlaag (geheugen, paden, encoders) verschilt
-      - run: pytest -q
+      - run: python -m pytest -q
       - run: packaging/macos/bouw.sh
       - name: Installeren, zelftest en verwijderen
         timeout-minutes: 5
