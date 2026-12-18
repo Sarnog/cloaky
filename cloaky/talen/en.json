@@ -260,19 +260,28 @@
  "DETECTIE_KEUZES": [
   [
    "Automatic (recommended)",
+   null,
    null
   ],
   [
-   "Every frame",
-   1
-  ],
-  [
-   "Every 2 frames",
+   "Automatic, more accurate (slower)",
+   null,
    2
   ],
   [
+   "Every frame",
+   1,
+   null
+  ],
+  [
+   "Every 2 frames",
+   2,
+   null
+  ],
+  [
    "Every 4 frames",
-   4
+   4,
+   null
   ]
  ],
  "LABEL_MODEL": "Detection model",

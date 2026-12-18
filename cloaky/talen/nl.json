@@ -260,19 +260,28 @@
  "DETECTIE_KEUZES": [
   [
    "Automatisch (aanbevolen)",
+   null,
    null
   ],
   [
-   "Elk frame",
-   1
-  ],
-  [
-   "Om de 2 frames",
+   "Automatisch, nauwkeuriger (trager)",
+   null,
    2
   ],
   [
+   "Elk frame",
+   1,
+   null
+  ],
+  [
+   "Om de 2 frames",
+   2,
+   null
+  ],
+  [
    "Om de 4 frames",
-   4
+   4,
+   null
   ]
  ],
  "LABEL_MODEL": "Detectiemodel",
