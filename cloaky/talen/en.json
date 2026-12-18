@@ -1,0 +1,380 @@
+{
+ "_naam": "English",
+ "VENSTERTITEL": "{app} {versie}",
+ "MENU_HELP": "&Help",
+ "MENU_OVER": "&About {app}",
+ "MENU_SNELTOETSEN": "&Shortcuts and controls",
+ "HELP_TITEL": "Shortcuts and controls",
+ "HELP_ONDERWERPEN": [
+  [
+   "File and editing",
+   [
+    [
+     "Ctrl+O",
+     "Open video"
+    ],
+    [
+     "Ctrl+Shift+O",
+     "Open project"
+    ],
+    [
+     "Ctrl+S",
+     "Save project"
+    ],
+    [
+     "Ctrl+E",
+     "Export blurred video"
+    ],
+    [
+     "Ctrl+Z / Ctrl+Y",
+     "Undo / redo (masks, names and blur choices)"
+    ],
+    [
+     "Esc",
+     "Stop the running analysis, export or drawing"
+    ]
+   ]
+  ],
+  [
+   "Playback and seeking",
+   [
+    [
+     "Space / Shift+space",
+     "Play or pause / play backwards"
+    ],
+    [
+     "Left / right arrow",
+     "One frame back or forward"
+    ],
+    [
+     "Shift+left / right arrow",
+     "10 seconds back or forward"
+    ],
+    [
+     "Home / End",
+     "To the start / end"
+    ],
+    [
+     "[ and ]",
+     "Slower and faster playback (up to 16x)"
+    ],
+    [
+     "Ctrl+G / Ctrl+Shift+G",
+     "Go to time / frame"
+    ],
+    [
+     "Ctrl+left / right arrow",
+     "Previous / next event (someone arrives or leaves)"
+    ]
+   ]
+  ],
+  [
+   "View",
+   [
+    [
+     "Scroll or Ctrl+= / Ctrl+-",
+     "Zoom in and out"
+    ],
+    [
+     "Ctrl+0",
+     "Reset zoom"
+    ],
+    [
+     "View menu, Theme",
+     "Light, dark or automatic (like Windows); remembered"
+    ],
+    [
+     "Drag with right mouse button",
+     "Pan the image (the middle button works too)"
+    ]
+   ]
+  ],
+  [
+   "People, vehicles and licence plates",
+   [
+    [
+     "Click",
+     "Selects the person, vehicle or licence plate under the mouse"
+    ],
+    [
+     "Drag a box",
+     "Selects everything the box touches (Ctrl or Shift adds)"
+    ],
+    [
+     "B or double-click in the image",
+     "Switch the blur mode of the selection"
+    ],
+    [
+     "Ctrl+D",
+     "Clear the selection"
+    ],
+    [
+     "Double-click a label or timeline name",
+     "Rename"
+    ],
+    [
+     "Right mouse button on a box",
+     "Menu: rename, blur on/off"
+    ]
+   ]
+  ],
+  [
+   "Manual masks",
+   [
+    [
+     "Select and track object",
+     "Draw a box around something: {app} blurs and tracks it"
+    ],
+    [
+     "New mask",
+     "Draw an ellipse, rectangle or polygon (Enter or double-click closes)"
+    ],
+    [
+     "Keyframe here",
+     "Redraw the shape on this frame; in between it moves along"
+    ],
+    [
+     "Drag the selected mask",
+     "Moves it (creates a keyframe)"
+    ],
+    [
+     "Right mouse button on a mask",
+     "Menu: rename, track, delete"
+    ]
+   ]
+  ]
+ ],
+ "OVER_TITEL": "About {app}",
+ "OVER_TEKST": "\n<h3>{app} {versie}</h3>\n<p>Makes faces and people in recorded camera footage unrecognisable.\nEverything runs on this PC; no footage ever leaves it.</p>\n<p>Free software under the GNU Affero General Public License v3.0, without any warranty.\nSource code: <a href=\"{broncode}\">{broncode}</a></p>\n",
+ "OVER_ONDERDELEN": "<p><b>Components</b><br>OpenVINO {openvino}<br>FFmpeg {ffmpeg}<br>Qt {qt}</p>",
+ "OVER_APPARATEN": "<p><b>Compute devices</b><br>{apparaten}</p>",
+ "OVER_PRESTATIE": "<p><b>Last analysis</b><br>{prestatie}</p>",
+ "FOUT_GEEN_CPU": "OpenVINO finds no compute device at all, not even the CPU. The installation is incomplete: reinstall {app}.",
+ "FOUT_EXPORT_ZELFDE": "Choose a different name: the original must not be overwritten.",
+ "FOUT_GEEN_ENCODER": "No video codec is available to save the result with.",
+ "FOUT_EXPORT_BESTAAT": "A folder with that name already exists there: choose another location.",
+ "FOUT_EXPORT_AANTAL": "The video codec produced a different number of frames than the original.",
+ "FOUT_SENSE_FORMAAT": "{naam} is not a Sense recording that {app} knows (unknown version or damaged).",
+ "FOUT_GEEN_SENSE": "This folder contains no Sense recordings (DivaStore folders).",
+ "SENSE_CAMERA": "Camera {nr}",
+ "LEGE_STAAT": "Open a video to get started\n(File > Open video, Ctrl+O)",
+ "MENU_BESTAND": "&File",
+ "MENU_OPENEN": "&Open video…",
+ "MENU_OPENEN_SENSE": "Open &Sense export…",
+ "MENU_PROJECT_OPENEN": "Open &project…",
+ "MENU_PROJECT_OPSLAAN": "&Save project…",
+ "KIES_PROJECT_OPEN": "Open project",
+ "KIES_PROJECT_OPSLAAN": "Save project",
+ "FILTER_PROJECT": "{app} project (*.cloaky)",
+ "KLAAR_PROJECT": "Project saved as {pad}.",
+ "FOUT_PROJECT": "This project cannot be opened:\n{reden}",
+ "MENU_BEWERKEN": "&Edit",
+ "MENU_ONGEDAAN": "Undo",
+ "MENU_BLUR_SELECTIE": "Switch blur of selection",
+ "MENU_SELECTIE_WIS": "Clear selection",
+ "MENU_OPNIEUW": "Redo",
+ "MENU_VOLGENDE": "Next event",
+ "MENU_VORIGE": "Previous event",
+ "MENU_BATCH": "&Batch: process several videos…",
+ "KIES_BATCH": "Choose the videos to blur",
+ "VRAAG_BATCH": "{aantal} videos will be analysed and blurred one after the other, with the current settings (model, licence plates, blur choice). The output is saved next to each original as <name>_blurred.mp4, with a report. Continue?",
+ "BATCH_NIETS": "The blurred version of these videos already exists; there is nothing to do.",
+ "VOORTGANG_BATCH": "Batch: frame {gedaan} of {totaal} · {fps:.1f} fps",
+ "KLAAR_BATCH": "Batch finished: {aantal} videos blurred.",
+ "CONTROLE_TITEL": "Check before exporting",
+ "CONTROLE_VRAAG": "Please check these tracks: short or uncertain (possibly a mistake), or not blurred (so recognisable in the export):\n\n{lijst}\n\nDo you want to review them first?",
+ "CONTROLE_REGEL": "  · {naam} ({tijd}, {reden})",
+ "CONTROLE_REDEN": {
+  "kort": "very short",
+  "onzeker": "uncertain",
+  "ongeblurd": "not blurred"
+ },
+ "CONTROLE_TOCH": "Export anyway",
+ "CONTROLE_NAKIJKEN": "Review first",
+ "STUK_BEGIN": "From here",
+ "STUK_EINDE": "Up to here",
+ "STUK_ALLES": "Whole video",
+ "TIP_STUK": "Analyse only the part between these two points; the rest stays as it was.",
+ "STUK_TEKST": "Part: {van} to {tot}",
+ "STUK_GEEN": "Part: the whole video",
+ "STERKTE_NORMAAL": "Normal",
+ "STERKTE_FIJN": "Fine (less coarse)",
+ "STERKTE_STERK": "Strong (coarser)",
+ "STERKTE_ZWART": "Cover in black",
+ "TIP_STERKTE": "How coarse the blur is, or fully black.",
+ "MENU_EXPORTEREN": "&Export blurred video…",
+ "MENU_AFSLUITEN": "&Quit",
+ "KIES_VIDEO": "Choose a video",
+ "KIES_SENSE": "Choose the folder of the Sense export (the folder with Program and Data)",
+ "KIES_EXPORT_MAP": "Choose where the blurred Sense export will be placed",
+ "LABEL_CAMERA": "Camera",
+ "CAMERA_KLAAR": "{naam} ✓",
+ "VRAAG_ONGEANALYSEERD": "These cameras have not been analysed and are copied unchanged (so not blurred):\n{namen}\n\nContinue?",
+ "FILTER_VIDEO": "Videos (*.mp4 *.m4v *.mkv *.avi *.mov);;All files (*)",
+ "FILTER_EXPORT": "MP4 video (*.mp4)",
+ "KIES_EXPORT": "Save blurred video",
+ "EXPORT_SUFFIX": "_blurred",
+ "FOUT_OPENEN": "This video cannot be opened:\n{reden}",
+ "FOUT_TITEL": "Something went wrong",
+ "KLAAR_EXPORT": "Saved as {pad} ({encoder}, {fps:.1f} fps).",
+ "EXPORT_SENSE_SUFFIX": "_blurred",
+ "TIJD": "{nu} / {totaal} · frame {frame} / {frames}",
+ "TIP_BEGIN": "To the start (Home)",
+ "TIP_TERUG_GROOT": "10 seconds back (Shift+Left arrow)",
+ "TIP_TERUG": "One frame back (Left arrow)",
+ "TIP_VOORUIT": "One frame forward (Right arrow)",
+ "TIP_VOORUIT_GROOT": "10 seconds forward (Shift+Right arrow)",
+ "TIP_EINDE": "To the end (End)",
+ "TIP_SPEEL": "Play or pause (space)",
+ "TIP_SPEEL_TERUG": "Play backwards or pause (Shift+space)",
+ "TIP_SNELHEID": "Playback speed: normal in the middle (1x), faster forwards to the right (green), backwards to the left (red), up to 16x in steps of 0.1. [ slower, ] faster",
+ "KNOP_NORMAAL": "1x",
+ "TIP_NORMAAL": "Play forwards at normal speed right away (1x)",
+ "KNOP_NORMAAL_TERUG": "-1x",
+ "TIP_NORMAAL_TERUG": "Play backwards at normal speed right away (-1x)",
+ "MENU_AFSPELEN": "&Playback",
+ "MENU_SPRING_TIJD": "Go to time…",
+ "MENU_SPRING_FRAME": "Go to frame…",
+ "SPRING_TIJD_TITEL": "Go to time",
+ "SPRING_TIJD_VRAAG": "Time (hh:mm:ss, mm:ss or seconds):",
+ "SPRING_FRAME_TITEL": "Go to frame",
+ "SPRING_FRAME_VRAAG": "Frame number (1 to {frames}):",
+ "MENU_LUS": "Loop",
+ "MENU_SNELHEID_OMHOOG": "Faster",
+ "MENU_SNELHEID_OMLAAG": "Slower",
+ "MODEL_LADEN": "Loading model…",
+ "VOORTGANG_ANALYSE": "Analysing: frame {gedaan} of {totaal} · {fps:.1f} fps",
+ "VOORTGANG_EXPORT": "Exporting: frame {gedaan} of {totaal} · {fps:.1f} fps",
+ "ANNULEREN": "Cancel",
+ "TIP_ANNULEREN": "Stops the running analysis or export (Esc); nothing is left half done",
+ "STOPPEN": "Stopping...",
+ "GEANNULEERD": "Cancelled.",
+ "TAAK_BEZIG": "A task is already running: wait until it has finished or cancel it first.",
+ "HERSTELD": "Previously remembered analysis and choices restored.",
+ "KLAAR_ANALYSE": "Analysis finished. People found: {aantal}.",
+ "PRESTATIE": "{apparaat} · {fps:.1f} fps",
+ "GEEN_PRESTATIE": "No analysis yet",
+ "KNOP_ANALYSEREN": "Analyse video",
+ "KNOP_EXPORTEREN": "Export blurred video",
+ "LABEL_DETECTIE": "Detection interval",
+ "DETECTIE_KEUZES": [
+  [
+   "Automatic (recommended)",
+   null
+  ],
+  [
+   "Every frame",
+   1
+  ],
+  [
+   "Every 2 frames",
+   2
+  ],
+  [
+   "Every 4 frames",
+   4
+  ]
+ ],
+ "LABEL_MODEL": "Detection model",
+ "MODEL_GEMENGD": "Mixed (recommended)",
+ "MODEL_SNEL": "Fast",
+ "MODEL_NAUWKEURIG": "Accurate (slower)",
+ "TIP_MODEL": "Fast: small model. Accurate: large model, finds more distant people but is more than twice as slow. Mixed: the small model everywhere, the large one where there is movement or a person.",
+ "LABEL_APPARAAT": "Compute device",
+ "APPARAAT_AUTOMATISCH": "Automatic (recommended)",
+ "APPARAAT_GEKOZEN": "Compute device changed; the models are reloaded for the next analysis.",
+ "TIP_APPARAAT": "With Automatic, {app} measures the processor and all (Intel) graphics cards and picks the fastest, or all together. Choose a fixed device here to force it; this applies from the next analysis.",
+ "LABEL_BLUR": "Blur (default for everyone)",
+ "BLUR_PERSOON": "Whole people",
+ "BLUR_GEZICHT": "Faces only",
+ "BLUR_GEEN": "Do not blur",
+ "BLUR_STANDAARD": "Default",
+ "TIP_STANDAARD": "Applies to every person set to Default below.",
+ "LABEL_SOORTEN": "Also search and blur",
+ "SOORT_KEUZE": {
+  "KENTEKEN": "Licence plates",
+  "FIETS": "Bicycles",
+  "MOTOR": "Mopeds and motorcycles",
+  "AUTO": "Cars",
+  "VRACHT": "Lorries and buses"
+ },
+ "TIP_SOORT": "Also searches for this kind and blurs it completely. Each kind costs extra computing time and appears in the list as 'Bicycle 1', 'Car 2'... A kind you tick after the analysis is only found in a new analysis; unticking works immediately.",
+ "ACHTERGROND": "Invert: also blur the background",
+ "TIP_ACHTERGROND": "The whole image is blurred. People set to Do not blur stay sharp, people set to Faces only stay sharp with a blurred face.",
+ "VOORVERTONING": "Show blur in image",
+ "KADERS": "Show boxes around people",
+ "NAMEN": "Show names at the boxes (off: number only)",
+ "MENU_NAAM": "Rename...",
+ "HERNOEM_TITEL": "Rename",
+ "HERNOEM_VRAAG": "New name (empty = default name):",
+ "KADER_NUMMER": "{nr}",
+ "KADER_LABEL": "{nr} · {naam}",
+ "MASKER_NUMMER": "M{nr}",
+ "LABEL_PERSONEN": "People and their blur mode",
+ "SOORT_NAAM": {
+  "PERSOON": "Person {nr}",
+  "KENTEKEN": "Licence plate {nr}",
+  "FIETS": "Bicycle {nr}",
+  "MOTOR": "Motorcycle {nr}",
+  "AUTO": "Car {nr}",
+  "VRACHT": "Lorry {nr}"
+ },
+ "TIJDSPAN": "{van} to {tot}",
+ "TIP_NAAM": "Click the name to change it.",
+ "KNOP_STANDAARD": "Everything to Default",
+ "KNOP_WISSEL": "Blur on/off here",
+ "TIP_WISSEL": "Select a person and click the frame where their blur should stop; click on a later frame to blur them again. The box turns grey where the blur is off.",
+ "TIP_PERSONEN": "Click a person in the image or draw a box to select several people (Ctrl or Shift adds). Double-click in the image or press B to switch the blur mode of the selection. Double-click in this list to jump to the person.",
+ "LABEL_MASKERS": "Masks (manual)",
+ "MASKER_NIEUW": "New mask",
+ "MASKER_SLEUTEL": "Keyframe here",
+ "MASKER_OBJECT": "Select and track object",
+ "TIP_MASKER_OBJECT": "Draw a box around a person or object (even something the analysis misses): {app} blurs it and tracks it automatically from this frame.",
+ "MASKER_VOLG": "Track automatically",
+ "TIP_MASKER_VOLG": "Lets the mask move along with whatever is beneath it from this frame.",
+ "VOORTGANG_VOLGEN": "Tracking mask: frame {gedaan} of {totaal} · {fps:.1f} fps",
+ "MASKER_BEGIN": "Starts here",
+ "MASKER_EINDE": "Ends here",
+ "MASKER_VERWIJDER": "Delete",
+ "MASKER_BLURREN": "Blur (off: stays sharp with Invert)",
+ "MASKER_NAAM": "Mask {nr}",
+ "MASKER_INFO": "{vorm}  ·  {van} to {tot}",
+ "TIP_MASKERS": "A mask blurs an area you drew yourself. Add a keyframe on another frame to make it move along: in between, the shape moves with it.",
+ "VORMEN": {
+  "ellips": "Ellipse",
+  "rechthoek": "Rectangle",
+  "veelhoek": "Polygon"
+ },
+ "TEKEN_SLEPEN": "Drag in the image to draw the mask. Esc stops.",
+ "TEKEN_KLIKKEN": "Click the corner points in the image; double-click or Enter closes the shape. Esc stops.",
+ "MENU_BEELD": "&View",
+ "MENU_INZOOMEN": "Zoom in",
+ "MENU_UITZOOMEN": "Zoom out",
+ "MENU_ZOOM_HERSTEL": "Reset zoom",
+ "MENU_THEMA": "&Theme",
+ "THEMA_NAMEN": {
+  "AUTOMATISCH": "Automatic (like Windows)",
+  "LICHT": "Light",
+  "DONKER": "Dark"
+ },
+ "MENU_TAAL": "&Language",
+ "TAAL_HERSTART": "Restart {app} to continue in English.",
+ "RAPPORT_TITEL": "{app} report",
+ "RAPPORT_GEMAAKT": "Created on: {tijdstip:%Y-%m-%d %H:%M}",
+ "RAPPORT_BRON": "Source: {bron}",
+ "RAPPORT_UITVOER": "Output: {uitvoer}",
+ "RAPPORT_INSTELLINGEN": "Default: {standaard}; blur strength: {sterkte}; background inverted: {achtergrond}",
+ "RAPPORT_ANALYSE": "Analysis: {apparaat}",
+ "RAPPORT_PERSONEN": "People, licence plates and vehicles (from - to, blur):",
+ "RAPPORT_WISSELT": "; blur switches at {tijden}",
+ "RAPPORT_MASKERS": "Manual masks:",
+ "RAPPORT_GEBLURD": "blurred",
+ "RAPPORT_SCHERP": "stays sharp (invert)",
+ "RAPPORT_JA": "yes",
+ "RAPPORT_NEE": "no",
+ "RAPPORT_MODUS": {
+  "PERSOON": "whole person",
+  "GEZICHT": "face only",
+  "GEEN": "none"
+ }
+}

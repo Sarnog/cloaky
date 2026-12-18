@@ -13,6 +13,7 @@ from cloaky.gui import thema
 from cloaky.gui.afspeelbalk import THEMAKNOP
 from cloaky.gui.hoofdvenster import Hoofdvenster
 from cloaky.gui.thema import Thema, opgeslagen_thema
+from cloaky.kern import instellingen
 from cloaky.kern.logboek import datamap
 
 
@@ -56,7 +57,7 @@ def test_kiezen_zet_het_kleurenschema_en_onthoudt_de_keuze(
 
 
 def test_onbekende_bewaarde_waarde_valt_terug_op_automatisch() -> None:
-    thema._instellingen().setValue(thema.SLEUTEL, "paars")
+    instellingen.schrijf(thema.SLEUTEL, "paars")
     assert opgeslagen_thema() is Thema.AUTOMATISCH
 
 
