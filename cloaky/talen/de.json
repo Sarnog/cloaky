@@ -1,0 +1,380 @@
+{
+ "_naam": "Deutsch",
+ "VENSTERTITEL": "{app} {versie}",
+ "MENU_HELP": "&Hilfe",
+ "MENU_OVER": "&Über {app}",
+ "MENU_SNELTOETSEN": "&Tastenkürzel und Bedienung",
+ "HELP_TITEL": "Tastenkürzel und Bedienung",
+ "HELP_ONDERWERPEN": [
+  [
+   "Datei und Bearbeiten",
+   [
+    [
+     "Strg+O",
+     "Video öffnen"
+    ],
+    [
+     "Strg+Umschalt+O",
+     "Projekt öffnen"
+    ],
+    [
+     "Strg+S",
+     "Projekt speichern"
+    ],
+    [
+     "Strg+E",
+     "Verpixeltes Video exportieren"
+    ],
+    [
+     "Strg+Z / Strg+Y",
+     "Rückgängig / wiederholen (Masken, Namen und Verpixelungswahl)"
+    ],
+    [
+     "Esc",
+     "Laufende Analyse, laufenden Export oder laufendes Zeichnen abbrechen"
+    ]
+   ]
+  ],
+  [
+   "Wiedergabe und Suchen",
+   [
+    [
+     "Leertaste / Umschalt+Leertaste",
+     "Wiedergabe oder Pause / rückwärts abspielen"
+    ],
+    [
+     "Pfeil links / rechts",
+     "Ein Bild zurück oder vor"
+    ],
+    [
+     "Umschalt+Pfeil links / rechts",
+     "10 Sekunden zurück oder vor"
+    ],
+    [
+     "Pos1 / Ende",
+     "Zum Anfang / zum Ende"
+    ],
+    [
+     "[ und ]",
+     "Langsamer und schneller abspielen (bis 16x)"
+    ],
+    [
+     "Strg+G / Strg+Umschalt+G",
+     "Zu Zeit / Bild springen"
+    ],
+    [
+     "Strg+Pfeil links / rechts",
+     "Voriges / nächstes Ereignis (jemand kommt oder geht)"
+    ]
+   ]
+  ],
+  [
+   "Ansicht",
+   [
+    [
+     "Scrollen oder Strg+= / Strg+-",
+     "Vergrößern und verkleinern"
+    ],
+    [
+     "Strg+0",
+     "Zoom zurücksetzen"
+    ],
+    [
+     "Menü Ansicht, Design",
+     "Hell, dunkel oder automatisch (wie Windows); wird gemerkt"
+    ],
+    [
+     "Rechte Maustaste ziehen",
+     "Das Bild verschieben (die mittlere Taste geht auch)"
+    ]
+   ]
+  ],
+  [
+   "Personen, Fahrzeuge und Kennzeichen",
+   [
+    [
+     "Klick",
+     "Wählt die Person, das Fahrzeug oder das Kennzeichen unter der Maus"
+    ],
+    [
+     "Rahmen ziehen",
+     "Wählt alles, was der Rahmen berührt (Strg oder Umschalt fügt hinzu)"
+    ],
+    [
+     "B oder Doppelklick im Bild",
+     "Verpixelungsmodus der Auswahl wechseln"
+    ],
+    [
+     "Strg+D",
+     "Auswahl aufheben"
+    ],
+    [
+     "Doppelklick auf ein Label oder einen Namen in der Zeitleiste",
+     "Umbenennen"
+    ],
+    [
+     "Rechte Maustaste auf einem Rahmen",
+     "Menü: umbenennen, Verpixelung an/aus"
+    ]
+   ]
+  ],
+  [
+   "Manuelle Masken",
+   [
+    [
+     "Objekt auswählen und verfolgen",
+     "Rahmen um etwas ziehen: {app} verpixelt und verfolgt es"
+    ],
+    [
+     "Neue Maske",
+     "Ellipse, Rechteck oder Polygon zeichnen (Eingabe oder Doppelklick schließt)"
+    ],
+    [
+     "Schlüsselbild hier",
+     "Form in diesem Bild neu zeichnen; dazwischen bewegt sie sich mit"
+    ],
+    [
+     "Gewählte Maske ziehen",
+     "Verschiebt sie (erzeugt ein Schlüsselbild)"
+    ],
+    [
+     "Rechte Maustaste auf einer Maske",
+     "Menü: umbenennen, verfolgen, löschen"
+    ]
+   ]
+  ]
+ ],
+ "OVER_TITEL": "Über {app}",
+ "OVER_TEKST": "\n<h3>{app} {versie}</h3>\n<p>Macht Gesichter und Personen in aufgezeichneten Kamerabildern unkenntlich.\nAlles läuft auf diesem PC; kein Bild verlässt ihn.</p>\n<p>Freie Software unter der GNU Affero General Public License v3.0, ohne jede Gewährleistung.\nQuellcode: <a href=\"{broncode}\">{broncode}</a></p>\n",
+ "OVER_ONDERDELEN": "<p><b>Komponenten</b><br>OpenVINO {openvino}<br>FFmpeg {ffmpeg}<br>Qt {qt}</p>",
+ "OVER_APPARATEN": "<p><b>Rechengeräte</b><br>{apparaten}</p>",
+ "OVER_PRESTATIE": "<p><b>Letzte Analyse</b><br>{prestatie}</p>",
+ "FOUT_GEEN_CPU": "OpenVINO findet kein einziges Rechengerät, auch nicht die CPU. Die Installation ist unvollständig: Installieren Sie {app} erneut.",
+ "FOUT_EXPORT_ZELFDE": "Wählen Sie einen anderen Namen: das Original darf nicht überschrieben werden.",
+ "FOUT_GEEN_ENCODER": "Es ist kein Video-Codec verfügbar, um das Ergebnis zu speichern.",
+ "FOUT_EXPORT_BESTAAT": "An diesem Ort gibt es bereits einen Ordner mit diesem Namen: Wählen Sie einen anderen Ort.",
+ "FOUT_EXPORT_AANTAL": "Der Video-Codec lieferte eine andere Anzahl Bilder als das Original.",
+ "FOUT_SENSE_FORMAAT": "{naam} ist keine Sense-Aufnahme, die {app} kennt (unbekannte Version oder beschädigt).",
+ "FOUT_GEEN_SENSE": "In diesem Ordner befinden sich keine Sense-Aufnahmen (DivaStore-Ordner).",
+ "SENSE_CAMERA": "Kamera {nr}",
+ "LEGE_STAAT": "Öffnen Sie ein Video, um zu beginnen\n(Datei > Video öffnen, Strg+O)",
+ "MENU_BESTAND": "&Datei",
+ "MENU_OPENEN": "Video &öffnen…",
+ "MENU_OPENEN_SENSE": "&Sense-Export öffnen…",
+ "MENU_PROJECT_OPENEN": "&Projekt öffnen…",
+ "MENU_PROJECT_OPSLAAN": "Projekt &speichern…",
+ "KIES_PROJECT_OPEN": "Projekt öffnen",
+ "KIES_PROJECT_OPSLAAN": "Projekt speichern",
+ "FILTER_PROJECT": "{app}-Projekt (*.cloaky)",
+ "KLAAR_PROJECT": "Projekt gespeichert als {pad}.",
+ "FOUT_PROJECT": "Dieses Projekt kann nicht geöffnet werden:\n{reden}",
+ "MENU_BEWERKEN": "&Bearbeiten",
+ "MENU_ONGEDAAN": "Rückgängig",
+ "MENU_BLUR_SELECTIE": "Verpixelung der Auswahl wechseln",
+ "MENU_SELECTIE_WIS": "Auswahl aufheben",
+ "MENU_OPNIEUW": "Wiederholen",
+ "MENU_VOLGENDE": "Nächstes Ereignis",
+ "MENU_VORIGE": "Voriges Ereignis",
+ "MENU_BATCH": "&Stapel: mehrere Videos verarbeiten…",
+ "KIES_BATCH": "Videos zum Verpixeln auswählen",
+ "VRAAG_BATCH": "{aantal} Videos werden nacheinander analysiert und verpixelt, mit den aktuellen Einstellungen (Modell, Kennzeichen, Verpixelungswahl). Die Ausgabe liegt neben jedem Original als <Name>_verpixelt.mp4, mit einem Bericht. Fortfahren?",
+ "BATCH_NIETS": "Die verpixelte Version dieser Videos existiert bereits; es gibt nichts zu tun.",
+ "VOORTGANG_BATCH": "Stapel: Bild {gedaan} von {totaal} · {fps:.1f} fps",
+ "KLAAR_BATCH": "Stapel fertig: {aantal} Videos verpixelt.",
+ "CONTROLE_TITEL": "Prüfung vor dem Export",
+ "CONTROLE_VRAAG": "Bitte prüfen Sie diese Spuren: kurz oder unsicher (möglicherweise ein Irrtum) oder nicht verpixelt (also im Export erkennbar):\n\n{lijst}\n\nMöchten Sie sie zuerst prüfen?",
+ "CONTROLE_REGEL": "  · {naam} ({tijd}, {reden})",
+ "CONTROLE_REDEN": {
+  "kort": "sehr kurz",
+  "onzeker": "unsicher",
+  "ongeblurd": "nicht verpixelt"
+ },
+ "CONTROLE_TOCH": "Trotzdem exportieren",
+ "CONTROLE_NAKIJKEN": "Zuerst prüfen",
+ "STUK_BEGIN": "Ab hier",
+ "STUK_EINDE": "Bis hier",
+ "STUK_ALLES": "Ganzes Video",
+ "TIP_STUK": "Nur den Abschnitt zwischen diesen beiden Punkten analysieren; der Rest bleibt wie er war.",
+ "STUK_TEKST": "Abschnitt: {van} bis {tot}",
+ "STUK_GEEN": "Abschnitt: das ganze Video",
+ "STERKTE_NORMAAL": "Normal",
+ "STERKTE_FIJN": "Fein (weniger grob)",
+ "STERKTE_STERK": "Stark (gröber)",
+ "STERKTE_ZWART": "Schwarz abdecken",
+ "TIP_STERKTE": "Wie grob verpixelt wird, oder ganz schwarz.",
+ "MENU_EXPORTEREN": "Verpixeltes Video &exportieren…",
+ "MENU_AFSLUITEN": "&Beenden",
+ "KIES_VIDEO": "Video auswählen",
+ "KIES_SENSE": "Ordner des Sense-Exports auswählen (der Ordner mit Program und Data)",
+ "KIES_EXPORT_MAP": "Wählen Sie, wo der verpixelte Sense-Export abgelegt wird",
+ "LABEL_CAMERA": "Kamera",
+ "CAMERA_KLAAR": "{naam} ✓",
+ "VRAAG_ONGEANALYSEERD": "Diese Kameras wurden nicht analysiert und werden unverändert (also nicht verpixelt) mitkopiert:\n{namen}\n\nFortfahren?",
+ "FILTER_VIDEO": "Videos (*.mp4 *.m4v *.mkv *.avi *.mov);;Alle Dateien (*)",
+ "FILTER_EXPORT": "MP4-Video (*.mp4)",
+ "KIES_EXPORT": "Verpixeltes Video speichern",
+ "EXPORT_SUFFIX": "_verpixelt",
+ "FOUT_OPENEN": "Dieses Video kann nicht geöffnet werden:\n{reden}",
+ "FOUT_TITEL": "Etwas ist schiefgelaufen",
+ "KLAAR_EXPORT": "Gespeichert als {pad} ({encoder}, {fps:.1f} fps).",
+ "EXPORT_SENSE_SUFFIX": "_verpixelt",
+ "TIJD": "{nu} / {totaal} · Bild {frame} / {frames}",
+ "TIP_BEGIN": "Zum Anfang (Pos1)",
+ "TIP_TERUG_GROOT": "10 Sekunden zurück (Umschalt+Pfeil links)",
+ "TIP_TERUG": "Ein Bild zurück (Pfeil links)",
+ "TIP_VOORUIT": "Ein Bild vor (Pfeil rechts)",
+ "TIP_VOORUIT_GROOT": "10 Sekunden vor (Umschalt+Pfeil rechts)",
+ "TIP_EINDE": "Zum Ende (Ende)",
+ "TIP_SPEEL": "Wiedergabe oder Pause (Leertaste)",
+ "TIP_SPEEL_TERUG": "Rückwärts abspielen oder pausieren (Umschalt+Leertaste)",
+ "TIP_SNELHEID": "Wiedergabegeschwindigkeit: in der Mitte normal (1x), nach rechts schneller vorwärts (grün), nach links rückwärts (rot), bis 16x in Schritten von 0,1. [ langsamer, ] schneller",
+ "KNOP_NORMAAL": "1x",
+ "TIP_NORMAAL": "Sofort vorwärts in normaler Geschwindigkeit abspielen (1x)",
+ "KNOP_NORMAAL_TERUG": "-1x",
+ "TIP_NORMAAL_TERUG": "Sofort rückwärts in normaler Geschwindigkeit abspielen (-1x)",
+ "MENU_AFSPELEN": "&Wiedergabe",
+ "MENU_SPRING_TIJD": "Zu Zeit springen…",
+ "MENU_SPRING_FRAME": "Zu Bild springen…",
+ "SPRING_TIJD_TITEL": "Zu Zeit springen",
+ "SPRING_TIJD_VRAAG": "Zeit (hh:mm:ss, mm:ss oder Sekunden):",
+ "SPRING_FRAME_TITEL": "Zu Bild springen",
+ "SPRING_FRAME_VRAAG": "Bildnummer (1 bis {frames}):",
+ "MENU_LUS": "Wiederholen",
+ "MENU_SNELHEID_OMHOOG": "Schneller",
+ "MENU_SNELHEID_OMLAAG": "Langsamer",
+ "MODEL_LADEN": "Modell wird geladen…",
+ "VOORTGANG_ANALYSE": "Analysieren: Bild {gedaan} von {totaal} · {fps:.1f} fps",
+ "VOORTGANG_EXPORT": "Exportieren: Bild {gedaan} von {totaal} · {fps:.1f} fps",
+ "ANNULEREN": "Abbrechen",
+ "TIP_ANNULEREN": "Stoppt die laufende Analyse oder den Export (Esc); nichts bleibt halb fertig zurück",
+ "STOPPEN": "Wird gestoppt...",
+ "GEANNULEERD": "Abgebrochen.",
+ "TAAK_BEZIG": "Es läuft bereits eine Aufgabe: Warten Sie, bis sie fertig ist, oder brechen Sie sie zuerst ab.",
+ "HERSTELD": "Zuvor gemerkte Analyse und Auswahl wiederhergestellt.",
+ "KLAAR_ANALYSE": "Analyse fertig. Gefundene Personen: {aantal}.",
+ "PRESTATIE": "{apparaat} · {fps:.1f} fps",
+ "GEEN_PRESTATIE": "Noch keine Analyse",
+ "KNOP_ANALYSEREN": "Video analysieren",
+ "KNOP_EXPORTEREN": "Verpixeltes Video exportieren",
+ "LABEL_DETECTIE": "Erkennungsintervall",
+ "DETECTIE_KEUZES": [
+  [
+   "Automatisch (empfohlen)",
+   null
+  ],
+  [
+   "Jedes Bild",
+   1
+  ],
+  [
+   "Alle 2 Bilder",
+   2
+  ],
+  [
+   "Alle 4 Bilder",
+   4
+  ]
+ ],
+ "LABEL_MODEL": "Erkennungsmodell",
+ "MODEL_GEMENGD": "Gemischt (empfohlen)",
+ "MODEL_SNEL": "Schnell",
+ "MODEL_NAUWKEURIG": "Genau (langsamer)",
+ "TIP_MODEL": "Schnell: kleines Modell. Genau: großes Modell, findet mehr entfernte Personen, ist aber mehr als doppelt so langsam. Gemischt: überall das kleine Modell, das große dort, wo Bewegung oder eine Person ist.",
+ "LABEL_APPARAAT": "Rechengerät",
+ "APPARAAT_AUTOMATISCH": "Automatisch (empfohlen)",
+ "APPARAAT_GEKOZEN": "Rechengerät geändert; die Modelle werden für die nächste Analyse neu geladen.",
+ "TIP_APPARAAT": "Bei Automatisch misst {app} den Prozessor und alle (Intel-)Grafikkarten und wählt das schnellste, auch alle zusammen. Wählen Sie hier ein festes Gerät, um es zu erzwingen; das gilt ab der nächsten Analyse.",
+ "LABEL_BLUR": "Verpixeln (Standard für alle)",
+ "BLUR_PERSOON": "Ganze Personen",
+ "BLUR_GEZICHT": "Nur Gesichter",
+ "BLUR_GEEN": "Nicht verpixeln",
+ "BLUR_STANDAARD": "Standard",
+ "TIP_STANDAARD": "Gilt für jede Person, die unten auf Standard steht.",
+ "LABEL_SOORTEN": "Auch suchen und verpixeln",
+ "SOORT_KEUZE": {
+  "KENTEKEN": "Kennzeichen",
+  "FIETS": "Fahrräder",
+  "MOTOR": "Mopeds und Motorräder",
+  "AUTO": "Autos",
+  "VRACHT": "Lastwagen und Busse"
+ },
+ "TIP_SOORT": "Sucht diese Art mit und verpixelt sie vollständig. Jede Art kostet zusätzliche Rechenzeit und steht in der Liste als 'Fahrrad 1', 'Auto 2'... Eine Art, die Sie nach der Analyse ankreuzen, wird erst bei einer neuen Analyse gefunden; Abwählen wirkt sofort.",
+ "ACHTERGROND": "Umkehren: auch den Hintergrund verpixeln",
+ "TIP_ACHTERGROND": "Das ganze Bild wird verpixelt. Personen auf Nicht verpixeln bleiben scharf, Personen auf Nur Gesichter bleiben scharf mit verpixeltem Gesicht.",
+ "VOORVERTONING": "Verpixelung im Bild zeigen",
+ "KADERS": "Rahmen um Personen zeigen",
+ "NAMEN": "Namen an den Rahmen zeigen (aus: nur die Nummer)",
+ "MENU_NAAM": "Umbenennen...",
+ "HERNOEM_TITEL": "Umbenennen",
+ "HERNOEM_VRAAG": "Neuer Name (leer = Standardname):",
+ "KADER_NUMMER": "{nr}",
+ "KADER_LABEL": "{nr} · {naam}",
+ "MASKER_NUMMER": "M{nr}",
+ "LABEL_PERSONEN": "Personen und ihr Verpixelungsmodus",
+ "SOORT_NAAM": {
+  "PERSOON": "Person {nr}",
+  "KENTEKEN": "Kennzeichen {nr}",
+  "FIETS": "Fahrrad {nr}",
+  "MOTOR": "Motorrad {nr}",
+  "AUTO": "Auto {nr}",
+  "VRACHT": "Lastwagen {nr}"
+ },
+ "TIJDSPAN": "{van} bis {tot}",
+ "TIP_NAAM": "Klicken Sie auf den Namen, um ihn zu ändern.",
+ "KNOP_STANDAARD": "Alle auf Standard",
+ "KNOP_WISSEL": "Verpixelung hier an/aus",
+ "TIP_WISSEL": "Wählen Sie eine Person und klicken Sie auf das Bild, ab dem ihre Verpixelung enden soll; klicken Sie auf ein späteres Bild, um sie wieder zu verpixeln. Der Rahmen wird grau, wo die Verpixelung aus ist.",
+ "TIP_PERSONEN": "Klicken Sie eine Person im Bild an oder ziehen Sie einen Rahmen, um mehrere Personen zu wählen (Strg oder Umschalt fügt hinzu). Doppelklick im Bild oder B wechselt den Verpixelungsmodus der Auswahl. Doppelklick in dieser Liste springt zur Person.",
+ "LABEL_MASKERS": "Masken (manuell)",
+ "MASKER_NIEUW": "Neue Maske",
+ "MASKER_SLEUTEL": "Schlüsselbild hier",
+ "MASKER_OBJECT": "Objekt auswählen und verfolgen",
+ "TIP_MASKER_OBJECT": "Ziehen Sie einen Rahmen um eine Person oder einen Gegenstand (auch etwas, das die Analyse übersieht): {app} verpixelt es und verfolgt es ab diesem Bild automatisch.",
+ "MASKER_VOLG": "Automatisch verfolgen",
+ "TIP_MASKER_VOLG": "Lässt die Maske ab diesem Bild mit dem darunter Liegenden mitwandern.",
+ "VOORTGANG_VOLGEN": "Maske verfolgen: Bild {gedaan} von {totaal} · {fps:.1f} fps",
+ "MASKER_BEGIN": "Beginnt hier",
+ "MASKER_EINDE": "Endet hier",
+ "MASKER_VERWIJDER": "Löschen",
+ "MASKER_BLURREN": "Verpixeln (aus: bleibt scharf bei Umkehren)",
+ "MASKER_NAAM": "Maske {nr}",
+ "MASKER_INFO": "{vorm}  ·  {van} bis {tot}",
+ "TIP_MASKERS": "Eine Maske verpixelt einen selbst gezeichneten Bereich. Setzen Sie in einem anderen Bild ein Schlüsselbild, damit sie mitwandert: dazwischen bewegt sich die Form mit.",
+ "VORMEN": {
+  "ellips": "Ellipse",
+  "rechthoek": "Rechteck",
+  "veelhoek": "Polygon"
+ },
+ "TEKEN_SLEPEN": "Ziehen Sie im Bild, um die Maske zu zeichnen. Esc stoppt.",
+ "TEKEN_KLIKKEN": "Klicken Sie die Eckpunkte im Bild an; Doppelklick oder Eingabe schließt die Form. Esc stoppt.",
+ "MENU_BEELD": "&Ansicht",
+ "MENU_INZOOMEN": "Vergrößern",
+ "MENU_UITZOOMEN": "Verkleinern",
+ "MENU_ZOOM_HERSTEL": "Zoom zurücksetzen",
+ "MENU_THEMA": "&Design",
+ "THEMA_NAMEN": {
+  "AUTOMATISCH": "Automatisch (wie Windows)",
+  "LICHT": "Hell",
+  "DONKER": "Dunkel"
+ },
+ "MENU_TAAL": "&Sprache",
+ "TAAL_HERSTART": "Starten Sie {app} neu, um auf Deutsch weiterzumachen.",
+ "RAPPORT_TITEL": "{app}-Bericht",
+ "RAPPORT_GEMAAKT": "Erstellt am: {tijdstip:%d.%m.%Y %H:%M}",
+ "RAPPORT_BRON": "Quelle: {bron}",
+ "RAPPORT_UITVOER": "Ausgabe: {uitvoer}",
+ "RAPPORT_INSTELLINGEN": "Standard: {standaard}; Verpixelungsstärke: {sterkte}; Hintergrund umgekehrt: {achtergrond}",
+ "RAPPORT_ANALYSE": "Analyse: {apparaat}",
+ "RAPPORT_PERSONEN": "Personen, Kennzeichen und Fahrzeuge (von - bis, Verpixelung):",
+ "RAPPORT_WISSELT": "; Verpixelung wechselt bei {tijden}",
+ "RAPPORT_MASKERS": "Manuelle Masken:",
+ "RAPPORT_GEBLURD": "verpixelt",
+ "RAPPORT_SCHERP": "bleibt scharf (umkehren)",
+ "RAPPORT_JA": "ja",
+ "RAPPORT_NEE": "nein",
+ "RAPPORT_MODUS": {
+  "PERSOON": "ganze Person",
+  "GEZICHT": "nur Gesicht",
+  "GEEN": "nicht"
+ }
+}

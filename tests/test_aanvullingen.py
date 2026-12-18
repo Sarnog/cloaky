@@ -99,7 +99,7 @@ def test_rapport_noemt_personen_kentekens_en_maskers() -> None:
         Blurkeuze(wissels={1: frozenset({10})}), {1: "Jan"}, [masker], 25.0,
     )  # fmt: skip
     assert "- Jan: 0:00:00.0 - 0:00:01.0, hele persoon; blur wisselt op 0:00:00.4" in tekst
-    assert "- Kenteken 1:" in tekst and "- hek: ellips" in tekst
+    assert "- Kenteken 1:" in tekst and "- hek: Ellips" in tekst
 
 
 def test_batch_exporteert_met_rapport_en_slaat_bestaande_over(video: Path) -> None:

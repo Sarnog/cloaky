@@ -1,4 +1,4 @@
-; Inno Setup-script: maakt van de PyInstaller-map één offline Cloaky-setup.exe
+﻿; Inno Setup-script: maakt van de PyInstaller-map één offline Cloaky-setup.exe
 ; Aanroep: ISCC /DVersie=x.y.z packaging\cloaky.iss (vanuit de repo-root, na PyInstaller)
 
 #define Naam "Cloaky"
@@ -32,7 +32,17 @@ CloseApplications=force
 RestartApplications=no
 
 [Languages]
+; De naam is dezelfde code als de taalbestanden van de app (cloaky\talen\<code>.json)
 Name: "nl"; MessagesFile: "compiler:Languages\Dutch.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+
+[CustomMessages]
+nl.ExeVast=Het bestaande Cloaky.exe kan niet worden vervangen: een ander programma (bijvoorbeeld een virusscanner) houdt het vast. Wacht een halve minuut en probeer de installatie opnieuw.
+en.ExeVast=The existing Cloaky.exe cannot be replaced: another program (for example a virus scanner) is holding it. Wait half a minute and try the installation again.
+de.ExeVast=Die vorhandene Cloaky.exe kann nicht ersetzt werden: Ein anderes Programm (zum Beispiel ein Virenscanner) hält sie fest. Warten Sie eine halbe Minute und versuchen Sie die Installation erneut.
+fr.ExeVast=Le fichier Cloaky.exe existant ne peut pas être remplacé : un autre programme (par exemple un antivirus) le retient. Attendez une demi-minute et relancez l'installation.
 
 [Tasks]
 Name: "bureaublad"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -53,6 +63,10 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
 [Icons]
 Name: "{autoprograms}\{#Naam}"; Filename: "{app}\{#Exe}"
 Name: "{autodesktop}\{#Naam}"; Filename: "{app}\{#Exe}"; Tasks: bureaublad
+
+[INI]
+; De taal van de setup wordt ook de taal van de app (later te wijzigen via Beeld > Taal)
+Filename: "{localappdata}\{#Naam}\instellingen.ini"; Section: "General"; Key: "taal"; String: "{language}"; Flags: createkeyifdoesntexist
 
 [Run]
 Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#Naam}}"; Flags: nowait postinstall skipifsilent
@@ -87,6 +101,5 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if not VrijmakenExe() then
-    Result := 'Het bestaande Cloaky.exe kan niet worden vervangen: een ander programma (bijvoorbeeld een virusscanner) houdt het vast. ' +
-              'Wacht een halve minuut en probeer de installatie opnieuw.';
+    Result := ExpandConstant('{cm:ExeVast}');
 end;
