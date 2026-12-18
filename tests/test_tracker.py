@@ -114,3 +114,17 @@ def test_verbind_wijst_andere_kleding_af_en_herkent_terugkomer() -> None:
     # 2 blijft een eigen persoon (kleding wijkt af); 3 krijgt het id van 1 zonder gat te vullen
     assert set(verbonden[5]) == {2} and set(verbonden[60]) == {1}
     assert sorted(verbonden) == [0, 5, 60]
+
+
+def test_lichaam_met_veel_punten_start_ook_bij_lagere_zekerheid() -> None:
+    def met_punten(aantal: int, zekerheid: float) -> Persoon:
+        basis = persoon(0, zekerheid)
+        punten = basis.punten.copy()
+        punten[:aantal, 2] = 0.9
+        return Persoon(basis.box, punten, zekerheid)
+
+    # Bovenlijf met 11 zichtbare punten en zekerheid 0,35: een echt lichaam
+    assert set(Tracker().bijwerken(0, [met_punten(11, 0.35)])) == {1}
+    # Een lamp (8 punten) of een te lage zekerheid start niets
+    assert Tracker().bijwerken(0, [met_punten(8, 0.35)]) == {}
+    assert Tracker().bijwerken(0, [met_punten(11, 0.25)]) == {}
