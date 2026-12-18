@@ -41,6 +41,29 @@ def test_bestaand_bestand_wordt_niet_overschreven(tmp_path: Path) -> None:
     assert (tmp_path / "a.mp4").read_bytes() == b"oud"
 
 
+def test_gelijktijdige_upload_met_dezelfde_naam_wordt_geweigerd(tmp_path: Path) -> None:
+    map_ = Map(tmp_path, VIDEO)
+
+    async def tweede() -> None:
+        async def stukken() -> AsyncIterator[bytes]:
+            # Terwijl de eerste upload bezig is, komt de tweede met dezelfde naam binnen
+            with pytest.raises(BestandsFout) as fout:
+                await map_.ontvang("a.mp4", _stukken(b"x"), 1)
+            assert fout.value.status == 409
+            yield b"eerste"
+
+        await map_.ontvang("a.mp4", stukken(), None)
+
+    asyncio.run(tweede())
+    assert (tmp_path / "a.mp4").read_bytes() == b"eerste"
+
+
+def test_restant_van_een_crash_wordt_bij_het_starten_opgeruimd(tmp_path: Path) -> None:
+    (tmp_path / f"a.mp4{bestanden.DEEL}").write_bytes(b"half")
+    Map(tmp_path, VIDEO)
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_afgebroken_upload_laat_niets_achter(tmp_path: Path) -> None:
     async def stukken() -> AsyncIterator[bytes]:
         yield b"half"

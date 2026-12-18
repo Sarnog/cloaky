@@ -37,6 +37,9 @@ class Map:
         self.pad = pad
         self._extensies = extensies
         pad.mkdir(parents=True, exist_ok=True)
+        # Bij het starten loopt er geen upload: wat er nog staat is van een eerdere crash
+        for rest in pad.glob(f"*{DEEL}"):
+            rest.unlink()
 
     def lijst(self) -> list[Bestand]:
         """De bestanden, nieuwste eerst; onvoltooide uploads blijven buiten beeld."""
@@ -67,7 +70,12 @@ class Map:
             raise BestandsFout(vertaling.FOUT_SCHIJF_VOL, 507)
         deel = pad.with_name(pad.name + DEEL)
         try:
-            with deel.open("wb") as uit:
+            # Exclusief aanmaken: een tweede upload met dezelfde naam wordt direct geweigerd
+            uit = deel.open("xb")
+        except FileExistsError as fout:
+            raise BestandsFout(vertaling.FOUT_BESTAAT_AL, 409) from fout
+        try:
+            with uit:
                 async for stuk in stukken:
                     uit.write(stuk)
             deel.replace(pad)

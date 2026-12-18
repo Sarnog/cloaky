@@ -158,6 +158,28 @@ def _start_analyse(client: TestClient) -> dict[str, Any]:
     return taak
 
 
+def test_instellingen_van_het_project_komen_terug(
+    client: TestClient, open_video: dict[str, Any]
+) -> None:
+    _start_analyse(client)
+    client.patch("/api/video/keuze", json={"achtergrond": True, "soorten": ["AUTO"]})
+    client.app.state.werkruimte.sluit()  # type: ignore[attr-defined]
+    info = client.post("/api/video", json={"naam": "test.mp4"}).json()
+    assert (info["achtergrond"], info["soorten"]) == (True, ["AUTO"])
+
+
+def test_export_van_twee_video_s_met_dezelfde_naam_botst_niet(tmp_path: Path) -> None:
+    ruimte = Werkruimte(tmp_path)
+    for naam in ("clip.mp4", "clip.mkv", "andere.mp4"):
+        (ruimte.invoer.pad / naam).touch()
+    uitvoer = {
+        n: ruimte.uitvoernaam(ruimte.invoer.pad / n) for n in ("clip.mp4", "clip.mkv", "andere.mp4")
+    }
+    assert uitvoer["clip.mp4"] != uitvoer["clip.mkv"]
+    assert uitvoer["andere.mp4"].startswith("andere")
+    assert "mp4" in uitvoer["clip.mp4"].split(".")[0]
+
+
 def test_analyse_export_en_download(client: TestClient, open_video: dict[str, Any]) -> None:
     assert client.post("/api/taak/export").status_code == 400  # nog niets te exporteren
     _start_analyse(client)

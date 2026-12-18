@@ -91,7 +91,7 @@ class Werkruimte:
         if not video.bewerkt:
             raise BestandsFout(vertaling.FOUT_NIETS_TE_EXPORTEREN)
         pad, analyse, keuze = video.werk.pad, video.analyse(), video.keuze()
-        uit = self.uitvoer.pad / uitvoerpad(pad).name
+        uit = self.uitvoer.pad / self.uitvoernaam(pad)
         rapport = maak_rapport(
             pad.name,
             uit.name,
@@ -110,6 +110,13 @@ class Werkruimte:
             return uit.name
 
         return self.taken.start("export", werk)
+
+    def uitvoernaam(self, pad: Path) -> str:
+        """De naam van de export; met het bestandstype erin als er een video is met dezelfde
+        naam maar een ander type (clip.mp4 en clip.mkv), zodat de ene de andere niet vervangt."""
+        if any(b.suffix != pad.suffix and b.stem == pad.stem for b in self.invoer.pad.iterdir()):
+            pad = pad.with_stem(f"{pad.stem}-{pad.suffix[1:]}")
+        return uitvoerpad(pad).name
 
     def _niet_bezig(self) -> None:
         if self.taken.bezig:

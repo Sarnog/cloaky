@@ -41,8 +41,7 @@ class Geopend:
 
     def __init__(self, pad: Path) -> None:
         self.lezer = Beeldlezer(pad)
-        werk = geheugen.herstel(pad) or Werk(pad, pad.name)
-        self.project = Project([werk])
+        self.project = geheugen.herstel_project(pad) or Project([Werk(pad, pad.name)])
 
     @property
     def werk(self) -> Werk:
@@ -72,7 +71,7 @@ class Geopend:
 
     def bewaar(self) -> None:
         """Onthoudt het werk, zodat het na een herstart van de server terugkomt."""
-        geheugen.onthoud(self.werk)
+        geheugen.onthoud_project(self.project)
 
     def zet_analyse(self, analyse: Analyse) -> None:
         """Een nieuwe analyse vervangt de keuzes en namen van de vorige (net als in de app)."""
