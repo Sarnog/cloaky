@@ -42,12 +42,22 @@ def _vervang(waarde: Any) -> Any:
     return waarde
 
 
+def _samenvoegen(bron: dict[str, Any], eigen: dict[str, Any]) -> dict[str, Any]:
+    """De bron met de eigen teksten erover; geneste woordenboeken per sleutel (bv. per soort)."""
+    return {
+        k: _samenvoegen(w, eigen[k])
+        if isinstance(w, dict) and isinstance(eigen.get(k), dict)
+        else eigen.get(k, w)
+        for k, w in bron.items()
+    }
+
+
 @cache
 def catalogus(code: str) -> dict[str, Any]:
     """Alle teksten van een taal; ontbrekende sleutels vallen terug op het Nederlands."""
     bestand = files("cloaky").joinpath("talen", f"{code}.json")
     eigen: dict[str, Any] = _vervang(json.loads(bestand.read_text(encoding="utf-8")))
-    return eigen if code == STANDAARD else {**catalogus(STANDAARD), **eigen}
+    return eigen if code == STANDAARD else _samenvoegen(catalogus(STANDAARD), eigen)
 
 
 def beschikbaar() -> dict[str, str]:

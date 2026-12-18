@@ -89,13 +89,16 @@ def test_ontbrekende_sleutel_valt_terug_op_nederlands(
     nl = taal.catalogus("nl")
     (tmp_path / "talen" / "nl.json").write_text(json.dumps(nl), encoding="utf-8")
     (tmp_path / "talen" / "en.json").write_text(
-        json.dumps({"_naam": "Test", "MENU_BESTAND": "&Test"}), encoding="utf-8"
+        json.dumps({"_naam": "Test", "MENU_BESTAND": "&Test", "SOORT_KEUZE": {"AUTO": "Test"}}),
+        encoding="utf-8",
     )
     taal.catalogus.cache_clear()
     monkeypatch.setattr(taal, "files", lambda _: tmp_path)
     try:
         assert taal.catalogus("en")["MENU_BESTAND"] == "&Test"
         assert taal.catalogus("en")["MENU_OPENEN"] == nl["MENU_OPENEN"]
+        # Een geneste map wordt aangevuld, niet vervangen
+        assert taal.catalogus("en")["SOORT_KEUZE"] == {**nl["SOORT_KEUZE"], "AUTO": "Test"}
     finally:
         monkeypatch.undo()
         taal.catalogus.cache_clear()
